@@ -1,0 +1,348 @@
+//! Windows 시스템 트레이 아이콘 및 한국어 우클릭 메뉴 루프.
+
+use std::ptr;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, OnceLock};
+
+use crate::state::AppState;
+use crate::win32::{
+    self, AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
+    DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetModuleHandleW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow,
+    Shell_NotifyIconW, TrackPopupMenu, TranslateMessage, WndClassExW, HICON, HWND, LPARAM,
+    LRESULT, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, Msg, NIF_ICON,
+    NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NotifyIconDataW, Point,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
+    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WPARAM,
+};
+
+const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
+const WM_TRAY_REFRESH: u32 = WM_APP + 2;
+const TRAY_ICON_ID: u32 = 1;
+
+const CMD_OPEN_SETTINGS: usize = 1001;
+const CMD_TOGGLE_PAUSE: usize = 1002;
+const CMD_TOGGLE_AUTOSTART: usize = 1003;
+const CMD_EXIT: usize = 1004;
+const CMD_PROFILE_BASE: usize = 2000;
+
+struct TrayRuntime {
+    state: Arc<AppState>,
+    hwnd: usize,
+    icon_active: usize,
+    icon_paused: usize,
+    taskbar_created_msg: u32,
+}
+
+static TRAY_CTX: OnceLock<std::sync::Mutex<Option<TrayRuntime>>> = OnceLock::new();
+
+fn tray_slot() -> &'static std::sync::Mutex<Option<TrayRuntime>> {
+    TRAY_CTX.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+pub fn open_settings_window(state: &AppState) {
+    let port = state.port.load(Ordering::Acquire);
+    if port == 0 {
+        return;
+    }
+    let url = format!("http://127.0.0.1:{}/?t={}", port, state.auth_token);
+    win32::launch_app_window(&url);
+}
+
+pub fn run_tray_loop(state: Arc<AppState>, open_on_start: bool) -> Result<(), String> {
+    unsafe {
+        let hinst = GetModuleHandleW(ptr::null());
+        let cls_name = win32::to_wide("G10SRemapper_TrayWindow");
+        let wc = WndClassExW {
+            cb_size: std::mem::size_of::<WndClassExW>() as u32,
+            style: 0,
+            lpfn_wnd_proc: Some(tray_wnd_proc),
+            cb_cls_extra: 0,
+            cb_wnd_extra: 0,
+            h_instance: hinst,
+            h_icon: ptr::null_mut(),
+            h_cursor: ptr::null_mut(),
+            hbr_background: ptr::null_mut(),
+            lpsz_menu_name: ptr::null(),
+            lpsz_class_name: cls_name.as_ptr(),
+            h_icon_sm: ptr::null_mut(),
+        };
+        RegisterClassExW(&wc);
+
+        let title = win32::to_wide("G10SRemapper");
+        let hwnd = CreateWindowExW(
+            0,
+            cls_name.as_ptr(),
+            title.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            hinst,
+            ptr::null_mut(),
+        );
+        if hwnd.is_null() {
+            return Err("트레이 숨김 윈도우 생성 실패".to_string());
+        }
+
+        let icon_active = win32::create_programmatic_tray_icon(false);
+        let icon_paused = win32::create_programmatic_tray_icon(true);
+        let tb_msg_w = win32::to_wide("TaskbarCreated");
+        let taskbar_created_msg = RegisterWindowMessageW(tb_msg_w.as_ptr());
+
+        state.tray_hwnd.store(hwnd as u64, Ordering::Release);
+        state
+            .tray_refresh_msg
+            .store(WM_TRAY_REFRESH, Ordering::Release);
+
+        {
+            let mut slot = tray_slot().lock().unwrap();
+            *slot = Some(TrayRuntime {
+                state: Arc::clone(&state),
+                hwnd: hwnd as usize,
+                icon_active: icon_active as usize,
+                icon_paused: icon_paused as usize,
+                taskbar_created_msg,
+            });
+        }
+
+        add_or_update_tray_icon(NIM_ADD);
+
+        if open_on_start {
+            open_settings_window(&state);
+        }
+
+        let mut msg = Msg::default();
+        while GetMessageW(&mut msg, ptr::null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+
+        delete_tray_icon();
+        DestroyWindow(hwnd);
+
+        let mut slot = tray_slot().lock().unwrap();
+        if let Some(rt) = slot.take() {
+            if rt.icon_active != 0 {
+                DestroyIcon(rt.icon_active as HICON);
+            }
+            if rt.icon_paused != 0 {
+                DestroyIcon(rt.icon_paused as HICON);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn build_notify_icon_data(rt: &TrayRuntime) -> NotifyIconDataW {
+    let mut nid: NotifyIconDataW = unsafe { std::mem::zeroed() };
+    nid.cb_size = std::mem::size_of::<NotifyIconDataW>() as u32;
+    nid.h_wnd = rt.hwnd as HWND;
+    nid.u_id = TRAY_ICON_ID;
+    nid.u_flags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    nid.u_callback_message = WM_TRAY_CALLBACK;
+    let paused = rt.state.is_paused();
+    nid.h_icon = if paused {
+        rt.icon_paused as HICON
+    } else {
+        rt.icon_active as HICON
+    };
+
+    let active_profile = rt.state.config.read().unwrap().active_profile.clone();
+    let tip_text = if paused {
+        format!("G10S Remapper (일시 정지) [{}]", active_profile)
+    } else {
+        format!("G10S Remapper (활성) [{}]", active_profile)
+    };
+    let wide = win32::to_wide(&tip_text);
+    let max_copy = wide.len().min(nid.sz_tip.len() - 1);
+    nid.sz_tip[..max_copy].copy_from_slice(&wide[..max_copy]);
+    nid.sz_tip[max_copy] = 0;
+    nid
+}
+
+fn add_or_update_tray_icon(action: u32) {
+    if let Ok(guard) = tray_slot().lock() {
+        if let Some(rt) = guard.as_ref() {
+            let nid = build_notify_icon_data(rt);
+            unsafe {
+                Shell_NotifyIconW(action, &nid);
+            }
+        }
+    }
+}
+
+fn delete_tray_icon() {
+    if let Ok(guard) = tray_slot().lock() {
+        if let Some(rt) = guard.as_ref() {
+            let mut nid: NotifyIconDataW = unsafe { std::mem::zeroed() };
+            nid.cb_size = std::mem::size_of::<NotifyIconDataW>() as u32;
+            nid.h_wnd = rt.hwnd as HWND;
+            nid.u_id = TRAY_ICON_ID;
+            unsafe {
+                Shell_NotifyIconW(NIM_DELETE, &nid);
+            }
+        }
+    }
+}
+
+fn show_tray_context_menu(hwnd: HWND) {
+    let (state, profiles, active_profile) = {
+        let guard = tray_slot().lock().unwrap();
+        let Some(rt) = guard.as_ref() else {
+            return;
+        };
+        let cfg = rt.state.config.read().unwrap();
+        let names: Vec<String> = cfg.profiles.iter().map(|p| p.name.clone()).collect();
+        (Arc::clone(&rt.state), names, cfg.active_profile.clone())
+    };
+
+    unsafe {
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return;
+        }
+        let sub_profiles = CreatePopupMenu();
+
+        let s_open = win32::to_wide("설정 열기");
+        AppendMenuW(menu, MF_STRING, CMD_OPEN_SETTINGS, s_open.as_ptr());
+        AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
+
+        if !sub_profiles.is_null() {
+            for (idx, pname) in profiles.iter().enumerate() {
+                let w = win32::to_wide(pname);
+                let flag = if *pname == active_profile {
+                    MF_STRING | MF_CHECKED
+                } else {
+                    MF_STRING | MF_UNCHECKED
+                };
+                AppendMenuW(sub_profiles, flag, CMD_PROFILE_BASE + idx, w.as_ptr());
+            }
+            let s_prof = win32::to_wide("프로필 전환");
+            AppendMenuW(menu, MF_POPUP, sub_profiles as usize, s_prof.as_ptr());
+        }
+
+        let s_pause = win32::to_wide("일시 정지");
+        let pause_flag = if state.is_paused() {
+            MF_STRING | MF_CHECKED
+        } else {
+            MF_STRING | MF_UNCHECKED
+        };
+        AppendMenuW(menu, pause_flag, CMD_TOGGLE_PAUSE, s_pause.as_ptr());
+
+        let s_auto = win32::to_wide("Windows 시작 시 자동 실행");
+        let auto_flag = if win32::get_autostart_enabled() {
+            MF_STRING | MF_CHECKED
+        } else {
+            MF_STRING | MF_UNCHECKED
+        };
+        AppendMenuW(menu, auto_flag, CMD_TOGGLE_AUTOSTART, s_auto.as_ptr());
+
+        AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
+        let s_exit = win32::to_wide("종료");
+        AppendMenuW(menu, MF_STRING, CMD_EXIT, s_exit.as_ptr());
+
+        let mut pt = Point::default();
+        GetCursorPos(&mut pt);
+        SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenu(
+            menu,
+            TPM_RIGHTBUTTON | TPM_RETURNCMD,
+            pt.x,
+            pt.y,
+            0,
+            hwnd,
+            ptr::null(),
+        ) as usize;
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+        DestroyMenu(menu);
+
+        handle_tray_command(hwnd, &state, &profiles, cmd);
+    }
+}
+
+fn handle_tray_command(hwnd: HWND, state: &AppState, profiles: &[String], cmd: usize) {
+    if cmd == 0 {
+        return;
+    }
+    match cmd {
+        CMD_OPEN_SETTINGS => open_settings_window(state),
+        CMD_TOGGLE_PAUSE => {
+            let next = !state.is_paused();
+            state.set_paused(next);
+        }
+        CMD_TOGGLE_AUTOSTART => {
+            let next = !win32::get_autostart_enabled();
+            let _ = win32::set_autostart_enabled(next);
+            add_or_update_tray_icon(NIM_MODIFY);
+        }
+        CMD_EXIT => {
+            state.shutdown.store(true, Ordering::Release);
+            unsafe {
+                PostMessageW(hwnd, win32::WM_CLOSE, 0, 0);
+                PostQuitMessage(0);
+            }
+        }
+        c if c >= CMD_PROFILE_BASE => {
+            let idx = c - CMD_PROFILE_BASE;
+            if let Some(name) = profiles.get(idx) {
+                let mut cfg = state.config.read().unwrap().clone();
+                if cfg.switch_profile(name).is_ok() {
+                    let _ = state.apply_config(cfg, true);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+unsafe extern "system" fn tray_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    w_param: WPARAM,
+    l_param: LPARAM,
+) -> LRESULT {
+    let tb_msg = tray_slot()
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|rt| rt.taskbar_created_msg))
+        .unwrap_or(0);
+
+    if tb_msg != 0 && msg == tb_msg {
+        add_or_update_tray_icon(NIM_ADD);
+        return 0;
+    }
+
+    match msg {
+        WM_TRAY_CALLBACK => {
+            let event_msg = (l_param as u32) & 0xFFFF;
+            match event_msg {
+                WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
+                    if let Ok(guard) = tray_slot().lock() {
+                        if let Some(rt) = guard.as_ref() {
+                            open_settings_window(&rt.state);
+                        }
+                    }
+                }
+                WM_RBUTTONUP | WM_CONTEXTMENU => {
+                    show_tray_context_menu(hwnd);
+                }
+                _ => {}
+            }
+            0
+        }
+        WM_TRAY_REFRESH => {
+            add_or_update_tray_icon(NIM_MODIFY);
+            0
+        }
+        WM_COMMAND => 0,
+        WM_DESTROY => {
+            PostQuitMessage(0);
+            0
+        }
+        _ => DefWindowProcW(hwnd, msg, w_param, l_param),
+    }
+}
