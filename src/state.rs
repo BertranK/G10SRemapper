@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Mutex, RwLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Condvar, Mutex, OnceLock, RwLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::actions::{Action, WorkerMsg};
 use crate::buttons::ButtonId;
@@ -88,6 +88,18 @@ impl ActiveHookMask {
             HookMouseButton::Right => self.mouse_right.load(Ordering::Acquire),
         }
     }
+
+    #[inline]
+    pub fn any_vk(&self) -> bool {
+        self.vk_bits
+            .iter()
+            .any(|slot| slot.load(Ordering::Acquire) != 0)
+    }
+
+    #[inline]
+    pub fn any_mouse(&self) -> bool {
+        self.mouse_left.load(Ordering::Acquire) || self.mouse_right.load(Ordering::Acquire)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -141,6 +153,15 @@ pub struct EventRingBuffer {
 }
 
 const MAX_MONITOR_EVENTS: usize = 200;
+const RECORDING_TIMEOUT_MS: u64 = 30_000;
+const LEARN_HEARTBEAT_TIMEOUT_MS: u64 = 25_000;
+
+static MONOTONIC_EPOCH: OnceLock<Instant> = OnceLock::new();
+
+pub fn monotonic_ms() -> u64 {
+    let base = MONOTONIC_EPOCH.get_or_init(Instant::now);
+    (base.elapsed().as_millis() as u64).max(1)
+}
 
 pub struct AppState {
     pub config: RwLock<Config>,
@@ -150,10 +171,15 @@ pub struct AppState {
     pub paused: AtomicBool,
     pub recording_shortcut: AtomicBool,
     pub learn_mode: AtomicBool,
+    pub recording_started_ms: AtomicU64,
+    pub learn_last_heartbeat_ms: AtomicU64,
     pub device_cache_generation: AtomicU64,
+    pub state_version: AtomicU64,
+    pub hook_thread_id: AtomicU32,
     pub correlator: Correlator,
     pub worker_tx: Sender<WorkerMsg>,
     pub events: Mutex<EventRingBuffer>,
+    pub events_cvar: Condvar,
     pub devices: RwLock<Vec<EnumeratedDevice>>,
     pub auth_token: String,
     pub port: AtomicU32,
@@ -184,7 +210,11 @@ impl AppState {
             paused: AtomicBool::new(false),
             recording_shortcut: AtomicBool::new(false),
             learn_mode: AtomicBool::new(false),
+            recording_started_ms: AtomicU64::new(0),
+            learn_last_heartbeat_ms: AtomicU64::new(0),
             device_cache_generation: AtomicU64::new(1),
+            state_version: AtomicU64::new(1),
+            hook_thread_id: AtomicU32::new(0),
             correlator: Correlator::new(),
             worker_tx,
             events: Mutex::new(EventRingBuffer {
@@ -193,6 +223,7 @@ impl AppState {
                 last_detected_seq: 0,
                 last_detected_button: None,
             }),
+            events_cvar: Condvar::new(),
             devices: RwLock::new(devices),
             auth_token,
             port: AtomicU32::new(0),
@@ -200,6 +231,20 @@ impl AppState {
             tray_hwnd: AtomicU64::new(0),
             tray_refresh_msg: AtomicU32::new(0),
             config_path,
+        }
+    }
+
+    pub fn bump_state_version(&self) {
+        self.state_version.fetch_add(1, Ordering::Release);
+        self.events_cvar.notify_all();
+    }
+
+    pub fn notify_hook_sync(&self) {
+        let tid = self.hook_thread_id.load(Ordering::Acquire);
+        if tid != 0 {
+            unsafe {
+                crate::win32::PostThreadMessageW(tid, crate::hook_engine::WM_HOOK_SYNC, 0, 0);
+            }
         }
     }
 
@@ -220,6 +265,8 @@ impl AppState {
         *self.devices.write().unwrap() = devices;
         self.hook_mask.update_from_mappings(&mappings);
         self.device_cache_generation.fetch_add(1, Ordering::Release);
+        self.bump_state_version();
+        self.notify_hook_sync();
         self.notify_tray_refresh();
         Ok(())
     }
@@ -229,6 +276,7 @@ impl AppState {
         let list = enumerate_raw_input_devices(&targets);
         *self.devices.write().unwrap() = list;
         self.device_cache_generation.fetch_add(1, Ordering::Release);
+        self.bump_state_version();
     }
 
     pub fn get_mapped_action(&self, button: ButtonId) -> Option<Action> {
@@ -241,25 +289,78 @@ impl AppState {
     }
 
     pub fn set_paused(&self, paused: bool) {
-        self.paused.store(paused, Ordering::Release);
+        let prev = self.paused.swap(paused, Ordering::AcqRel);
         self.correlator.clear_all();
-        self.notify_tray_refresh();
+        if prev != paused {
+            self.bump_state_version();
+            self.notify_hook_sync();
+            self.notify_tray_refresh();
+        }
+    }
+
+    pub fn touch_ui_heartbeat(&self) {
+        self.learn_last_heartbeat_ms
+            .store(monotonic_ms(), Ordering::Release);
+    }
+
+    pub fn check_watchdogs_at(&self, now_ms: u64) {
+        if self.recording_shortcut.load(Ordering::Acquire) {
+            let started = self.recording_started_ms.load(Ordering::Acquire);
+            if started > 0 && now_ms.saturating_sub(started) >= RECORDING_TIMEOUT_MS {
+                self.set_recording(false);
+            }
+        }
+        if self.learn_mode.load(Ordering::Acquire) {
+            let hb = self.learn_last_heartbeat_ms.load(Ordering::Acquire);
+            if hb > 0 && now_ms.saturating_sub(hb) >= LEARN_HEARTBEAT_TIMEOUT_MS {
+                self.set_learn_mode(false);
+            }
+        }
+    }
+
+    pub fn check_watchdogs(&self) {
+        self.check_watchdogs_at(monotonic_ms());
     }
 
     pub fn is_recording(&self) -> bool {
+        if !self.recording_shortcut.load(Ordering::Acquire) {
+            return false;
+        }
+        self.check_watchdogs();
         self.recording_shortcut.load(Ordering::Acquire)
     }
 
     pub fn set_recording(&self, recording: bool) {
-        self.recording_shortcut.store(recording, Ordering::Release);
+        if recording {
+            self.recording_started_ms
+                .store(monotonic_ms(), Ordering::Release);
+        } else {
+            self.recording_started_ms.store(0, Ordering::Release);
+        }
+        let prev = self.recording_shortcut.swap(recording, Ordering::AcqRel);
+        if prev != recording {
+            self.bump_state_version();
+            self.notify_hook_sync();
+        }
     }
 
     pub fn is_learn_mode(&self) -> bool {
+        if !self.learn_mode.load(Ordering::Acquire) {
+            return false;
+        }
+        self.check_watchdogs();
         self.learn_mode.load(Ordering::Acquire)
     }
 
     pub fn set_learn_mode(&self, learn: bool) {
-        self.learn_mode.store(learn, Ordering::Release);
+        if learn {
+            self.touch_ui_heartbeat();
+        }
+        let prev = self.learn_mode.swap(learn, Ordering::AcqRel);
+        if prev != learn {
+            self.bump_state_version();
+            self.notify_hook_sync();
+        }
     }
 
     pub fn record_event(&self, mut entry: MonitorEventEntry) {
@@ -279,34 +380,59 @@ impl AppState {
             guard.items.pop_front();
         }
         guard.items.push_back(entry);
+        self.events_cvar.notify_all();
     }
 
-    pub fn record_detected_button(&self, button: ButtonId) {
+    pub fn wait_for_updates(
+        &self,
+        since_seq: u64,
+        det_since: u64,
+        expected_state_ver: Option<u64>,
+        wait_ms: u64,
+    ) -> (Vec<MonitorEventEntry>, u64, Option<String>, u64) {
+        let clamped_ms = wait_ms.min(15_000);
         let mut guard = self.events.lock().unwrap();
-        let seq = guard.next_seq;
-        guard.next_seq += 1;
-        guard.last_detected_seq = seq;
-        guard.last_detected_button = Some(button.key().to_string());
-    }
 
-    pub fn events_since(&self, since_seq: u64) -> (Vec<MonitorEventEntry>, u64, Option<String>) {
-        let guard = self.events.lock().unwrap();
+        let has_update = |g: &EventRingBuffer| -> bool {
+            g.items.iter().any(|e| e.seq > since_seq)
+                || g.last_detected_seq > det_since
+                || expected_state_ver
+                    .map(|v| self.state_version.load(Ordering::Acquire) != v)
+                    .unwrap_or(false)
+                || self.shutdown.load(Ordering::Acquire)
+        };
+
+        if clamped_ms > 0 && !has_update(&guard) {
+            let deadline = Instant::now() + Duration::from_millis(clamped_ms);
+            loop {
+                let rem = deadline.saturating_duration_since(Instant::now());
+                if rem.is_zero() {
+                    break;
+                }
+                let (next_g, wait_res) = self.events_cvar.wait_timeout(guard, rem).unwrap();
+                guard = next_g;
+                if has_update(&guard) || wait_res.timed_out() {
+                    break;
+                }
+            }
+        }
+
         let items = guard
             .items
             .iter()
             .filter(|e| e.seq > since_seq)
             .cloned()
             .collect();
-        (
-            items,
-            guard.last_detected_seq,
-            guard.last_detected_button.clone(),
-        )
+        let det_seq = guard.last_detected_seq;
+        let det_btn = guard.last_detected_button.clone();
+        let cur_ver = self.state_version.load(Ordering::Acquire);
+        (items, det_seq, det_btn, cur_ver)
     }
 
     pub fn clear_events(&self) {
         let mut guard = self.events.lock().unwrap();
         guard.items.clear();
+        self.events_cvar.notify_all();
     }
 
     pub fn notify_tray_refresh(&self) {
@@ -387,5 +513,61 @@ mod tests {
         assert!(!state.hook_mask.contains_vk(0x08));
         assert!(!state.hook_mask.contains_vk(0x2E));
         assert!(!state.hook_mask.contains_mouse(HookMouseButton::Right));
+        assert!(!state.hook_mask.any_vk());
+        assert!(!state.hook_mask.any_mouse());
+    }
+
+    #[test]
+    fn active_hook_mask_any_vk_and_any_mouse() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+        assert!(!state.hook_mask.any_vk());
+        assert!(!state.hook_mask.any_mouse());
+
+        let mut cfg = Config::default();
+        cfg.active_profile_mut()
+            .set_action(ButtonId::ConsumerMic, Action::Block)
+            .unwrap();
+        state.apply_config(cfg.clone(), false).unwrap();
+        // BLE 마이크 VK 0xAA가 등록되므로 any_vk() 활성, any_mouse() 비활성
+        assert!(state.hook_mask.any_vk());
+        assert!(!state.hook_mask.any_mouse());
+
+        cfg.active_profile_mut()
+            .set_action(ButtonId::ConsumerMic, Action::Passthrough)
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_action(ButtonId::MouseLeft, Action::Block)
+            .unwrap();
+        state.apply_config(cfg.clone(), false).unwrap();
+        assert!(!state.hook_mask.any_vk());
+        assert!(state.hook_mask.any_mouse());
+    }
+
+    #[test]
+    fn watchdogs_auto_expire_recording_and_learn_mode() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+
+        state.set_recording(true);
+        state.set_learn_mode(true);
+        let t_rec = state.recording_started_ms.load(Ordering::Acquire);
+        let t_lrn = state.learn_last_heartbeat_ms.load(Ordering::Acquire);
+        assert!(state.recording_shortcut.load(Ordering::Acquire));
+        assert!(state.learn_mode.load(Ordering::Acquire));
+
+        // 24초 경과: learn_mode / recording 모두 유지
+        state.check_watchdogs_at(t_lrn.max(t_rec) + 24_000);
+        assert!(state.learn_mode.load(Ordering::Acquire));
+        assert!(state.recording_shortcut.load(Ordering::Acquire));
+
+        // 25초 경과: learn_mode 만료, recording 유지
+        state.check_watchdogs_at(t_lrn + 25_000);
+        assert!(!state.learn_mode.load(Ordering::Acquire));
+        assert!(state.recording_shortcut.load(Ordering::Acquire));
+
+        // 30초 경과: recording 만료
+        state.check_watchdogs_at(t_rec + 30_000);
+        assert!(!state.recording_shortcut.load(Ordering::Acquire));
     }
 }

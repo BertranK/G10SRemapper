@@ -296,7 +296,6 @@ impl Config {
     }
 
     #[cfg(test)]
-    #[cfg(test)]
     pub fn delete_profile(&mut self, name: &str) -> Result<(), String> {
         if self.profiles.len() <= 1 {
             return Err("최소 1개의 프로필은 유지해야 합니다".to_string());
@@ -403,21 +402,25 @@ impl Config {
     }
 
     pub fn save_atomic(&self, path: &Path) -> Result<(), String> {
+        use std::io::Write;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
                 .map_err(|e| format!("설정 디렉터리 생성 실패: {}", e))?;
         }
         let tmp = path.with_extension("json.tmp");
         let body = self.to_json_pretty();
-        fs::write(&tmp, body.as_bytes())
-            .map_err(|e| format!("임시 설정 파일 쓰기 실패: {}", e))?;
-        if path.exists() {
-            let _ = fs::remove_file(path);
+        {
+            let mut f = fs::File::create(&tmp)
+                .map_err(|e| format!("임시 설정 파일 생성 실패: {}", e))?;
+            f.write_all(body.as_bytes())
+                .map_err(|e| format!("임시 설정 파일 쓰기 실패: {}", e))?;
+            let _ = f.sync_all();
         }
-        fs::rename(&tmp, path).map_err(|e| {
+        if let Err(e) = crate::win32::atomic_replace_file(&tmp, path) {
             let _ = fs::remove_file(&tmp);
-            format!("설정 파일 교체 실패: {}", e)
-        })
+            return Err(e);
+        }
+        Ok(())
     }
 }
 
@@ -482,5 +485,31 @@ mod tests {
         assert_eq!(cfg.active_profile, "OTT");
         cfg.delete_profile("OTT").unwrap();
         assert_eq!(cfg.profiles.len(), 2);
+    }
+
+    #[test]
+    fn save_atomic_replaces_existing_file_cleanly() {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!("g10s_cfg_test_{}", std::process::id()));
+        let cfg_path = dir.join("config.json");
+        let tmp_path = cfg_path.with_extension("json.tmp");
+
+        let mut cfg1 = Config::default();
+        cfg1.save_atomic(&cfg_path).unwrap();
+        assert!(cfg_path.exists());
+        assert!(!tmp_path.exists());
+
+        cfg1.add_profile("작업").unwrap();
+        cfg1.active_profile_mut()
+            .set_action(ButtonId::ConsumerMic, Action::Block)
+            .unwrap();
+        cfg1.save_atomic(&cfg_path).unwrap();
+        assert!(!tmp_path.exists());
+
+        let (loaded, warn) = Config::load_or_default(&cfg_path).unwrap();
+        assert!(warn.is_none());
+        assert_eq!(loaded, cfg1);
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

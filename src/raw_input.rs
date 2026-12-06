@@ -5,14 +5,15 @@
 //! - 미번역 Consumer(마이크 0x00CF, OK 0x0041)는 훅 없이 직접 Action Worker로 디스패치
 //! - 번역 Consumer(0x0224, 0x0223, 0x00CD, 0x00E2, 0x00E9, 0x00EA) 및 키보드/마우스는 Correlator에 푸시
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::thread;
 
-use crate::actions::WorkerMsg;
+use crate::actions::{RawCodeLabel, WorkerMsg};
 use crate::buttons::{
     consumer_usage_to_button, consumer_usage_to_translated_vk, vk_to_button, ButtonId,
 };
@@ -21,14 +22,13 @@ use crate::device_match::{extract_vid_pid_from_path, matches_target, VidPid};
 use crate::hid_parser::{parse_consumer_report, ConsumerStateTracker};
 use crate::state::AppState;
 use crate::win32::{
-    self, GetMessageW, GetRawInputData, PostThreadMessageW, RegisterClassExW,
-    RegisterRawInputDevices, DefWindowProcW, DestroyWindow, GetModuleHandleW, HidPGetUsagesExFn,
-    Msg, RawInputDevice, RawInputHeader, RawKeyboard, RawMouse, UsageAndPage, WndClassExW,
-    GIDC_ARRIVAL, GIDC_REMOVAL, HANDLE, HIDP_INPUT, HIDP_STATUS_BUFFER_TOO_SMALL,
-    HIDP_STATUS_SUCCESS, HWND, HWND_MESSAGE, LPARAM, LRESULT, RIDEV_DEVNOTIFY, RIDEV_INPUTSINK,
-    RID_INPUT, RIM_TYPEHID, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, RI_KEY_BREAK,
-    RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP, RI_MOUSE_RIGHT_BUTTON_DOWN,
-    RI_MOUSE_RIGHT_BUTTON_UP, WM_DESTROY, WM_INPUT, WM_INPUT_DEVICE_CHANGE, WM_QUIT, WPARAM,
+    self, DefWindowProcW, DestroyWindow, GetMessageW, GetModuleHandleW, GetRawInputData,
+    HidPGetUsagesExFn, Msg, PostThreadMessageW, RawInputDevice, RawInputHeader, RawKeyboard,
+    RawMouse, RegisterClassExW, RegisterRawInputDevices, UsageAndPage, WndClassExW, GIDC_ARRIVAL,
+    GIDC_REMOVAL, HANDLE, HIDP_INPUT, HIDP_STATUS_BUFFER_TOO_SMALL, HIDP_STATUS_SUCCESS, HWND,
+    HWND_MESSAGE, LPARAM, LRESULT, RIDEV_DEVNOTIFY, RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEHID,
+    RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, RI_KEY_BREAK, RI_MOUSE_LEFT_BUTTON_DOWN,
+    RI_MOUSE_RIGHT_BUTTON_DOWN, WM_DESTROY, WM_INPUT, WM_INPUT_DEVICE_CHANGE, WM_QUIT, WPARAM,
 };
 
 struct CachedDevice {
@@ -43,12 +43,11 @@ struct RawContext {
     device_cache: HashMap<usize, CachedDevice>,
     consumer_tracker: ConsumerStateTracker,
     raw_buf: Vec<u8>,
+    usage_buf: Vec<UsageAndPage>,
 }
 
-static RAW_CTX: OnceLock<std::sync::Mutex<Option<RawContext>>> = OnceLock::new();
-
-fn ctx_slot() -> &'static std::sync::Mutex<Option<RawContext>> {
-    RAW_CTX.get_or_init(|| std::sync::Mutex::new(None))
+thread_local! {
+    static TL_RAW_CTX: RefCell<Option<RawContext>> = const { RefCell::new(None) };
 }
 
 pub struct RawInputThreadHandle {
@@ -77,20 +76,21 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
         .spawn(move || {
             let tid = unsafe { win32::GetCurrentThreadId() };
             let hidp_fn = win32::load_hidp_get_usages_ex();
-            {
-                let mut slot = ctx_slot().lock().unwrap();
-                *slot = Some(RawContext {
+            TL_RAW_CTX.with(|cell| {
+                *cell.borrow_mut() = Some(RawContext {
                     state: Arc::clone(&state),
                     hidp_fn,
                     device_cache: HashMap::new(),
                     consumer_tracker: ConsumerStateTracker::default(),
-                    raw_buf: vec![0u8; 256],
+                    raw_buf: vec![0u8; 512],
+                    usage_buf: vec![UsageAndPage::default(); 32],
                 });
-            }
+            });
 
             let hwnd = match create_message_window() {
                 Ok(h) => h,
                 Err(e) => {
+                    TL_RAW_CTX.with(|cell| *cell.borrow_mut() = None);
                     let _ = ready_tx.send(Err(e));
                     return;
                 }
@@ -100,6 +100,7 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
                 unsafe {
                     DestroyWindow(hwnd);
                 }
+                TL_RAW_CTX.with(|cell| *cell.borrow_mut() = None);
                 let _ = ready_tx.send(Err(e));
                 return;
             }
@@ -115,8 +116,7 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
                 DestroyWindow(hwnd);
             }
 
-            let mut slot = ctx_slot().lock().unwrap();
-            *slot = None;
+            TL_RAW_CTX.with(|cell| *cell.borrow_mut() = None);
         })
         .map_err(|e| format!("Raw Input 스레드 생성 실패: {}", e))?;
 
@@ -222,24 +222,31 @@ unsafe extern "system" fn raw_wnd_proc(
 ) -> LRESULT {
     match msg {
         WM_INPUT => {
-            if let Ok(mut guard) = ctx_slot().lock() {
-                if let Some(ctx) = guard.as_mut() {
-                    handle_wm_input(ctx, l_param as HANDLE);
+            TL_RAW_CTX.with(|cell| {
+                if let Ok(mut guard) = cell.try_borrow_mut() {
+                    if let Some(ctx) = guard.as_mut() {
+                        handle_wm_input(ctx, l_param as HANDLE);
+                    }
                 }
-            }
+            });
             0
         }
         WM_INPUT_DEVICE_CHANGE => {
-            if let Ok(mut guard) = ctx_slot().lock() {
-                if let Some(ctx) = guard.as_mut() {
-                    let hdev = l_param as usize;
-                    ctx.device_cache.remove(&hdev);
-                    ctx.consumer_tracker.clear_device(hdev);
-                    if w_param == GIDC_ARRIVAL || w_param == GIDC_REMOVAL {
-                        ctx.state.refresh_devices();
+            TL_RAW_CTX.with(|cell| {
+                if let Ok(mut guard) = cell.try_borrow_mut() {
+                    if let Some(ctx) = guard.as_mut() {
+                        let hdev = l_param as usize;
+                        ctx.device_cache.remove(&hdev);
+                        ctx.consumer_tracker.clear_device(hdev);
+                        if w_param == GIDC_REMOVAL {
+                            ctx.state.correlator.clear_all();
+                        }
+                        if w_param == GIDC_ARRIVAL || w_param == GIDC_REMOVAL {
+                            ctx.state.refresh_devices();
+                        }
                     }
                 }
-            }
+            });
             0
         }
         WM_DESTROY => 0,
@@ -247,16 +254,20 @@ unsafe extern "system" fn raw_wnd_proc(
     }
 }
 
-fn ensure_device_cached<'a>(ctx: &'a mut RawContext, h_device: HANDLE) -> &'a CachedDevice {
+fn ensure_device_cached_parts<'a>(
+    state: &AppState,
+    device_cache: &'a mut HashMap<usize, CachedDevice>,
+    h_device: HANDLE,
+) -> &'a CachedDevice {
     let key = h_device as usize;
-    let cur_gen = ctx.state.device_cache_generation.load(Ordering::Acquire);
-    let needs_refresh = match ctx.device_cache.get(&key) {
+    let cur_gen = state.device_cache_generation.load(Ordering::Acquire);
+    let needs_refresh = match device_cache.get(&key) {
         Some(c) => c.generation != cur_gen,
         None => true,
     };
 
     if needs_refresh {
-        let targets = ctx.state.target_vid_pids.read().unwrap().clone();
+        let targets = state.target_vid_pids.read().unwrap().clone();
         let path = win32::get_raw_input_device_name(h_device).unwrap_or_default();
         let dev_info = win32::get_raw_input_device_info(h_device);
         let hid_vp = dev_info.and_then(|info| {
@@ -288,7 +299,7 @@ fn ensure_device_cached<'a>(ctx: &'a mut RawContext, h_device: HANDLE) -> &'a Ca
             None
         };
 
-        ctx.device_cache.insert(
+        device_cache.insert(
             key,
             CachedDevice {
                 is_target,
@@ -298,28 +309,13 @@ fn ensure_device_cached<'a>(ctx: &'a mut RawContext, h_device: HANDLE) -> &'a Ca
         );
     }
 
-    ctx.device_cache.get(&key).unwrap()
+    device_cache.get(&key).unwrap()
 }
 
 fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
-    let mut size: u32 = 0;
     let hdr_size = std::mem::size_of::<RawInputHeader>() as u32;
-    let res = unsafe {
-        GetRawInputData(
-            h_raw_input,
-            RID_INPUT,
-            ptr::null_mut(),
-            &mut size,
-            hdr_size,
-        )
-    };
-    if res == u32::MAX || size < hdr_size {
-        return;
-    }
-    if ctx.raw_buf.len() < size as usize {
-        ctx.raw_buf.resize(size as usize, 0);
-    }
-    let copied = unsafe {
+    let mut size: u32 = ctx.raw_buf.len() as u32;
+    let mut copied = unsafe {
         GetRawInputData(
             h_raw_input,
             RID_INPUT,
@@ -328,21 +324,79 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
             hdr_size,
         )
     };
+    if copied == u32::MAX && (size as usize) > ctx.raw_buf.len() && (size as usize) <= 65_536 {
+        ctx.raw_buf.resize(size as usize, 0);
+        copied = unsafe {
+            GetRawInputData(
+                h_raw_input,
+                RID_INPUT,
+                ctx.raw_buf.as_mut_ptr() as *mut c_void,
+                &mut size,
+                hdr_size,
+            )
+        };
+    }
     if copied == u32::MAX || (copied as usize) < std::mem::size_of::<RawInputHeader>() {
         return;
     }
 
     let hdr = unsafe { *(ctx.raw_buf.as_ptr() as *const RawInputHeader) };
-    // 자체 SendInput 주입 등은 h_device가 NULL이므로 제외 (또는 비대상 처리)
-    let is_target = if hdr.h_device.is_null() {
-        false
-    } else {
-        ensure_device_cached(ctx, hdr.h_device).is_target
-    };
-
     let payload_offset = std::mem::size_of::<RawInputHeader>();
 
     match hdr.dw_type {
+        RIM_TYPEMOUSE => {
+            if (copied as usize) < payload_offset + std::mem::size_of::<RawMouse>() {
+                return;
+            }
+            let ms = unsafe { *(ctx.raw_buf[payload_offset..].as_ptr() as *const RawMouse) };
+            let flags = ms.us_button_flags;
+            let left_down = (flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0;
+            let right_down = (flags & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0;
+            // 커서 이동/휠/뗌은 HashMap 조회 전에 0ns 즉시 반환 (마우스 오버헤드 0)
+            if !left_down && !right_down {
+                return;
+            }
+
+            let is_target = !hdr.h_device.is_null()
+                && ensure_device_cached_parts(&ctx.state, &mut ctx.device_cache, hdr.h_device)
+                    .is_target;
+            let paused = ctx.state.is_paused();
+            let recording = ctx.state.is_recording();
+            let learn = ctx.state.is_learn_mode();
+
+            if left_down {
+                if !paused
+                    && !recording
+                    && (learn || ctx.state.hook_mask.contains_mouse(HookMouseButton::Left))
+                {
+                    ctx.state
+                        .correlator
+                        .push_raw_event(CorrKey::MouseDown(HookMouseButton::Left), is_target);
+                }
+                if is_target {
+                    handle_target_mouse_down(ctx, ButtonId::MouseLeft, "Left Down", paused, learn);
+                }
+            }
+            if right_down {
+                if !paused
+                    && !recording
+                    && (learn || ctx.state.hook_mask.contains_mouse(HookMouseButton::Right))
+                {
+                    ctx.state
+                        .correlator
+                        .push_raw_event(CorrKey::MouseDown(HookMouseButton::Right), is_target);
+                }
+                if is_target {
+                    handle_target_mouse_down(
+                        ctx,
+                        ButtonId::MouseRight,
+                        "Right Down",
+                        paused,
+                        learn,
+                    );
+                }
+            }
+        }
         RIM_TYPEKEYBOARD => {
             if (copied as usize) < payload_offset + std::mem::size_of::<RawKeyboard>() {
                 return;
@@ -353,85 +407,61 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                 return;
             }
             let is_up = (kb.flags & RI_KEY_BREAK) != 0;
-            let corr_key = if is_up {
-                CorrKey::KeyUp(vk)
-            } else {
-                CorrKey::KeyDown(vk)
-            };
-            ctx.state.correlator.push_raw_event(corr_key, is_target);
+            if is_up {
+                return;
+            }
 
-            if is_target && !is_up {
-                if let Some(btn) = vk_to_button(vk) {
-                    if ctx.state.is_learn_mode() {
-                        ctx.state.record_detected_button(btn);
-                    }
-                    // 원본 유지이거나 일시 정지 중이면 Raw Input 단계에서 모니터 로그 기록
-                    let mapped = ctx.state.get_mapped_action(btn);
-                    if mapped.is_none() || ctx.state.is_paused() {
-                        let applied = if ctx.state.is_paused() {
-                            "일시 정지 (원본 통과)".to_string()
-                        } else {
-                            "원본 유지".to_string()
-                        };
-                        let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
-                            button: Some(btn),
-                            channel: "Keyboard".to_string(),
-                            raw_code: format!("VK 0x{:02X}", vk),
-                            is_target: true,
-                            applied_action: applied,
-                        });
-                    }
-                } else {
+            let paused = ctx.state.is_paused();
+            let recording = ctx.state.is_recording();
+            let learn = ctx.state.is_learn_mode();
+            let is_target = !hdr.h_device.is_null()
+                && ensure_device_cached_parts(&ctx.state, &mut ctx.device_cache, hdr.h_device)
+                    .is_target;
+
+            if !paused && !recording && (learn || ctx.state.hook_mask.contains_vk(vk)) {
+                ctx.state
+                    .correlator
+                    .push_raw_event(CorrKey::KeyDown(vk), is_target);
+            }
+
+            if !is_target {
+                return;
+            }
+
+            if let Some(btn) = vk_to_button(vk) {
+                if learn && !paused && !recording {
                     let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
-                        button: None,
-                        channel: "Keyboard".to_string(),
-                        raw_code: format!("VK 0x{:02X} (미등록 키)", vk),
+                        button: Some(btn),
+                        channel: "Keyboard",
+                        raw_code: RawCodeLabel::Vk(vk),
                         is_target: true,
-                        applied_action: "원본 유지".to_string(),
+                        applied_action: "버튼 감지됨",
+                    });
+                } else if paused || ctx.state.get_mapped_action(btn).is_none() {
+                    let applied = if paused {
+                        "일시 정지 (원본 통과)"
+                    } else {
+                        "원본 유지"
+                    };
+                    let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
+                        button: Some(btn),
+                        channel: "Keyboard",
+                        raw_code: RawCodeLabel::Vk(vk),
+                        is_target: true,
+                        applied_action: applied,
                     });
                 }
-            }
-        }
-        RIM_TYPEMOUSE => {
-            if (copied as usize) < payload_offset + std::mem::size_of::<RawMouse>() {
-                return;
-            }
-            let ms = unsafe { *(ctx.raw_buf[payload_offset..].as_ptr() as *const RawMouse) };
-            let flags = ms.us_button_flags;
-            if flags == 0 {
-                // 마우스 이동(WM_MOUSEMOVE)은 무시해 성능과 로그를 깨끗하게 유지
-                return;
-            }
-
-            if (flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0 {
-                ctx.state
-                    .correlator
-                    .push_raw_event(CorrKey::MouseDown(HookMouseButton::Left), is_target);
-                if is_target {
-                    handle_target_mouse_down(ctx, ButtonId::MouseLeft, "Left Down");
-                }
-            }
-            if (flags & RI_MOUSE_LEFT_BUTTON_UP) != 0 {
-                ctx.state
-                    .correlator
-                    .push_raw_event(CorrKey::MouseUp(HookMouseButton::Left), is_target);
-            }
-            if (flags & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0 {
-                ctx.state
-                    .correlator
-                    .push_raw_event(CorrKey::MouseDown(HookMouseButton::Right), is_target);
-                if is_target {
-                    handle_target_mouse_down(ctx, ButtonId::MouseRight, "Right Down");
-                }
-            }
-            if (flags & RI_MOUSE_RIGHT_BUTTON_UP) != 0 {
-                ctx.state
-                    .correlator
-                    .push_raw_event(CorrKey::MouseUp(HookMouseButton::Right), is_target);
+            } else {
+                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
+                    button: None,
+                    channel: "Keyboard",
+                    raw_code: format!("VK 0x{:02X} (미등록 키)", vk),
+                    is_target: true,
+                    applied_action: "원본 유지",
+                });
             }
         }
         RIM_TYPEHID => {
-            // RAWHID: dwSizeHid (4), dwCount (4), bRawData...
             if (copied as usize) < payload_offset + 8 {
                 return;
             }
@@ -457,109 +487,136 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                 return;
             }
 
+            let is_target = if hdr.h_device.is_null() {
+                false
+            } else {
+                ensure_device_cached_parts(&ctx.state, &mut ctx.device_cache, hdr.h_device).is_target
+            };
+            let paused = ctx.state.is_paused();
+            let recording = ctx.state.is_recording();
+            let learn = ctx.state.is_learn_mode();
             let hidp_fn = ctx.hidp_fn;
-            let preparsed = ctx
-                .device_cache
-                .get(&(hdr.h_device as usize))
-                .and_then(|c| c.preparsed.clone());
 
             for idx in 0..dw_count {
                 let s = data_start + idx * dw_size_hid;
                 let e = s + dw_size_hid;
-                let report = ctx.raw_buf[s..e].to_vec();
-                let usages = extract_consumer_usages(hidp_fn, preparsed.as_deref(), &report);
-                let raw_hex = format_hex_bytes(&report);
+
+                let usages = {
+                    let preparsed = ctx
+                        .device_cache
+                        .get(&(hdr.h_device as usize))
+                        .and_then(|c| c.preparsed.as_deref());
+                    extract_consumer_usages(
+                        hidp_fn,
+                        preparsed,
+                        &ctx.raw_buf[s..e],
+                        &mut ctx.usage_buf,
+                    )
+                };
                 let transition = ctx
                     .consumer_tracker
                     .update(hdr.h_device as usize, &usages);
 
                 for rel in transition.released {
-                    if let Some(vk) = consumer_usage_to_translated_vk(rel) {
-                        if is_target {
+                    if is_target {
+                        if let Some(vk) = consumer_usage_to_translated_vk(rel) {
                             ctx.state.correlator.set_target_consumer_held(vk, false);
                         }
-                        ctx.state
-                            .correlator
-                            .push_raw_event(CorrKey::KeyUp(vk), is_target);
                     }
                 }
 
                 for prs in transition.pressed {
-                    if let Some(vk) = consumer_usage_to_translated_vk(prs) {
+                    let translated_vk = consumer_usage_to_translated_vk(prs);
+                    if let Some(vk) = translated_vk {
                         if is_target {
                             ctx.state.correlator.set_target_consumer_held(vk, true);
                         }
-                        ctx.state
-                            .correlator
-                            .push_raw_event(CorrKey::KeyDown(vk), is_target);
+                        if !paused && !recording && (learn || ctx.state.hook_mask.contains_vk(vk)) {
+                            ctx.state
+                                .correlator
+                                .push_raw_event(CorrKey::KeyDown(vk), is_target);
+                        }
                     }
 
                     if !is_target {
                         continue;
                     }
 
-                    if let Some(btn) = consumer_usage_to_button(prs) {
-                        if ctx.state.is_learn_mode() {
-                            ctx.state.record_detected_button(btn);
-                        }
-                        let paused = ctx.state.is_paused();
-                        let recording = ctx.state.is_recording();
+                    let raw_hex = format_hex_bytes(&ctx.raw_buf[s..e]);
 
-                        if consumer_usage_to_translated_vk(prs).is_none() {
-                            // Windows 미번역 Consumer (마이크 0x00CF / 0x0221, OK 자이로 OFF 0x0041)
-                            // -> 훅 없이 직접 Action Worker로 디스패치 (단, 원본 유지면 아무 것도 주입하지 않음)
+                    if let Some(btn) = consumer_usage_to_button(prs) {
+                        if learn && !paused && !recording {
+                            let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
+                                button: Some(btn),
+                                channel: if translated_vk.is_none() {
+                                    "Consumer (미번역)"
+                                } else {
+                                    "Consumer (VK)"
+                                },
+                                raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
+                                is_target: true,
+                                applied_action: "버튼 감지됨",
+                            });
+                            continue;
+                        }
+
+                        if translated_vk.is_none() {
+                            // Windows 미번역 Consumer (2.4G 마이크 0x00CF, OK 자이로 OFF 0x0041)
+                            // -> 훅 없이 직접 Action Worker로 디스패치
                             if paused || recording {
-                                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
+                                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
-                                    channel: "Consumer (미번역)".to_string(),
+                                    channel: "Consumer (미번역)",
                                     raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                     is_target: true,
                                     applied_action: if paused {
-                                        "일시 정지 (무시)".to_string()
+                                        "일시 정지 (무시)"
                                     } else {
-                                        "단축키 녹화 중 (무시)".to_string()
+                                        "단축키 녹화 중 (무시)"
                                     },
                                 });
                             } else if let Some(action) = ctx.state.get_mapped_action(btn) {
                                 let _ = ctx.state.worker_tx.send(WorkerMsg::ExecuteAndLog {
                                     button: btn,
-                                    channel: "Consumer (미번역)".to_string(),
-                                    raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
+                                    channel: "Consumer (미번역)",
+                                    raw_code: RawCodeLabel::Owned(format!(
+                                        "0x{:04X} [{}]",
+                                        prs, raw_hex
+                                    )),
                                     action,
                                 });
                             } else {
-                                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
+                                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
-                                    channel: "Consumer (미번역)".to_string(),
+                                    channel: "Consumer (미번역)",
                                     raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                     is_target: true,
-                                    applied_action: "원본 유지".to_string(),
+                                    applied_action: "원본 유지",
                                 });
                             }
                         } else {
-                            // Windows 번역 Consumer (0x0224, 0x0223, 0x00CD, 0x00E2, 0x00E9, 0x00EA)
-                            // 원본 유지이거나 일시 정지면 여기서 로그 기록
-                            if ctx.state.get_mapped_action(btn).is_none() || paused {
-                                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
+                            // Windows 번역 Consumer (0x0221 BLE 마이크, 0x0224, 0x0223, 0x00CD, 0x00E2, 0x00E9, 0x00EA)
+                            if paused || ctx.state.get_mapped_action(btn).is_none() {
+                                let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
-                                    channel: "Consumer (VK)".to_string(),
+                                    channel: "Consumer (VK)",
                                     raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                     is_target: true,
                                     applied_action: if paused {
-                                        "일시 정지 (원본 통과)".to_string()
+                                        "일시 정지 (원본 통과)"
                                     } else {
-                                        "원본 유지".to_string()
+                                        "원본 유지"
                                     },
                                 });
                             }
                         }
                     } else {
-                        let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
+                        let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                             button: None,
-                            channel: "Consumer".to_string(),
+                            channel: "Consumer",
                             raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                             is_target: true,
-                            applied_action: "원본 유지".to_string(),
+                            applied_action: "원본 유지",
                         });
                     }
                 }
@@ -569,20 +626,31 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
     }
 }
 
-fn handle_target_mouse_down(ctx: &RawContext, btn: ButtonId, raw_code: &str) {
-    if ctx.state.is_learn_mode() {
-        ctx.state.record_detected_button(btn);
-    }
-    if ctx.state.get_mapped_action(btn).is_none() || ctx.state.is_paused() {
+fn handle_target_mouse_down(
+    ctx: &RawContext,
+    btn: ButtonId,
+    raw_code: &'static str,
+    paused: bool,
+    learn: bool,
+) {
+    if learn && !paused && !ctx.state.is_recording() {
         let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
             button: Some(btn),
-            channel: "Mouse".to_string(),
-            raw_code: raw_code.to_string(),
+            channel: "Mouse",
+            raw_code: RawCodeLabel::Static(raw_code),
             is_target: true,
-            applied_action: if ctx.state.is_paused() {
-                "일시 정지 (원본 통과)".to_string()
+            applied_action: "버튼 감지됨",
+        });
+    } else if paused || ctx.state.get_mapped_action(btn).is_none() {
+        let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
+            button: Some(btn),
+            channel: "Mouse",
+            raw_code: RawCodeLabel::Static(raw_code),
+            is_target: true,
+            applied_action: if paused {
+                "일시 정지 (원본 통과)"
             } else {
-                "원본 유지".to_string()
+                "원본 유지"
             },
         });
     }
@@ -592,15 +660,18 @@ fn extract_consumer_usages(
     hidp_fn: Option<HidPGetUsagesExFn>,
     preparsed: Option<&[u8]>,
     report: &[u8],
+    usage_buf: &mut Vec<UsageAndPage>,
 ) -> Vec<u16> {
     if let (Some(f), Some(pp)) = (hidp_fn, preparsed) {
-        let mut count: u32 = 16;
-        let mut list = vec![UsageAndPage::default(); count as usize];
+        if usage_buf.len() < 16 {
+            usage_buf.resize(16, UsageAndPage::default());
+        }
+        let mut count: u32 = usage_buf.len() as u32;
         let mut st = unsafe {
             f(
                 HIDP_INPUT,
                 0,
-                list.as_mut_ptr(),
+                usage_buf.as_mut_ptr(),
                 &mut count,
                 pp.as_ptr(),
                 report.as_ptr(),
@@ -608,12 +679,12 @@ fn extract_consumer_usages(
             )
         };
         if st == HIDP_STATUS_BUFFER_TOO_SMALL && count > 0 && count <= 128 {
-            list.resize(count as usize, UsageAndPage::default());
+            usage_buf.resize(count as usize, UsageAndPage::default());
             st = unsafe {
                 f(
                     HIDP_INPUT,
                     0,
-                    list.as_mut_ptr(),
+                    usage_buf.as_mut_ptr(),
                     &mut count,
                     pp.as_ptr(),
                     report.as_ptr(),
@@ -623,7 +694,7 @@ fn extract_consumer_usages(
         }
         if st == HIDP_STATUS_SUCCESS {
             let mut out = Vec::new();
-            for item in &list[..(count as usize).min(list.len())] {
+            for item in &usage_buf[..(count as usize).min(usage_buf.len())] {
                 if item.usage_page == 0x0C && item.usage != 0 && !out.contains(&item.usage) {
                     out.push(item.usage);
                 }

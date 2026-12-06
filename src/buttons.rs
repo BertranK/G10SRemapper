@@ -67,11 +67,11 @@ pub const ALL_BUTTONS: &[ButtonMeta] = &[
         key: "consumer_mic",
         label: "마이크",
         channel: ButtonChannel::ConsumerRaw,
-        code_hint: "HID 0x00CF (BLE 0x0221)",
+        code_hint: "HID 0x00CF (BLE 0x0221 / VK 0xAA)",
         interface_hint: "MI_03&COL02",
-        hook_vks: &[],
+        hook_vks: &[0xAA],
         consumer_usages: &[0x00CF, 0x0221],
-        description: "Windows 미번역 Consumer 코드(0x00CF) — 일반 키보드에 영향 없이 즉시 처리",
+        description: "2.4G는 미번역 HID(0x00CF), BLE는 0x0221/VK_BROWSER_SEARCH(0xAA) 누수 차단 지원",
     },
     ButtonMeta {
         id: ButtonId::ConsumerOk,
@@ -314,6 +314,7 @@ impl ButtonId {
 
 pub fn vk_to_button(vk: u16) -> Option<ButtonId> {
     match vk {
+        0xAA => Some(ButtonId::ConsumerMic),
         0xA6 => Some(ButtonId::ConsumerBackShort),
         0xAC => Some(ButtonId::ConsumerBackLong),
         0xB3 => Some(ButtonId::ConsumerPlayPause),
@@ -342,6 +343,7 @@ pub fn consumer_usage_to_button(usage: u16) -> Option<ButtonId> {
 /// Windows가 VK로 자동 번역하여 WH_KEYBOARD_LL로 올려보내는 Consumer Usage 목록.
 pub fn consumer_usage_to_translated_vk(usage: u16) -> Option<u16> {
     match usage {
+        0x0221 => Some(0xAA), // BLE 마이크 -> VK_BROWSER_SEARCH
         0x0224 => Some(0xA6), // VK_BROWSER_BACK
         0x0223 => Some(0xAC), // VK_BROWSER_HOME
         0x00CD => Some(0xB3), // VK_MEDIA_PLAY_PAUSE
@@ -372,5 +374,13 @@ mod tests {
         assert_eq!(vk_to_button(0x08), Some(ButtonId::KeyDel));
         assert_eq!(vk_to_button(0x2E), Some(ButtonId::KeyDel));
         assert_eq!(ButtonId::KeyDel.hook_vks(), &[0x08, 0x2E]);
+    }
+
+    #[test]
+    fn ble_mic_maps_vk_aa_while_24g_stays_raw() {
+        assert_eq!(consumer_usage_to_translated_vk(0x00CF), None);
+        assert_eq!(consumer_usage_to_translated_vk(0x0221), Some(0xAA));
+        assert_eq!(vk_to_button(0xAA), Some(ButtonId::ConsumerMic));
+        assert_eq!(ButtonId::ConsumerMic.hook_vks(), &[0xAA]);
     }
 }

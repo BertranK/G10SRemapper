@@ -76,6 +76,11 @@ pub const WM_INPUT_DEVICE_CHANGE: u32 = 0x00FE;
 pub const WM_COMMAND: u32 = 0x0111;
 pub const WM_APP: u32 = 0x8000;
 pub const WM_USER: u32 = 0x0400;
+pub const WM_OPEN_SETTINGS: u32 = WM_APP + 3;
+
+pub const MAPVK_VK_TO_VSC: u32 = 0;
+pub const MOVEFILE_REPLACE_EXISTING: u32 = 0x0000_0001;
+pub const MOVEFILE_WRITE_THROUGH: u32 = 0x0000_0008;
 
 pub const WM_KEYDOWN: u32 = 0x0100;
 pub const WM_KEYUP: u32 = 0x0101;
@@ -441,6 +446,11 @@ extern "system" {
         dwFlagsAndAttributes: u32,
         hTemplateFile: HANDLE,
     ) -> HANDLE;
+    pub fn MoveFileExW(
+        lpExistingFileName: *const u16,
+        lpNewFileName: *const u16,
+        dwFlags: u32,
+    ) -> BOOL;
 }
 
 #[link(name = "user32")]
@@ -475,6 +485,8 @@ extern "system" {
     pub fn PostQuitMessage(nExitCode: i32);
     pub fn RegisterWindowMessageW(lpString: *const u16) -> u32;
     pub fn SetForegroundWindow(hWnd: HWND) -> BOOL;
+    pub fn FindWindowW(lpClassName: *const u16, lpWindowName: *const u16) -> HWND;
+    pub fn MapVirtualKeyW(uCode: u32, uMapType: u32) -> u32;
     pub fn GetCursorPos(lpPoint: *mut Point) -> BOOL;
 
     pub fn CreatePopupMenu() -> HMENU;
@@ -949,7 +961,7 @@ fn query_reg_default_str(root: HKEY, subkey: &str) -> Option<String> {
 
 fn find_chromium_app_browser() -> Option<PathBuf> {
     let mut candidates = Vec::new();
-    for exe_name in ["msedge.exe", "chrome.exe"] {
+    for exe_name in ["msedge.exe", "chrome.exe", "brave.exe"] {
         let subkey = format!(
             r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{}",
             exe_name
@@ -965,19 +977,56 @@ fn find_chromium_app_browser() -> Option<PathBuf> {
         let base = PathBuf::from(pf86);
         candidates.push(base.join(r"Microsoft\Edge\Application\msedge.exe"));
         candidates.push(base.join(r"Google\Chrome\Application\chrome.exe"));
+        candidates.push(base.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"));
     }
     if let Some(pf) = std::env::var_os("ProgramFiles") {
         let base = PathBuf::from(pf);
         candidates.push(base.join(r"Microsoft\Edge\Application\msedge.exe"));
         candidates.push(base.join(r"Google\Chrome\Application\chrome.exe"));
+        candidates.push(base.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"));
     }
     if let Some(local) = std::env::var_os("LocalAppData") {
         let base = PathBuf::from(local);
         candidates.push(base.join(r"Microsoft\Edge\Application\msedge.exe"));
         candidates.push(base.join(r"Google\Chrome\Application\chrome.exe"));
+        candidates.push(base.join(r"BraveSoftware\Brave-Browser\Application\brave.exe"));
     }
 
     candidates.into_iter().find(|p| p.is_file())
+}
+
+pub fn map_vk_to_scan(vk: u16) -> u16 {
+    unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) as u16 }
+}
+
+pub fn atomic_replace_file(src: &std::path::Path, dst: &std::path::Path) -> Result<(), String> {
+    let src_w = to_wide(&src.to_string_lossy());
+    let dst_w = to_wide(&dst.to_string_lossy());
+    let ok = unsafe {
+        MoveFileExW(
+            src_w.as_ptr(),
+            dst_w.as_ptr(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+        )
+    };
+    if ok == 0 {
+        Err(format!(
+            "설정 파일 원자적 교체 실패 (오류 코드 {})",
+            unsafe { GetLastError() }
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+pub fn notify_existing_instance_open_settings() {
+    let cls_w = to_wide("G10SRemapper_TrayWindow");
+    unsafe {
+        let hwnd = FindWindowW(cls_w.as_ptr(), ptr::null());
+        if !hwnd.is_null() {
+            PostMessageW(hwnd, WM_OPEN_SETTINGS, 0, 0);
+        }
+    }
 }
 
 pub fn launch_app_window(url: &str) {

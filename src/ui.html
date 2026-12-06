@@ -478,6 +478,7 @@
     </div>
     <div class="top-controls">
       <span class="badge" id="connBadge"><span class="dot" id="connDot"></span><span id="connText">장치 확인 중...</span></span>
+      <span class="badge" id="mappingCountBadge">매핑 0개</span>
       <select id="topProfileSelect" title="활성 프로필"></select>
       <button class="btn" id="btnPause">일시 정지</button>
       <label class="badge" style="cursor:pointer;">
@@ -628,7 +629,10 @@
       <div class="card">
         <div class="card-title">
           <span id="editorTitle">버튼 액션 설정</span>
-          <span class="pill" id="editorCurrentBadge">원본 유지</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="pill" id="editorDirtyBadge" style="display:none;border-color:#f59e0b;color:#fde68a;">미저장 변경</span>
+            <span class="pill" id="editorCurrentBadge">원본 유지</span>
+          </div>
         </div>
 
         <div class="meta-box">
@@ -653,8 +657,11 @@
         <div class="editor-area" id="editorArea"></div>
 
         <div class="editor-footer">
-          <button class="btn" id="btnRevertOne">이 버튼 원본 유지로 복구</button>
-          <button class="btn primary" id="btnSaveAction">저장 및 즉시 적용</button>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" id="btnRevertOne">이 버튼 원본 유지로 복구</button>
+            <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다">동작 테스트</button>
+          </div>
+          <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용 (Ctrl+S)</button>
         </div>
       </div>
     </div>
@@ -781,12 +788,19 @@ const SPECIAL_KEYS = [
   "F13","F14","F15","F16","F17","F18","F19","F20","F21","F22","F23","F24",
   "Enter","Space","Tab","Esc","Backspace","Delete","Insert","Home","End",
   "PageUp","PageDown","Up","Down","Left","Right","PrintScreen","Pause","Apps",
-  "CapsLock","NumLock","ScrollLock","BrowserBack","BrowserForward","BrowserRefresh","BrowserHome",
+  "Hangul","Hanja","CapsLock","NumLock","ScrollLock",
+  "BrowserBack","BrowserForward","BrowserRefresh","BrowserHome",
   "A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
   "0","1","2","3","4","5","6","7","8","9",
+  ";","=",",","-",".","/","`","[","\\","]","'",
   "Numpad0","Numpad1","Numpad2","Numpad3","Numpad4","Numpad5","Numpad6","Numpad7","Numpad8","Numpad9",
   "NumpadAdd","NumpadSubtract","NumpadMultiply","NumpadDivide","NumpadDecimal"
 ];
+
+const KEY_OPTION_LABELS = {
+  "Hangul": "Hangul (한/영)",
+  "Hanja": "Hanja (한자)"
+};
 
 const MOUSE_OPTIONS = [
   ["left_click", "마우스 좌클릭"],
@@ -817,6 +831,9 @@ let recordingShortcut = false;
 let learnMode = false;
 let lastEventSeq = 0;
 let lastDetectedSeq = 0;
+let stateVersion = 0;
+let longPollRunning = false;
+let longPollController = null;
 const recentEvents = [];
 
 async function api(method, path, bodyObj) {
@@ -904,6 +921,10 @@ function renderTopBar() {
   btnPause.textContent = appStatus.paused ? "일시 정지 해제" : "일시 정지";
   btnPause.className = appStatus.paused ? "btn warn" : "btn";
 
+  const prof = getActiveProfileObj();
+  const mapCount = Object.keys((prof && prof.mappings) || {}).length;
+  document.getElementById("mappingCountBadge").textContent = "매핑 " + mapCount + "개";
+
   document.getElementById("chkAutostart").checked = !!appStatus.autostart;
   if (appStatus.config_path) {
     document.getElementById("configPathHint").textContent =
@@ -956,6 +977,41 @@ function selectButton(key, flash) {
   }
 }
 
+function normalizeActionForCompare(act) {
+  if (!act || act.type === "passthrough") return { type: "passthrough" };
+  if (act.type === "block") return { type: "block" };
+  if (act.type === "shortcut") {
+    return {
+      type: "shortcut",
+      modifiers: [...(act.modifiers || [])].sort(),
+      key: String(act.key || "").trim()
+    };
+  }
+  if (act.type === "mouse") return { type: "mouse", action: act.action || "left_click" };
+  if (act.type === "media") return { type: "media", action: act.action || "play_pause" };
+  if (act.type === "launch") {
+    return {
+      type: "launch",
+      program: String(act.program || ""),
+      args: String(act.args || "")
+    };
+  }
+  return act;
+}
+
+function isEditorDirty() {
+  const prof = getActiveProfileObj();
+  const savedAct = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
+  return JSON.stringify(normalizeActionForCompare(draftAction)) !== JSON.stringify(normalizeActionForCompare(savedAct));
+}
+
+function updateDirtyIndicator() {
+  const badge = document.getElementById("editorDirtyBadge");
+  if (badge) {
+    badge.style.display = isEditorDirty() ? "inline-block" : "none";
+  }
+}
+
 function renderEditor() {
   const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
   const prof = getActiveProfileObj();
@@ -969,6 +1025,7 @@ function renderEditor() {
     document.getElementById("metaDesc").textContent = meta.description;
   }
   document.getElementById("editorCurrentBadge").textContent = "현재 적용: " + formatActionShort(savedAct);
+  updateDirtyIndicator();
 
   document.querySelectorAll(".kind-btn").forEach(btn => {
     btn.classList.toggle("active", btn.getAttribute("data-kind") === draftAction.type);
@@ -1024,6 +1081,7 @@ function renderEditor() {
         const next = new Set(draftAction.modifiers || []);
         if (chk.checked) next.add(mKey); else next.delete(mKey);
         draftAction.modifiers = ["ctrl","shift","alt","win"].filter(x => next.has(x));
+        updateDirtyIndicator();
       };
       lbl.appendChild(chk);
       lbl.appendChild(document.createTextNode(mLabel));
@@ -1041,7 +1099,7 @@ function renderEditor() {
     for (const k of SPECIAL_KEYS) {
       const opt = document.createElement("option");
       opt.value = k;
-      opt.textContent = k;
+      opt.textContent = KEY_OPTION_LABELS[k] || k;
       if (k.toUpperCase() === curKey.toUpperCase()) {
         opt.selected = true;
         matchedInList = true;
@@ -1058,13 +1116,17 @@ function renderEditor() {
     sel.onchange = () => {
       draftAction.key = sel.value;
       txtKey.value = sel.value;
+      updateDirtyIndicator();
     };
     const txtKey = document.createElement("input");
     txtKey.type = "text";
     txtKey.value = curKey;
     txtKey.placeholder = "직접 입력 (예: F15, A, VK_0x7C)";
     txtKey.style.width = "160px";
-    txtKey.oninput = () => { draftAction.key = txtKey.value; };
+    txtKey.oninput = () => {
+      draftAction.key = txtKey.value;
+      updateDirtyIndicator();
+    };
     keyRow.appendChild(sel);
     keyRow.appendChild(txtKey);
     area.appendChild(keyRow);
@@ -1085,7 +1147,7 @@ function renderEditor() {
       if ((draftAction.action || "left_click") === val) opt.selected = true;
       sel.appendChild(opt);
     }
-    sel.onchange = () => { draftAction.action = sel.value; };
+    sel.onchange = () => { draftAction.action = sel.value; updateDirtyIndicator(); };
     row.appendChild(sel);
     area.appendChild(row);
   } else if (draftAction.type === "media") {
@@ -1100,7 +1162,7 @@ function renderEditor() {
       if ((draftAction.action || "play_pause") === val) opt.selected = true;
       sel.appendChild(opt);
     }
-    sel.onchange = () => { draftAction.action = sel.value; };
+    sel.onchange = () => { draftAction.action = sel.value; updateDirtyIndicator(); };
     row.appendChild(sel);
     area.appendChild(row);
   } else if (draftAction.type === "launch") {
@@ -1124,13 +1186,14 @@ function renderEditor() {
     const aIn = document.getElementById("launchArgs");
     pIn.value = draftAction.program || "";
     aIn.value = draftAction.args || "";
-    pIn.oninput = () => { draftAction.program = pIn.value; };
-    aIn.oninput = () => { draftAction.args = aIn.value; };
+    pIn.oninput = () => { draftAction.program = pIn.value; updateDirtyIndicator(); };
+    aIn.oninput = () => { draftAction.args = aIn.value; updateDirtyIndicator(); };
     area.querySelectorAll("[data-preset]").forEach(btn => {
       btn.onclick = () => {
         const val = btn.getAttribute("data-preset");
         pIn.value = val;
         draftAction.program = val;
+        updateDirtyIndicator();
       };
     });
   }
@@ -1165,6 +1228,11 @@ function browserKeyToName(e) {
     "ArrowUp": "Up", "ArrowDown": "Down", "ArrowLeft": "Left", "ArrowRight": "Right",
     "PrintScreen": "PrintScreen", "Pause": "Pause", "ContextMenu": "Apps",
     "CapsLock": "CapsLock", "NumLock": "NumLock", "ScrollLock": "ScrollLock",
+    "HangulMode": "Hangul", "KanaMode": "Hangul", "Lang1": "Hangul",
+    "HanjaMode": "Hanja", "KanjiMode": "Hanja", "Lang2": "Hanja",
+    "Semicolon": ";", "Equal": "=", "Comma": ",", "Minus": "-",
+    "Period": ".", "Slash": "/", "Backquote": "`",
+    "BracketLeft": "[", "Backslash": "\\", "BracketRight": "]", "Quote": "'",
     "NumpadAdd": "NumpadAdd", "NumpadSubtract": "NumpadSubtract",
     "NumpadMultiply": "NumpadMultiply", "NumpadDivide": "NumpadDivide",
     "NumpadDecimal": "NumpadDecimal"
@@ -1176,7 +1244,13 @@ function browserKeyToName(e) {
 }
 
 window.addEventListener("keydown", async (e) => {
-  if (!recordingShortcut) return;
+  if (!recordingShortcut) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyS") {
+      e.preventDefault();
+      document.getElementById("btnSaveAction")?.click();
+    }
+    return;
+  }
   e.preventDefault();
   e.stopPropagation();
   if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
@@ -1198,8 +1272,16 @@ window.addEventListener("keydown", async (e) => {
 
 window.addEventListener("blur", () => { if (recordingShortcut) stopShortcutRecording(); });
 window.addEventListener("beforeunload", () => {
+  longPollRunning = false;
+  if (longPollController) {
+    try { longPollController.abort(); } catch (_) {}
+  }
+  const tok = encodeURIComponent(TOKEN);
   if (recordingShortcut) {
-    navigator.sendBeacon?.("/api/recording", new Blob([JSON.stringify({ recording: false })], { type: "application/json" }));
+    navigator.sendBeacon?.("/api/recording?t=" + tok, new Blob([JSON.stringify({ recording: false })], { type: "application/json" }));
+  }
+  if (learnMode) {
+    navigator.sendBeacon?.("/api/learn?t=" + tok, new Blob([JSON.stringify({ learn: false })], { type: "application/json" }));
   }
 });
 
@@ -1336,25 +1418,88 @@ function renderEvents() {
   }
 }
 
-async function pollEvents() {
-  try {
-    const res = await api("GET", "/api/events?since=" + lastEventSeq);
-    if (Array.isArray(res.events) && res.events.length > 0) {
-      for (const ev of res.events) {
-        recentEvents.push(ev);
-        if (ev.seq > lastEventSeq) lastEventSeq = ev.seq;
-      }
-      while (recentEvents.length > 200) recentEvents.shift();
-      renderEvents();
+async function pollOnce(waitMs) {
+  longPollController = new AbortController();
+  const qs = `?since=${lastEventSeq}&det_since=${lastDetectedSeq}&state_ver=${stateVersion}&wait=${waitMs}`;
+  const res = await fetch("/api/events" + qs, {
+    method: "GET",
+    headers: { "X-Auth-Token": TOKEN },
+    signal: longPollController.signal
+  });
+  if (!res.ok) throw new Error("events " + res.status);
+  const data = await res.json();
+
+  if (Array.isArray(data.events) && data.events.length > 0) {
+    for (const ev of data.events) {
+      recentEvents.push(ev);
+      if (ev.seq > lastEventSeq) lastEventSeq = ev.seq;
     }
-    if (learnMode && res.last_detected_seq && res.last_detected_seq > lastDetectedSeq && res.last_detected_button) {
-      lastDetectedSeq = res.last_detected_seq;
-      selectButton(res.last_detected_button, true);
-      const bMeta = buttonsMeta.find(b => b.key === res.last_detected_button);
-      showToast("감지됨: " + (bMeta ? bMeta.label : res.last_detected_button));
+    while (recentEvents.length > 200) recentEvents.shift();
+    renderEvents();
+  }
+  if (data.last_detected_seq && data.last_detected_seq > lastDetectedSeq) {
+    lastDetectedSeq = data.last_detected_seq;
+    if (learnMode && data.last_detected_button) {
+      selectButton(data.last_detected_button, true);
+      const bMeta = buttonsMeta.find(b => b.key === data.last_detected_button);
+      showToast("감지됨: " + (bMeta ? bMeta.label : data.last_detected_button));
     }
-  } catch (_) {}
+  }
+  if (typeof data.state_version === "number" && data.state_version !== stateVersion) {
+    const hadDirty = isEditorDirty();
+    const prevDraft = hadDirty ? cloneAction(draftAction) : null;
+    stateVersion = data.state_version;
+
+    const profChanged = config && data.active_profile && data.active_profile !== config.active_profile;
+    if (appStatus) {
+      appStatus.paused = !!data.paused;
+      appStatus.learn_mode = !!data.learn_mode;
+      appStatus.recording_shortcut = !!data.recording_shortcut;
+      appStatus.target_device_count = data.target_device_count ?? appStatus.target_device_count;
+      appStatus.total_device_count = data.total_device_count ?? appStatus.total_device_count;
+      learnMode = appStatus.learn_mode;
+      updateLearnBtn();
+      renderTopBar();
+    }
+    if (profChanged) {
+      await loadStatus(prevDraft);
+    }
+  }
 }
+
+async function startLongPollLoop() {
+  if (longPollRunning) return;
+  longPollRunning = true;
+  while (longPollRunning) {
+    if (document.hidden) {
+      await new Promise(resolve => {
+        const onVis = () => {
+          if (!document.hidden) {
+            document.removeEventListener("visibilitychange", onVis);
+            resolve();
+          }
+        };
+        document.addEventListener("visibilitychange", onVis);
+      });
+      if (!longPollRunning) break;
+      try { await pollOnce(0); } catch (_) {}
+      continue;
+    }
+    try {
+      await pollOnce(15000);
+    } catch (e) {
+      if (!longPollRunning) break;
+      if (e && e.name === "AbortError") continue;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && longPollController) {
+    try { longPollController.abort(); } catch (_) {}
+  }
+});
 
 function renderAll() {
   renderTopBar();
@@ -1364,15 +1509,18 @@ function renderAll() {
   renderProfilesTab();
 }
 
-async function loadStatus() {
+async function loadStatus(preserveDraft) {
   appStatus = await api("GET", "/api/status");
   config = appStatus.config;
   buttonsMeta = appStatus.buttons || [];
   learnMode = !!appStatus.learn_mode;
+  if (typeof appStatus.state_version === "number") {
+    stateVersion = appStatus.state_version;
+  }
   updateLearnBtn();
   const prof = getActiveProfileObj();
   const current = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
-  draftAction = cloneAction(current);
+  draftAction = preserveDraft ? preserveDraft : cloneAction(current);
   renderAll();
 }
 
@@ -1443,6 +1591,15 @@ document.getElementById("btnSaveAction").onclick = async () => {
   }
   try {
     await saveConfigToServer(next, "저장 및 즉시 적용했습니다");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+};
+
+document.getElementById("btnTestAction").onclick = async () => {
+  try {
+    const res = await api("POST", "/api/test_action", draftAction);
+    showToast(res.message || "테스트 실행됨", !res.executed);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -1621,7 +1778,8 @@ document.getElementById("btnClearEvents").onclick = async () => {
   try {
     await loadStatus();
     await refreshDevices();
-    setInterval(pollEvents, 180);
+    await pollOnce(0);
+    startLongPollLoop();
   } catch (e) {
     showToast("초기 로드 실패: " + e.message, true);
   }

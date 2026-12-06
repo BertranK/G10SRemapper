@@ -2,11 +2,12 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use crate::actions::{Action, WorkerMsg};
 use crate::buttons::{ALL_BUTTONS, UNSUPPORTED_BUTTONS};
 use crate::config::Config;
 use crate::json::{parse_json, to_json_compact, JsonValue};
@@ -16,16 +17,31 @@ use crate::win32;
 const UI_HTML: &str = include_str!("ui.html");
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 const MAX_HEADER_BYTES: usize = 32 * 1024;
+const MAX_CONCURRENT_CLIENTS: usize = 32;
+
+struct ActiveClientGuard(Arc<AtomicUsize>);
+
+impl Drop for ActiveClientGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 pub struct HttpServerHandle {
     pub port: u16,
-    stop_flag: Arc<std::sync::atomic::AtomicBool>,
+    stop_flag: Arc<AtomicBool>,
+    state: Arc<AppState>,
     join: Option<thread::JoinHandle<()>>,
 }
 
 impl HttpServerHandle {
     pub fn stop(mut self) {
         self.stop_flag.store(true, Ordering::Release);
+        self.state.shutdown.store(true, Ordering::Release);
+        self.state.events_cvar.notify_all();
+        if self.port != 0 {
+            let _ = TcpStream::connect(("127.0.0.1", self.port));
+        }
         if let Some(j) = self.join.take() {
             let _ = j.join();
         }
@@ -39,30 +55,45 @@ pub fn start_http_server(state: Arc<AppState>) -> Result<HttpServerHandle, Strin
         .local_addr()
         .map_err(|e| format!("포트 확인 실패: {}", e))?
         .port();
-    listener
-        .set_nonblocking(true)
-        .map_err(|e| format!("HTTP 리스너 논블로킹 설정 실패: {}", e))?;
     state.port.store(port as u32, Ordering::Release);
 
-    let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop_flag = Arc::new(AtomicBool::new(false));
     let stop_clone = Arc::clone(&stop_flag);
     let state_clone = Arc::clone(&state);
+    let active_clients = Arc::new(AtomicUsize::new(0));
 
     let join = thread::Builder::new()
         .name("g10s-http-server".to_string())
         .spawn(move || {
+            // 순수 블로킹 accept(): 유휴 시 CPU/깨어남 0% 유지
             while !stop_clone.load(Ordering::Acquire) && !state_clone.shutdown.load(Ordering::Acquire)
             {
                 match listener.accept() {
                     Ok((stream, _addr)) => {
+                        if stop_clone.load(Ordering::Acquire)
+                            || state_clone.shutdown.load(Ordering::Acquire)
+                        {
+                            break;
+                        }
+                        if active_clients.load(Ordering::Acquire) >= MAX_CONCURRENT_CLIENTS {
+                            drop(stream);
+                            continue;
+                        }
+                        active_clients.fetch_add(1, Ordering::AcqRel);
+                        let guard = ActiveClientGuard(Arc::clone(&active_clients));
                         let st = Arc::clone(&state_clone);
-                        thread::spawn(move || handle_client(stream, &st));
-                    }
-                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(20));
+                        thread::spawn(move || {
+                            let _guard = guard;
+                            handle_client(stream, &st);
+                        });
                     }
                     Err(_) => {
-                        thread::sleep(Duration::from_millis(50));
+                        if stop_clone.load(Ordering::Acquire)
+                            || state_clone.shutdown.load(Ordering::Acquire)
+                        {
+                            break;
+                        }
+                        thread::sleep(Duration::from_millis(20));
                     }
                 }
             }
@@ -72,6 +103,7 @@ pub fn start_http_server(state: Arc<AppState>) -> Result<HttpServerHandle, Strin
     Ok(HttpServerHandle {
         port,
         stop_flag,
+        state,
         join: Some(join),
     })
 }
@@ -309,16 +341,28 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
 
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/") => {
+            state.touch_ui_heartbeat();
             let rendered = UI_HTML.replace("__G10S_TOKEN__", &state.auth_token);
             HttpResponse::html(rendered)
         }
-        ("GET", "/api/status") => handle_get_status(state),
+        ("GET", "/api/status") => {
+            state.touch_ui_heartbeat();
+            state.check_watchdogs();
+            handle_get_status(state)
+        }
         ("GET", "/api/config") => {
+            state.touch_ui_heartbeat();
             let cfg = state.config.read().unwrap().clone();
             HttpResponse::json(200, &cfg.to_json())
         }
-        ("POST", "/api/config") => handle_post_config(&req.body, state),
-        ("POST", "/api/config/import") => handle_post_import(&req.body, state),
+        ("POST", "/api/config") => {
+            state.touch_ui_heartbeat();
+            handle_post_config(&req.body, state)
+        }
+        ("POST", "/api/config/import") => {
+            state.touch_ui_heartbeat();
+            handle_post_import(&req.body, state)
+        }
         ("GET", "/api/config/export") => {
             let cfg = state.config.read().unwrap().clone();
             let mut resp = HttpResponse::json(200, &cfg.to_json());
@@ -331,38 +375,107 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
         ("POST", "/api/profile/switch") => handle_profile_switch(&req.body, state),
         ("POST", "/api/pause") => handle_pause(&req.body, state),
         ("POST", "/api/recording") => handle_recording(&req.body, state),
-        ("POST", "/api/learn") => handle_learn(&req.body, state),
-        ("POST", "/api/autostart") => handle_autostart(&req.body, state),
-        ("GET", "/api/devices") => handle_get_devices(state),
-        ("GET", "/api/events") => {
-            let since = query_param(&req.query, "since")
-                .and_then(|s| s.parse::<u64>().ok())
-                .unwrap_or(0);
-            let (events, det_seq, det_btn) = state.events_since(since);
-            HttpResponse::json(
-                200,
-                &JsonValue::object(vec![
-                    (
-                        "events",
-                        JsonValue::Array(events.iter().map(|e| e.to_json()).collect()),
-                    ),
-                    ("last_detected_seq", JsonValue::Number(det_seq as f64)),
-                    (
-                        "last_detected_button",
-                        match det_btn {
-                            Some(b) => JsonValue::String(b),
-                            None => JsonValue::Null,
-                        },
-                    ),
-                ]),
-            )
+        ("POST", "/api/learn") => {
+            state.touch_ui_heartbeat();
+            handle_learn(&req.body, state)
         }
+        ("POST", "/api/autostart") => handle_autostart(&req.body, state),
+        ("POST", "/api/test_action") => handle_test_action(&req.body, state),
+        ("GET", "/api/devices") => handle_get_devices(state),
+        ("GET", "/api/events") => handle_get_events(&req.query, state),
         ("POST", "/api/events/clear") => {
             state.clear_events();
             HttpResponse::json(200, &JsonValue::object(vec![("ok", JsonValue::Bool(true))]))
         }
         _ => HttpResponse::json_err(404, "존재하지 않는 API 경로입니다"),
     }
+}
+
+fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
+    state.touch_ui_heartbeat();
+    state.check_watchdogs();
+    let since = query_param(query, "since")
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+    let det_since = query_param(query, "det_since")
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(since);
+    let expected_ver = query_param(query, "state_ver").and_then(|s| s.parse::<u64>().ok());
+    let wait_ms = query_param(query, "wait")
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+
+    let (events, det_seq, det_btn, cur_ver) =
+        state.wait_for_updates(since, det_since, expected_ver, wait_ms);
+
+    let active_profile = state.config.read().unwrap().active_profile.clone();
+    let (target_cnt, total_cnt) = {
+        let devs = state.devices.read().unwrap();
+        (devs.iter().filter(|d| d.is_target).count(), devs.len())
+    };
+
+    HttpResponse::json(
+        200,
+        &JsonValue::object(vec![
+            (
+                "events",
+                JsonValue::Array(events.iter().map(|e| e.to_json()).collect()),
+            ),
+            ("last_detected_seq", JsonValue::Number(det_seq as f64)),
+            (
+                "last_detected_button",
+                match det_btn {
+                    Some(b) => JsonValue::String(b),
+                    None => JsonValue::Null,
+                },
+            ),
+            ("state_version", JsonValue::Number(cur_ver as f64)),
+            ("paused", JsonValue::Bool(state.is_paused())),
+            ("recording_shortcut", JsonValue::Bool(state.is_recording())),
+            ("learn_mode", JsonValue::Bool(state.is_learn_mode())),
+            ("active_profile", JsonValue::String(active_profile)),
+            ("target_device_count", JsonValue::Number(target_cnt as f64)),
+            ("total_device_count", JsonValue::Number(total_cnt as f64)),
+        ]),
+    )
+}
+
+fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
+    let text = match parse_body_str(body) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    let val = match parse_json(text) {
+        Ok(v) => v,
+        Err(e) => return HttpResponse::json_err(400, &e),
+    };
+    let action = match Action::from_json(&val) {
+        Ok(a) => a,
+        Err(e) => return HttpResponse::json_err(400, &e),
+    };
+    if action.is_passthrough() || matches!(action, Action::Block) {
+        return HttpResponse::json(
+            200,
+            &JsonValue::object(vec![
+                ("ok", JsonValue::Bool(true)),
+                ("executed", JsonValue::Bool(false)),
+                (
+                    "message",
+                    JsonValue::String("원본 유지/차단 동작은 별도 주입할 입력이 없습니다".to_string()),
+                ),
+            ]),
+        );
+    }
+    let desc = action.describe_ko();
+    let _ = state.worker_tx.send(WorkerMsg::TestAction(action));
+    HttpResponse::json(
+        200,
+        &JsonValue::object(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("executed", JsonValue::Bool(true)),
+            ("message", JsonValue::String(format!("동작 테스트 실행: {}", desc))),
+        ]),
+    )
 }
 
 fn handle_get_status(state: &AppState) -> HttpResponse {
@@ -402,6 +515,10 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
     HttpResponse::json(
         200,
         &JsonValue::object(vec![
+            (
+                "state_version",
+                JsonValue::Number(state.state_version.load(Ordering::Acquire) as f64),
+            ),
             ("paused", JsonValue::Bool(state.is_paused())),
             ("recording_shortcut", JsonValue::Bool(state.is_recording())),
             ("learn_mode", JsonValue::Bool(state.is_learn_mode())),
@@ -596,6 +713,7 @@ fn handle_autostart(body: &[u8], state: &AppState) -> HttpResponse {
     if let Err(e) = win32::set_autostart_enabled(enabled) {
         return HttpResponse::json_err(500, &e);
     }
+    state.bump_state_version();
     state.notify_tray_refresh();
     HttpResponse::json(
         200,
@@ -799,6 +917,77 @@ mod tests {
         assert!(!state.hook_mask.contains_vk(0x08));
         assert!(!state.hook_mask.contains_vk(0x2E));
 
+        // ?t= 쿼리 파라미터 인증 및 /api/test_action 검증
+        let (code, _) = loopback_http_call(
+            port,
+            "GET",
+            "/api/status?t=test_secret_token_12345",
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(code, 200);
+
+        let (code, body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/test_action",
+            Some("test_secret_token_12345"),
+            Some(r#"{"type":"passthrough"}"#),
+        )
+        .unwrap();
+        assert_eq!(code, 200);
+        assert!(body.contains(r#""executed":false"#));
+
+        srv.stop();
+    }
+
+    #[test]
+    fn long_poll_wakes_immediately_on_new_event() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "lp_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        let st2 = Arc::clone(&state);
+        let producer = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(25));
+            st2.record_event(crate::state::MonitorEventEntry {
+                seq: 0,
+                timestamp: "00:00:00.000".to_string(),
+                channel: "Consumer".to_string(),
+                raw_code: "0x00CF".to_string(),
+                button_key: Some("consumer_mic".to_string()),
+                button_label: Some("마이크".to_string()),
+                is_target: true,
+                applied_action: "버튼 감지됨".to_string(),
+            });
+        });
+
+        let t0 = std::time::Instant::now();
+        let (code, body) = loopback_http_call(
+            port,
+            "GET",
+            "/api/events?since=0&det_since=0&wait=4000",
+            Some("lp_tok"),
+            None,
+        )
+        .unwrap();
+        let elapsed = t0.elapsed();
+        producer.join().unwrap();
+
+        assert_eq!(code, 200);
+        assert!(
+            elapsed < Duration::from_millis(1500),
+            "long poll took too long: {:?}",
+            elapsed
+        );
+        assert!(body.contains("consumer_mic"));
         srv.stop();
     }
 }

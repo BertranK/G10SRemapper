@@ -3,6 +3,7 @@
 use std::ptr;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use crate::state::AppState;
 use crate::win32::{
@@ -13,7 +14,7 @@ use crate::win32::{
     LRESULT, MF_CHECKED, MF_POPUP, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, Msg, NIF_ICON,
     NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NotifyIconDataW, Point,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
-    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WPARAM,
+    WM_LBUTTONUP, WM_NULL, WM_OPEN_SETTINGS, WM_RBUTTONUP, WPARAM,
 };
 
 const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
@@ -32,6 +33,7 @@ struct TrayRuntime {
     icon_active: usize,
     icon_paused: usize,
     taskbar_created_msg: u32,
+    last_open: Option<Instant>,
 }
 
 static TRAY_CTX: OnceLock<std::sync::Mutex<Option<TrayRuntime>>> = OnceLock::new();
@@ -40,6 +42,8 @@ fn tray_slot() -> &'static std::sync::Mutex<Option<TrayRuntime>> {
     TRAY_CTX.get_or_init(|| std::sync::Mutex::new(None))
 }
 
+const OPEN_DEBOUNCE: Duration = Duration::from_millis(600);
+
 pub fn open_settings_window(state: &AppState) {
     let port = state.port.load(Ordering::Acquire);
     if port == 0 {
@@ -47,6 +51,28 @@ pub fn open_settings_window(state: &AppState) {
     }
     let url = format!("http://127.0.0.1:{}/?t={}", port, state.auth_token);
     win32::launch_app_window(&url);
+}
+
+fn open_settings_debounced() {
+    let state_opt = {
+        let Ok(mut guard) = tray_slot().lock() else {
+            return;
+        };
+        let Some(rt) = guard.as_mut() else {
+            return;
+        };
+        let now = Instant::now();
+        if let Some(prev) = rt.last_open {
+            if now.duration_since(prev) < OPEN_DEBOUNCE {
+                return;
+            }
+        }
+        rt.last_open = Some(now);
+        Some(Arc::clone(&rt.state))
+    };
+    if let Some(st) = state_opt {
+        open_settings_window(&st);
+    }
 }
 
 pub fn run_tray_loop(state: Arc<AppState>, open_on_start: bool) -> Result<(), String> {
@@ -106,6 +132,7 @@ pub fn run_tray_loop(state: Arc<AppState>, open_on_start: bool) -> Result<(), St
                 icon_active: icon_active as usize,
                 icon_paused: icon_paused as usize,
                 taskbar_created_msg,
+                last_open: None,
             });
         }
 
@@ -320,18 +347,18 @@ unsafe extern "system" fn tray_wnd_proc(
         WM_TRAY_CALLBACK => {
             let event_msg = (l_param as u32) & 0xFFFF;
             match event_msg {
-                WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
-                    if let Ok(guard) = tray_slot().lock() {
-                        if let Some(rt) = guard.as_ref() {
-                            open_settings_window(&rt.state);
-                        }
-                    }
+                WM_LBUTTONUP => {
+                    open_settings_debounced();
                 }
                 WM_RBUTTONUP | WM_CONTEXTMENU => {
                     show_tray_context_menu(hwnd);
                 }
                 _ => {}
             }
+            0
+        }
+        WM_OPEN_SETTINGS => {
+            open_settings_debounced();
             0
         }
         WM_TRAY_REFRESH => {

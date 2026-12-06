@@ -259,7 +259,41 @@ fn run_self_test() -> ExitCode {
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
-    println!("[5/5] 실시간 매핑 추가 → 원본 유지 복구 핫리로드 검증 통과");
+
+    let (ev_code, _) = match loopback_http_call(
+        port,
+        "GET",
+        "/api/events?since=0&det_since=0&wait=0",
+        Some(&token),
+        None,
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[실패] /api/events 호출 실패: {}", e);
+            cleanup_self_test(&state, srv, worker_handle);
+            return ExitCode::FAILURE;
+        }
+    };
+    let (test_code, _) = match loopback_http_call(
+        port,
+        "POST",
+        "/api/test_action",
+        Some(&token),
+        Some(r#"{"type":"passthrough"}"#),
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[실패] /api/test_action 호출 실패: {}", e);
+            cleanup_self_test(&state, srv, worker_handle);
+            return ExitCode::FAILURE;
+        }
+    };
+    if ev_code != 200 || test_code != 200 {
+        eprintln!("[실패] /api/events({}) 또는 /api/test_action({}) 응답 오류", ev_code, test_code);
+        cleanup_self_test(&state, srv, worker_handle);
+        return ExitCode::FAILURE;
+    }
+    println!("[5/5] 실시간 매핑 추가 → 원본 유지 복구 핫리로드 및 Long-poll API 검증 통과");
 
     cleanup_self_test(&state, srv, worker_handle);
     println!("모든 자가 진단 통과.");
@@ -279,6 +313,9 @@ fn cleanup_self_test(
 
 fn run_tray_app(minimized: bool) -> ExitCode {
     let Ok(_guard) = win32::acquire_single_instance_mutex() else {
+        if !minimized {
+            win32::notify_existing_instance_open_settings();
+        }
         return ExitCode::SUCCESS;
     };
 

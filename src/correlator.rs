@@ -14,9 +14,7 @@ pub enum HookMouseButton {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CorrKey {
     KeyDown(u16),
-    KeyUp(u16),
     MouseDown(HookMouseButton),
-    MouseUp(HookMouseButton),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,10 +199,18 @@ impl SuppressionState {
         }
     }
 
-    pub fn clear(&mut self) {
+    pub fn clear_keys(&mut self) {
         self.suppressed_vks.clear();
+    }
+
+    pub fn clear_mouse(&mut self) {
         self.suppressed_mouse_left = false;
         self.suppressed_mouse_right = false;
+    }
+
+    pub fn clear(&mut self) {
+        self.clear_keys();
+        self.clear_mouse();
     }
 }
 

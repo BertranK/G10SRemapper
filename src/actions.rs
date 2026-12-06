@@ -605,7 +605,7 @@ fn make_key_input(vk: u16, key_up: bool) -> Input {
         union: InputUnion {
             ki: KeybdInput {
                 w_vk: vk,
-                w_scan: 0,
+                w_scan: win32::map_vk_to_scan(vk),
                 dw_flags: flags,
                 time: 0,
                 dw_extra_info: MAGIC_EXTRA,
@@ -689,19 +689,44 @@ pub fn execute_action(action: &Action) -> Result<(), String> {
 }
 
 #[derive(Debug, Clone)]
+pub enum RawCodeLabel {
+    Vk(u16),
+    Static(&'static str),
+    Owned(String),
+}
+
+impl RawCodeLabel {
+    pub fn into_string(self) -> String {
+        match self {
+            RawCodeLabel::Vk(vk) => format!("VK 0x{:02X}", vk),
+            RawCodeLabel::Static(s) => s.to_string(),
+            RawCodeLabel::Owned(s) => s,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub enum WorkerMsg {
     ExecuteAndLog {
         button: ButtonId,
-        channel: String,
-        raw_code: String,
+        channel: &'static str,
+        raw_code: RawCodeLabel,
         action: Action,
     },
+    TestAction(Action),
     LogOnly {
         button: Option<ButtonId>,
-        channel: String,
+        channel: &'static str,
+        raw_code: RawCodeLabel,
+        is_target: bool,
+        applied_action: &'static str,
+    },
+    LogOnlyOwned {
+        button: Option<ButtonId>,
+        channel: &'static str,
         raw_code: String,
         is_target: bool,
-        applied_action: String,
+        applied_action: &'static str,
     },
     Shutdown,
 }
@@ -729,10 +754,27 @@ pub fn spawn_action_worker(
                         state.record_event(MonitorEventEntry {
                             seq: 0,
                             timestamp: crate::state::current_hms_ms(),
-                            channel,
-                            raw_code,
+                            channel: channel.to_string(),
+                            raw_code: raw_code.into_string(),
                             button_key: Some(button.key().to_string()),
                             button_label: Some(button.label().to_string()),
+                            is_target: true,
+                            applied_action: applied,
+                        });
+                    }
+                    WorkerMsg::TestAction(action) => {
+                        let res = execute_action(&action);
+                        let applied = match res {
+                            Ok(()) => format!("[테스트] {}", action.describe_ko()),
+                            Err(e) => format!("[테스트 오류] {}", e),
+                        };
+                        state.record_event(MonitorEventEntry {
+                            seq: 0,
+                            timestamp: crate::state::current_hms_ms(),
+                            channel: "GUI 테스트".to_string(),
+                            raw_code: "-".to_string(),
+                            button_key: None,
+                            button_label: None,
                             is_target: true,
                             applied_action: applied,
                         });
@@ -747,12 +789,30 @@ pub fn spawn_action_worker(
                         state.record_event(MonitorEventEntry {
                             seq: 0,
                             timestamp: crate::state::current_hms_ms(),
-                            channel,
+                            channel: channel.to_string(),
+                            raw_code: raw_code.into_string(),
+                            button_key: button.map(|b| b.key().to_string()),
+                            button_label: button.map(|b| b.label().to_string()),
+                            is_target,
+                            applied_action: applied_action.to_string(),
+                        });
+                    }
+                    WorkerMsg::LogOnlyOwned {
+                        button,
+                        channel,
+                        raw_code,
+                        is_target,
+                        applied_action,
+                    } => {
+                        state.record_event(MonitorEventEntry {
+                            seq: 0,
+                            timestamp: crate::state::current_hms_ms(),
+                            channel: channel.to_string(),
                             raw_code,
                             button_key: button.map(|b| b.key().to_string()),
                             button_label: button.map(|b| b.label().to_string()),
                             is_target,
-                            applied_action,
+                            applied_action: applied_action.to_string(),
                         });
                     }
                     WorkerMsg::Shutdown => break,
