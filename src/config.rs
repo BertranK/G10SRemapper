@@ -8,9 +8,16 @@ use crate::actions::Action;
 use crate::buttons::ButtonId;
 use crate::device_match::VidPid;
 use crate::json::{parse_json, to_json_pretty, JsonValue};
+use crate::trigger_engine::{ButtonTriggers, TimingConfig, TriggerKind};
 
 pub const CURRENT_CONFIG_VERSION: u32 = 1;
 pub const DEFAULT_LANGUAGE: &str = "ko";
+pub const DEFAULT_DOUBLE_PRESS_MS: u32 = 280;
+pub const MIN_DOUBLE_PRESS_MS: u32 = 150;
+pub const MAX_DOUBLE_PRESS_MS: u32 = 600;
+pub const DEFAULT_LONG_PRESS_MS: u32 = 450;
+pub const MIN_LONG_PRESS_MS: u32 = 250;
+pub const MAX_LONG_PRESS_MS: u32 = 1500;
 
 pub fn normalize_language(raw: &str) -> Result<String, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
@@ -89,6 +96,54 @@ impl TargetDeviceEntry {
 pub struct Profile {
     pub name: String,
     pub mappings: BTreeMap<String, Action>,
+    pub double_press_mappings: BTreeMap<String, Action>,
+    pub long_press_mappings: BTreeMap<String, Action>,
+}
+
+fn action_map_to_json(map: &BTreeMap<String, Action>) -> JsonValue {
+    let mut pairs = Vec::new();
+    for (k, act) in map {
+        if !act.is_passthrough() {
+            pairs.push((k.clone(), act.to_json()));
+        }
+    }
+    JsonValue::Object(pairs)
+}
+
+fn parse_action_map(v: &JsonValue, field: &str) -> Result<BTreeMap<String, Action>, String> {
+    let mut map = BTreeMap::new();
+    match v.get(field) {
+        None | Some(JsonValue::Null) => Ok(map),
+        Some(val) => {
+            let m_obj = val
+                .as_object()
+                .ok_or_else(|| format!("'{}' 필드는 JSON 객체여야 합니다", field))?;
+            for (k, av) in m_obj {
+                if ButtonId::from_key(k).is_none() {
+                    return Err(format!("알 수 없는 버튼 키: '{}'", k));
+                }
+                let act = Action::from_json(av)?;
+                if !act.is_passthrough() {
+                    map.insert(k.clone(), act);
+                }
+            }
+            Ok(map)
+        }
+    }
+}
+
+fn validate_action_map(map: &mut BTreeMap<String, Action>) -> Result<(), String> {
+    let keys: Vec<String> = map.keys().cloned().collect();
+    for k in keys {
+        if ButtonId::from_key(&k).is_none() {
+            return Err(format!("알 수 없는 버튼 키: '{}'", k));
+        }
+    }
+    map.retain(|_, act| !act.is_passthrough());
+    for act in map.values() {
+        act.validate()?;
+    }
+    Ok(())
 }
 
 impl Profile {
@@ -96,36 +151,73 @@ impl Profile {
         Profile {
             name: name.to_string(),
             mappings: BTreeMap::new(),
+            double_press_mappings: BTreeMap::new(),
+            long_press_mappings: BTreeMap::new(),
         }
     }
 
     #[cfg(test)]
-    pub fn get_action(&self, button: ButtonId) -> &Action {
-        self.mappings
+    fn map_ref(&self, trigger: TriggerKind) -> &BTreeMap<String, Action> {
+        match trigger {
+            TriggerKind::Single => &self.mappings,
+            TriggerKind::Double => &self.double_press_mappings,
+            TriggerKind::Long => &self.long_press_mappings,
+        }
+    }
+
+    fn map_mut(&mut self, trigger: TriggerKind) -> &mut BTreeMap<String, Action> {
+        match trigger {
+            TriggerKind::Single => &mut self.mappings,
+            TriggerKind::Double => &mut self.double_press_mappings,
+            TriggerKind::Long => &mut self.long_press_mappings,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn get_trigger_action(&self, button: ButtonId, trigger: TriggerKind) -> &Action {
+        self.map_ref(trigger)
             .get(button.key())
             .unwrap_or(&Action::Passthrough)
     }
 
-    pub fn set_action(&mut self, button: ButtonId, action: Action) -> Result<(), String> {
+    #[cfg(test)]
+    pub fn get_action(&self, button: ButtonId) -> &Action {
+        self.get_trigger_action(button, TriggerKind::Single)
+    }
+
+    pub fn set_trigger_action(
+        &mut self,
+        button: ButtonId,
+        trigger: TriggerKind,
+        action: Action,
+    ) -> Result<(), String> {
         action.validate()?;
+        let map = self.map_mut(trigger);
         if action.is_passthrough() {
-            self.mappings.remove(button.key());
+            map.remove(button.key());
         } else {
-            self.mappings.insert(button.key().to_string(), action);
+            map.insert(button.key().to_string(), action);
         }
         Ok(())
     }
 
+    #[cfg(test)]
+    pub fn set_action(&mut self, button: ButtonId, action: Action) -> Result<(), String> {
+        self.set_trigger_action(button, TriggerKind::Single, action)
+    }
+
     pub fn to_json(&self) -> JsonValue {
-        let mut map_pairs = Vec::new();
-        for (k, act) in &self.mappings {
-            if !act.is_passthrough() {
-                map_pairs.push((k.clone(), act.to_json()));
-            }
-        }
         JsonValue::object(vec![
             ("name", JsonValue::String(self.name.clone())),
-            ("mappings", JsonValue::Object(map_pairs)),
+            ("mappings", action_map_to_json(&self.mappings)),
+            (
+                "double_press_mappings",
+                action_map_to_json(&self.double_press_mappings),
+            ),
+            (
+                "long_press_mappings",
+                action_map_to_json(&self.long_press_mappings),
+            ),
         ])
     }
 
@@ -139,19 +231,15 @@ impl Profile {
         if name.is_empty() {
             return Err("프로필 이름은 비어 있을 수 없습니다".to_string());
         }
-        let mut mappings = BTreeMap::new();
-        if let Some(m_obj) = v.get("mappings").and_then(|x| x.as_object()) {
-            for (k, av) in m_obj {
-                if ButtonId::from_key(k).is_none() {
-                    return Err(format!("알 수 없는 버튼 키: '{}'", k));
-                }
-                let act = Action::from_json(av)?;
-                if !act.is_passthrough() {
-                    mappings.insert(k.clone(), act);
-                }
-            }
-        }
-        Ok(Profile { name, mappings })
+        let mappings = parse_action_map(v, "mappings")?;
+        let double_press_mappings = parse_action_map(v, "double_press_mappings")?;
+        let long_press_mappings = parse_action_map(v, "long_press_mappings")?;
+        Ok(Profile {
+            name,
+            mappings,
+            double_press_mappings,
+            long_press_mappings,
+        })
     }
 }
 
@@ -160,6 +248,8 @@ pub struct Config {
     pub version: u32,
     pub language: String,
     pub active_profile: String,
+    pub double_press_ms: u32,
+    pub long_press_ms: u32,
     pub target_devices: Vec<TargetDeviceEntry>,
     pub profiles: Vec<Profile>,
 }
@@ -171,11 +261,26 @@ impl Default for Config {
             version: CURRENT_CONFIG_VERSION,
             language: DEFAULT_LANGUAGE.to_string(),
             active_profile: "기본".to_string(),
+            double_press_ms: DEFAULT_DOUBLE_PRESS_MS,
+            long_press_ms: DEFAULT_LONG_PRESS_MS,
             target_devices: vec![TargetDeviceEntry {
                 vid_pid: VidPid::DEFAULT_G10S,
                 label: "G10S Pro BT (2.4G 어댑터)".to_string(),
             }],
             profiles: vec![Profile::empty_default("기본")],
+        }
+    }
+}
+
+fn parse_timing_ms(v: &JsonValue, field: &str, default_val: u32) -> Result<u32, String> {
+    match v.get(field) {
+        None | Some(JsonValue::Null) => Ok(default_val),
+        Some(val) => {
+            let n = val
+                .as_u64()
+                .ok_or_else(|| format!("'{}' 필드는 0 이상의 정수여야 합니다", field))?;
+            u32::try_from(n)
+                .map_err(|_| format!("'{}' 값이 허용 범위를 초과했습니다: {}", field, n))
         }
     }
 }
@@ -190,6 +295,18 @@ impl Config {
             self.version = CURRENT_CONFIG_VERSION;
         }
         self.language = normalize_language(&self.language)?;
+        if !(MIN_DOUBLE_PRESS_MS..=MAX_DOUBLE_PRESS_MS).contains(&self.double_press_ms) {
+            return Err(format!(
+                "double_press_ms({})는 {}~{}ms 범위여야 합니다",
+                self.double_press_ms, MIN_DOUBLE_PRESS_MS, MAX_DOUBLE_PRESS_MS
+            ));
+        }
+        if !(MIN_LONG_PRESS_MS..=MAX_LONG_PRESS_MS).contains(&self.long_press_ms) {
+            return Err(format!(
+                "long_press_ms({})는 {}~{}ms 범위여야 합니다",
+                self.long_press_ms, MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS
+            ));
+        }
         if self.target_devices.is_empty() {
             self.target_devices.push(TargetDeviceEntry {
                 vid_pid: VidPid::DEFAULT_G10S,
@@ -224,16 +341,9 @@ impl Config {
             if !seen_names.insert(p.name.clone()) {
                 return Err(format!("중복된 프로필 이름: '{}'", p.name));
             }
-            let keys: Vec<String> = p.mappings.keys().cloned().collect();
-            for k in keys {
-                if ButtonId::from_key(&k).is_none() {
-                    return Err(format!("알 수 없는 버튼 키: '{}'", k));
-                }
-            }
-            p.mappings.retain(|_, act| !act.is_passthrough());
-            for act in p.mappings.values() {
-                act.validate()?;
-            }
+            validate_action_map(&mut p.mappings)?;
+            validate_action_map(&mut p.double_press_mappings)?;
+            validate_action_map(&mut p.long_press_mappings)?;
         }
 
         if !self.profiles.iter().any(|p| p.name == self.active_profile) {
@@ -268,6 +378,40 @@ impl Config {
             }
         }
         map
+    }
+
+    pub fn active_triggers_map(&self) -> BTreeMap<ButtonId, ButtonTriggers> {
+        let prof = self.active_profile_ref();
+        let mut map: BTreeMap<ButtonId, ButtonTriggers> = BTreeMap::new();
+        for (k, act) in &prof.mappings {
+            if !act.is_passthrough() {
+                if let Some(btn) = ButtonId::from_key(k) {
+                    map.entry(btn).or_default().single = Some(act.clone());
+                }
+            }
+        }
+        for (k, act) in &prof.double_press_mappings {
+            if !act.is_passthrough() {
+                if let Some(btn) = ButtonId::from_key(k) {
+                    map.entry(btn).or_default().double = Some(act.clone());
+                }
+            }
+        }
+        for (k, act) in &prof.long_press_mappings {
+            if !act.is_passthrough() {
+                if let Some(btn) = ButtonId::from_key(k) {
+                    map.entry(btn).or_default().long = Some(act.clone());
+                }
+            }
+        }
+        map
+    }
+
+    pub fn timing_config(&self) -> TimingConfig {
+        TimingConfig {
+            double_press_ms: self.double_press_ms,
+            long_press_ms: self.long_press_ms,
+        }
     }
 
     pub fn target_vid_pids(&self) -> Vec<VidPid> {
@@ -336,6 +480,8 @@ impl Config {
         self.profiles.push(Profile {
             name: t.to_string(),
             mappings: src.mappings,
+            double_press_mappings: src.double_press_mappings,
+            long_press_mappings: src.long_press_mappings,
         });
         self.active_profile = t.to_string();
         Ok(())
@@ -366,6 +512,11 @@ impl Config {
                 "active_profile",
                 JsonValue::String(self.active_profile.clone()),
             ),
+            (
+                "double_press_ms",
+                JsonValue::Number(self.double_press_ms as f64),
+            ),
+            ("long_press_ms", JsonValue::Number(self.long_press_ms as f64)),
             (
                 "target_devices",
                 JsonValue::Array(self.target_devices.iter().map(|d| d.to_json()).collect()),
@@ -410,6 +561,10 @@ impl Config {
             .trim()
             .to_string();
 
+        let double_press_ms =
+            parse_timing_ms(v, "double_press_ms", DEFAULT_DOUBLE_PRESS_MS)?;
+        let long_press_ms = parse_timing_ms(v, "long_press_ms", DEFAULT_LONG_PRESS_MS)?;
+
         let mut target_devices = Vec::new();
         if let Some(arr) = v.get("target_devices").and_then(|x| x.as_array()) {
             for item in arr {
@@ -428,6 +583,8 @@ impl Config {
             version,
             language,
             active_profile,
+            double_press_ms,
+            long_press_ms,
             target_devices,
             profiles,
         };
@@ -683,5 +840,109 @@ mod tests {
         assert_eq!(cfg.active_profile, "기본");
         assert!(cfg.active_mappings_map().is_empty());
         assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G 어댑터)");
+    }
+
+    #[test]
+    fn multi_trigger_schema_backward_compat_and_roundtrip() {
+        // 구버전 JSON(더블/롱프레스 및 타이밍 필드 없음)도 오류 없이 기본값으로 로드
+        let legacy_json = r#"{
+            "version": 1,
+            "active_profile": "기본",
+            "profiles": [{
+                "name": "기본",
+                "mappings": {
+                    "key_menu": { "type": "shortcut", "modifiers": ["ctrl"], "key": "E" }
+                }
+            }]
+        }"#;
+        let legacy = Config::from_json_str(legacy_json).unwrap();
+        assert_eq!(legacy.double_press_ms, DEFAULT_DOUBLE_PRESS_MS);
+        assert_eq!(legacy.long_press_ms, DEFAULT_LONG_PRESS_MS);
+        assert!(legacy.active_profile_ref().double_press_mappings.is_empty());
+        assert!(legacy.active_profile_ref().long_press_mappings.is_empty());
+
+        // 전구/메뉴: 1회=Ctrl+E, 2연타=Enter + OK(자이로 OFF): 1회=Passthrough, 길게=Block
+        let mut cfg = Config::default();
+        cfg.double_press_ms = 320;
+        cfg.long_press_ms = 600;
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Single,
+                Action::Shortcut {
+                    modifiers: vec![crate::actions::Modifier::Ctrl],
+                    key: "E".to_string(),
+                },
+            )
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Double,
+                Action::Shortcut {
+                    modifiers: vec![],
+                    key: "Enter".to_string(),
+                },
+            )
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long, Action::Block)
+            .unwrap();
+        // Passthrough 저장 시 맵에 남지 않음
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerOk, TriggerKind::Double, Action::Passthrough)
+            .unwrap();
+
+        let triggers = cfg.active_triggers_map();
+        assert_eq!(triggers.len(), 2);
+        let menu_tr = &triggers[&ButtonId::KeyMenu];
+        assert!(menu_tr.single.is_some());
+        assert!(menu_tr.double.is_some());
+        assert!(menu_tr.long.is_none());
+        let ok_tr = &triggers[&ButtonId::ConsumerOk];
+        assert!(ok_tr.single.is_none());
+        assert!(ok_tr.double.is_none());
+        assert_eq!(ok_tr.long, Some(Action::Block));
+
+        // 프로필 복제 시 3개 트리거 맵 모두 보존
+        cfg.duplicate_profile("기본", "복제됨").unwrap();
+        assert_eq!(
+            cfg.active_profile_ref()
+                .get_trigger_action(ButtonId::KeyMenu, TriggerKind::Double),
+            &Action::Shortcut {
+                modifiers: vec![],
+                key: "Enter".to_string(),
+            }
+        );
+        assert_eq!(
+            cfg.active_profile_ref()
+                .get_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long),
+            &Action::Block
+        );
+
+        let roundtrip = Config::from_json_str(&cfg.to_json_pretty()).unwrap();
+        assert_eq!(roundtrip, cfg);
+    }
+
+    #[test]
+    fn timing_validation_enforces_bounds_and_integer_types() {
+        // 경계값 허용 (150, 600 / 250, 1500)
+        let min_ok = r#"{"version":1,"double_press_ms":150,"long_press_ms":250,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#;
+        let max_ok = r#"{"version":1,"double_press_ms":600,"long_press_ms":1500,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#;
+        assert_eq!(Config::from_json_str(min_ok).unwrap().double_press_ms, 150);
+        assert_eq!(Config::from_json_str(max_ok).unwrap().long_press_ms, 1500);
+
+        // 범위 이탈 및 잘못된 타입 거부
+        for bad in [
+            r#"{"version":1,"double_press_ms":149,"long_press_ms":450,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"double_press_ms":601,"long_press_ms":450,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"double_press_ms":280,"long_press_ms":249,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"double_press_ms":280,"long_press_ms":1501,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"double_press_ms":"280","long_press_ms":450,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"double_press_ms":280,"long_press_ms":true,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"double_press_ms":-10,"long_press_ms":450,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+        ] {
+            assert!(Config::from_json_str(bad).is_err(), "expected error for {}", bad);
+        }
     }
 }

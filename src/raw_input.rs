@@ -22,6 +22,7 @@ use crate::correlator::{CorrKey, HookMouseButton};
 use crate::device_match::{extract_vid_pid_from_path, matches_target, VidPid};
 use crate::hid_parser::{parse_consumer_report, ConsumerStateTracker};
 use crate::state::AppState;
+use crate::trigger_engine::{dispatch_trigger_outputs, NativeReplay, TriggerInput};
 use crate::win32::{
     self, DefWindowProcW, DestroyWindow, GetMessageW, GetModuleHandleW, GetRawInputData,
     HidPGetUsagesExFn, Msg, PostThreadMessageW, RawInputDevice, RawInputHeader, RawKeyboard,
@@ -267,6 +268,7 @@ unsafe extern "system" fn raw_wnd_proc(
                         ctx.consumer_tracker.clear_device(hdev);
                         if w_param == GIDC_REMOVAL {
                             ctx.state.correlator.clear_all();
+                            ctx.state.trigger_engine.cancel_all();
                             ctx.state.set_last_active_mouse_is_target(false);
                         }
                         if w_param == GIDC_ARRIVAL || w_param == GIDC_REMOVAL {
@@ -491,7 +493,7 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                         is_target: true,
                         applied_action: "버튼 감지됨",
                     });
-                } else if paused || ctx.state.get_mapped_action(btn).is_none() {
+                } else if paused || !ctx.state.has_any_trigger(btn) {
                     let applied = if paused {
                         "일시 정지 (원본 통과)"
                     } else {
@@ -575,6 +577,11 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                     if is_target {
                         if let Some(vk) = consumer_usage_to_translated_vk(rel) {
                             ctx.state.correlator.set_target_consumer_held(vk, false);
+                        } else if !paused && !recording && !learn {
+                            if let Some(btn) = consumer_usage_to_button(rel) {
+                                let outs = ctx.state.trigger_engine.handle_up(btn);
+                                dispatch_trigger_outputs(&ctx.state.worker_tx, outs);
+                            }
                         }
                     }
                 }
@@ -616,7 +623,8 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
 
                         if translated_vk.is_none() {
                             // Windows 미번역 Consumer (2.4G 마이크 0x00CF, OK 자이로 OFF 0x0041)
-                            // -> 훅 없이 직접 Action Worker로 디스패치
+                            // -> 훅 없이 직접 다중 트리거 엔진 및 Action Worker로 디스패치
+                            let triggers = ctx.state.get_button_triggers(btn);
                             if paused || recording {
                                 let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
@@ -629,16 +637,22 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                                         "단축키 녹화 중 (무시)"
                                     },
                                 });
-                            } else if let Some(action) = ctx.state.get_mapped_action(btn) {
-                                let _ = ctx.state.worker_tx.send(WorkerMsg::ExecuteAndLog {
-                                    button: btn,
+                            } else if triggers.has_any() {
+                                let input = TriggerInput {
                                     channel: "Consumer (미번역)",
                                     raw_code: RawCodeLabel::Owned(format!(
                                         "0x{:04X} [{}]",
                                         prs, raw_hex
                                     )),
-                                    action,
-                                });
+                                    native_replay: NativeReplay::ConsumerRaw,
+                                };
+                                let outs = ctx.state.trigger_engine.handle_down(
+                                    btn,
+                                    input,
+                                    &triggers,
+                                    ctx.state.timing_config(),
+                                );
+                                dispatch_trigger_outputs(&ctx.state.worker_tx, outs);
                             } else {
                                 let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
@@ -650,7 +664,7 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                             }
                         } else {
                             // Windows 번역 Consumer (0x0221 BLE 마이크, 0x0224, 0x0223, 0x00CD, 0x00E2, 0x00E9, 0x00EA)
-                            if paused || ctx.state.get_mapped_action(btn).is_none() {
+                            if paused || !ctx.state.has_any_trigger(btn) {
                                 let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
                                     channel: "Consumer (VK)",
@@ -695,7 +709,7 @@ fn handle_target_mouse_down(
             is_target: true,
             applied_action: "버튼 감지됨",
         });
-    } else if paused || ctx.state.get_mapped_action(btn).is_none() {
+    } else if paused || !ctx.state.has_any_trigger(btn) {
         let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
             button: Some(btn),
             channel: "Mouse",

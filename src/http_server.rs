@@ -12,6 +12,7 @@ use crate::buttons::{ALL_BUTTONS, UNSUPPORTED_BUTTONS};
 use crate::config::Config;
 use crate::json::{parse_json, to_json_compact, JsonValue};
 use crate::state::AppState;
+use crate::trigger_engine::TriggerKind;
 use crate::win32;
 
 const UI_HTML: &str = include_str!("ui.html");
@@ -466,7 +467,23 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
         Ok(v) => v,
         Err(e) => return HttpResponse::json_err(400, &e),
     };
-    let action = match Action::from_json(&val) {
+    let trigger = match val.get("trigger") {
+        None | Some(JsonValue::Null) => None,
+        Some(v) => match v.as_str().and_then(TriggerKind::parse) {
+            Some(tr) => Some(tr),
+            None => {
+                return HttpResponse::json_err(
+                    400,
+                    "잘못된 trigger 값입니다 ('single', 'double', 'long' 중 하나 필요)",
+                )
+            }
+        },
+    };
+    let action_val = val
+        .get("action")
+        .filter(|v| v.as_object().is_some())
+        .unwrap_or(&val);
+    let action = match Action::from_json(action_val) {
         Ok(a) => a,
         Err(e) => return HttpResponse::json_err(400, &e),
     };
@@ -491,12 +508,26 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
     } else {
         action.describe_ko()
     };
+    let trig_prefix = trigger
+        .map(|t| {
+            format!(
+                "{} ",
+                if is_en {
+                    t.monitor_tag_en()
+                } else {
+                    t.monitor_tag_ko()
+                }
+            )
+        })
+        .unwrap_or_default();
     let msg = if is_en {
-        format!("Test action executed: {}", desc)
+        format!("Test action executed: {}{}", trig_prefix, desc)
     } else {
-        format!("동작 테스트 실행: {}", desc)
+        format!("동작 테스트 실행: {}{}", trig_prefix, desc)
     };
-    let _ = state.worker_tx.send(WorkerMsg::TestAction(action));
+    let _ = state
+        .worker_tx
+        .send(WorkerMsg::TestAction { action, trigger });
     HttpResponse::json(
         200,
         &JsonValue::object(vec![
@@ -562,6 +593,11 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
                 "active_profile",
                 JsonValue::String(cfg.active_profile.clone()),
             ),
+            (
+                "double_press_ms",
+                JsonValue::Number(cfg.double_press_ms as f64),
+            ),
+            ("long_press_ms", JsonValue::Number(cfg.long_press_ms as f64)),
             (
                 "port",
                 JsonValue::Number(state.port.load(Ordering::Acquire) as f64),
@@ -1066,6 +1102,7 @@ mod tests {
                 button_key: Some("consumer_mic".to_string()),
                 button_label: Some("마이크".to_string()),
                 is_target: true,
+                trigger: None,
                 applied_action: "버튼 감지됨".to_string(),
             });
         });
@@ -1327,10 +1364,115 @@ mod tests {
             );
         }
 
-        // v0.4.2 / v0.4.3 핵심 기능 및 17개 핫스팟(미지원 2 + 매핑 가능 15) 보존 검증
+        // v0.4.2 / v0.4.3 / v0.5.0 핵심 기능 및 17개 핫스팟(미지원 2 + 매핑 가능 15) 보존 검증
         assert!(UI_HTML.contains("fitAppWindowOnce"));
         assert!(UI_HTML.contains("cycleTab"));
         assert!(UI_HTML.contains("Ctrl+1"));
+        assert!(UI_HTML.contains("triggerSegment"));
+        assert!(UI_HTML.contains("inputDoublePressMs"));
+        assert!(UI_HTML.contains("inputLongPressMs"));
         assert_eq!(UI_HTML.matches("class=\"remote-hotspot").count(), 17);
+    }
+
+    #[test]
+    fn http_api_multi_trigger_config_timing_and_test_action() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "mt_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        // 1. single=passthrough + double_press_mappings + 커스텀 타이밍 적용 시 훅 즉시 활성화
+        let payload = r#"{
+            "version": 1,
+            "language": "ko",
+            "active_profile": "기본",
+            "double_press_ms": 310,
+            "long_press_ms": 520,
+            "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
+            "profiles": [{
+                "name": "기본",
+                "mappings": {},
+                "double_press_mappings": {
+                    "key_menu": { "type": "shortcut", "modifiers": [], "key": "Enter" }
+                },
+                "long_press_mappings": {
+                    "mouse_right": { "type": "block" }
+                }
+            }]
+        }"#;
+        let (code, body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("mt_tok"),
+            Some(payload),
+        )
+        .unwrap();
+        assert_eq!(code, 200);
+        let parsed = parse_json(&body).unwrap();
+        let cfg_obj = parsed.get("config").unwrap();
+        assert_eq!(cfg_obj.get("double_press_ms").and_then(|v| v.as_u64()), Some(310));
+        assert_eq!(cfg_obj.get("long_press_ms").and_then(|v| v.as_u64()), Some(520));
+        assert!(state.hook_mask.contains_vk(0x5D));
+        assert!(state.hook_mask.contains_mouse(crate::correlator::HookMouseButton::Right));
+        assert_eq!(state.timing_config().double_press_ms, 310);
+        assert_eq!(state.timing_config().long_press_ms, 520);
+
+        // /api/status 에도 타이밍과 다중 트리거 맵이 노출됨
+        let (st_code, st_body) =
+            loopback_http_call(port, "GET", "/api/status", Some("mt_tok"), None).unwrap();
+        assert_eq!(st_code, 200);
+        let st = parse_json(&st_body).unwrap();
+        assert_eq!(st.get("double_press_ms").and_then(|v| v.as_u64()), Some(310));
+        assert_eq!(st.get("long_press_ms").and_then(|v| v.as_u64()), Some(520));
+
+        // 2. 타이밍 범위 이탈 시 400 거부 & 기존 유효 설정 유지
+        let bad_timing = r#"{
+            "version": 1,
+            "active_profile": "기본",
+            "double_press_ms": 100,
+            "long_press_ms": 2000,
+            "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
+            "profiles": [{"name": "기본", "mappings": {}}]
+        }"#;
+        let (bad_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("mt_tok"),
+            Some(bad_timing),
+        )
+        .unwrap();
+        assert_eq!(bad_code, 400);
+        assert_eq!(state.timing_config().double_press_ms, 310);
+
+        // 3. /api/test_action 트리거 표기 및 잘못된 trigger 거부 검증
+        let (ta_ok, ta_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/test_action",
+            Some("mt_tok"),
+            Some(r#"{"trigger":"double","action":{"type":"passthrough"}}"#),
+        )
+        .unwrap();
+        assert_eq!(ta_ok, 200);
+        assert!(ta_body.contains(r#""executed":false"#));
+
+        let (ta_bad, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/test_action",
+            Some("mt_tok"),
+            Some(r#"{"trigger":"triple","action":{"type":"passthrough"}}"#),
+        )
+        .unwrap();
+        assert_eq!(ta_bad, 400);
+
+        srv.stop();
     }
 }

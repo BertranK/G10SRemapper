@@ -19,6 +19,7 @@ use crate::actions::{RawCodeLabel, WorkerMsg, MAGIC_EXTRA};
 use crate::buttons::{vk_to_button, ButtonChannel, ButtonId};
 use crate::correlator::{CorrKey, HookMouseButton, MatchOutcome, SuppressionState};
 use crate::state::AppState;
+use crate::trigger_engine::{dispatch_trigger_outputs, NativeReplay, TriggerInput};
 use crate::win32::{
     self, CallNextHookEx, DispatchMessageW, GetMessageW, GetModuleHandleW, PeekMessageW,
     PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, KbdLlHookStruct,
@@ -233,6 +234,12 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
     if is_up {
         let was_suppressed = TL_SUPPRESSION.with(|s| s.borrow_mut().take_key_up_suppressed(vk));
         let was_learn_target = state.take_target_key_down(vk, SUPPRESSION_MAX_AGE_MS);
+        if was_suppressed {
+            if let Some(btn) = vk_to_button(vk) {
+                let outs = state.trigger_engine.handle_up(btn);
+                dispatch_trigger_outputs(&state.worker_tx, outs);
+            }
+        }
         if was_suppressed || was_learn_target {
             if !wants_kbd_hook(state) {
                 PostThreadMessageW(win32::GetCurrentThreadId(), WM_HOOK_SYNC, 0, 0);
@@ -261,16 +268,23 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
             // 대상 장치 입력인 경우 raw_input.rs가 mark_target_key_down(vk)를 설정해 WM_KEYUP을 차단한다.
             return CallNextHookEx(kbd_hook, code, w_param, l_param);
         }
-        let Some(action) = state.get_mapped_action(btn) else {
+        let triggers = state.get_button_triggers(btn);
+        if !triggers.has_any() {
             return CallNextHookEx(kbd_hook, code, w_param, l_param);
-        };
+        }
         TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
-        let _ = state.worker_tx.send(WorkerMsg::ExecuteAndLog {
-            button: btn,
+        let input = TriggerInput {
             channel: btn.meta().channel.label_ko(),
             raw_code: RawCodeLabel::Vk(vk),
-            action,
-        });
+            native_replay: NativeReplay::Key(vk),
+        };
+        let outs = state.trigger_engine.handle_down(
+            btn,
+            input,
+            &triggers,
+            state.timing_config(),
+        );
+        dispatch_trigger_outputs(&state.worker_tx, outs);
         return 1;
     }
 
@@ -298,9 +312,10 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
         return CallNextHookEx(kbd_hook, code, w_param, l_param);
     }
 
-    let Some(action) = state.get_mapped_action(btn) else {
+    let triggers = state.get_button_triggers(btn);
+    if !triggers.has_any() {
         return CallNextHookEx(kbd_hook, code, w_param, l_param);
-    };
+    }
 
     match state
         .correlator
@@ -308,12 +323,18 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
     {
         MatchOutcome::Target => {
             TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
-            let _ = state.worker_tx.send(WorkerMsg::ExecuteAndLog {
-                button: btn,
+            let input = TriggerInput {
                 channel: btn.meta().channel.label_ko(),
                 raw_code: RawCodeLabel::Vk(vk),
-                action,
-            });
+                native_replay: NativeReplay::Key(vk),
+            };
+            let outs = state.trigger_engine.handle_down(
+                btn,
+                input,
+                &triggers,
+                state.timing_config(),
+            );
+            dispatch_trigger_outputs(&state.worker_tx, outs);
             1
         }
         MatchOutcome::TimeoutFailOpen => {
@@ -359,6 +380,14 @@ unsafe extern "system" fn mouse_ll_proc(code: i32, w_param: WPARAM, l_param: LPA
         let was_suppressed =
             TL_SUPPRESSION.with(|s| s.borrow_mut().take_mouse_up_suppressed(hook_btn));
         let was_learn_target = state.take_target_mouse_down(hook_btn, SUPPRESSION_MAX_AGE_MS);
+        if was_suppressed {
+            let btn = match hook_btn {
+                HookMouseButton::Left => ButtonId::MouseLeft,
+                HookMouseButton::Right => ButtonId::MouseRight,
+            };
+            let outs = state.trigger_engine.handle_up(btn);
+            dispatch_trigger_outputs(&state.worker_tx, outs);
+        }
         if was_suppressed || was_learn_target {
             if !wants_mouse_hook(state) {
                 PostThreadMessageW(win32::GetCurrentThreadId(), WM_HOOK_SYNC, 0, 0);
@@ -402,17 +431,21 @@ unsafe extern "system" fn mouse_ll_proc(code: i32, w_param: WPARAM, l_param: LPA
         return 1;
     }
 
-    let Some(action) = state.get_mapped_action(btn) else {
+    let triggers = state.get_button_triggers(btn);
+    if !triggers.has_any() {
         return CallNextHookEx(mouse_hook, code, w_param, l_param);
-    };
+    }
 
     TL_SUPPRESSION.with(|s| s.borrow_mut().record_mouse_down_suppressed(hook_btn));
-    let _ = state.worker_tx.send(WorkerMsg::ExecuteAndLog {
-        button: btn,
+    let input = TriggerInput {
         channel: "Mouse",
         raw_code,
-        action,
-    });
+        native_replay: NativeReplay::Mouse(hook_btn),
+    };
+    let outs = state
+        .trigger_engine
+        .handle_down(btn, input, &triggers, state.timing_config());
+    dispatch_trigger_outputs(&state.worker_tx, outs);
     1
 }
 

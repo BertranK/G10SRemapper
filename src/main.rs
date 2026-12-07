@@ -14,6 +14,7 @@ mod json;
 mod raw_input;
 mod state;
 mod tray;
+mod trigger_engine;
 mod win32;
 
 use std::process::ExitCode;
@@ -117,11 +118,16 @@ fn run_self_test() -> ExitCode {
 
     // 1. 기본 설정 검증 (100% 원본 유지 확인)
     let default_cfg = Config::default();
-    if !default_cfg.active_mappings_map().is_empty() || default_cfg.language != "ko" {
-        eprintln!("[실패] 초기 기본 설정 검증 오류(매핑 0개 및 기본 언어 'ko' 필요).");
+    if !default_cfg.active_mappings_map().is_empty()
+        || !default_cfg.active_triggers_map().is_empty()
+        || default_cfg.double_press_ms != 280
+        || default_cfg.long_press_ms != 450
+        || default_cfg.language != "ko"
+    {
+        eprintln!("[실패] 초기 기본 설정 검증 오류(매핑 0개, 기본 타이밍 280/450ms 및 기본 언어 'ko' 필요).");
         return ExitCode::FAILURE;
     }
-    println!("[1/5] 기본 설정 로드 검증 통과 (활성 프로필: '{}', 언어: '{}', 초기 매핑 0개 = 100% 원본 유지)", default_cfg.active_profile, default_cfg.language);
+    println!("[1/5] 기본 설정 로드 검증 통과 (활성 프로필: '{}', 언어: '{}', 타이밍: {}/{}ms, 초기 매핑 0개)", default_cfg.active_profile, default_cfg.language, default_cfg.double_press_ms, default_cfg.long_press_ms);
 
     // 2. 임시 상태 + Action Worker + HTTP 서버 기동 (디스크 설정 파일 미오염)
     let token = win32::random_hex_token(32);
@@ -261,11 +267,26 @@ fn run_self_test() -> ExitCode {
     }
     println!("[4/5] 내장 UI HTML 및 /api/devices 검증 통과");
 
-    // 5. 매핑 추가 -> hook_mask 즉시 활성 -> 언어 전환("en") 매핑 보존 -> 원본 유지 복구 -> hook_mask 즉시 해제 검증
+    // 5. 매핑 추가 -> hook_mask 즉시 활성 -> 더블프레스 전용 매핑(single=Passthrough) 활성 -> 언어 전환("en") 매핑 보존 -> 원본 유지 복구 -> hook_mask 즉시 해제 검증
     let mut mapped_cfg = Config::default();
     mapped_cfg
         .active_profile_mut()
-        .set_action(ButtonId::KeyDel, Action::Block)
+        .set_trigger_action(
+            ButtonId::KeyDel,
+            crate::trigger_engine::TriggerKind::Single,
+            Action::Block,
+        )
+        .unwrap();
+    mapped_cfg
+        .active_profile_mut()
+        .set_trigger_action(
+            ButtonId::KeyMenu,
+            crate::trigger_engine::TriggerKind::Double,
+            Action::Shortcut {
+                modifiers: vec![],
+                key: "Enter".to_string(),
+            },
+        )
         .unwrap();
     let mapped_json = mapped_cfg.to_json_pretty();
     let (post_code, _) =
@@ -277,7 +298,10 @@ fn run_self_test() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-    if post_code != 200 || !state.hook_mask.contains_vk(0x08) || !state.hook_mask.contains_vk(0x2E)
+    if post_code != 200
+        || !state.hook_mask.contains_vk(0x08)
+        || !state.hook_mask.contains_vk(0x2E)
+        || !state.hook_mask.contains_vk(0x5D)
     {
         eprintln!("[실패] 매핑 적용 후 hook_mask 반영 오류");
         cleanup_self_test(&state, srv, worker_handle);
@@ -324,7 +348,11 @@ fn run_self_test() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-    if rev_code != 200 || state.hook_mask.contains_vk(0x08) || state.hook_mask.contains_vk(0x2E) {
+    if rev_code != 200
+        || state.hook_mask.contains_vk(0x08)
+        || state.hook_mask.contains_vk(0x2E)
+        || state.hook_mask.contains_vk(0x5D)
+    {
         eprintln!("[실패] 원본 유지 복구 후 hook_mask 해제 오류");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
@@ -349,7 +377,7 @@ fn run_self_test() -> ExitCode {
         "POST",
         "/api/test_action",
         Some(&token),
-        Some(r#"{"type":"passthrough"}"#),
+        Some(r#"{"trigger":"double","action":{"type":"passthrough"}}"#),
     ) {
         Ok(v) => v,
         Err(e) => {
@@ -401,9 +429,21 @@ fn run_tray_app(minimized: bool) -> ExitCode {
 
     let worker_handle = spawn_action_worker(Arc::clone(&state), rx);
 
+    let trigger_handle = match trigger_engine::spawn_trigger_timer_thread(Arc::clone(&state)) {
+        Ok(h) => h,
+        Err(_) => {
+            state.shutdown.store(true, Ordering::Release);
+            let _ = state.worker_tx.send(WorkerMsg::Shutdown);
+            let _ = worker_handle.join();
+            return ExitCode::FAILURE;
+        }
+    };
+
     let srv = match start_http_server(Arc::clone(&state)) {
         Ok(s) => s,
         Err(_) => {
+            state.shutdown.store(true, Ordering::Release);
+            trigger_handle.stop();
             let _ = state.worker_tx.send(WorkerMsg::Shutdown);
             let _ = worker_handle.join();
             return ExitCode::FAILURE;
@@ -415,6 +455,7 @@ fn run_tray_app(minimized: bool) -> ExitCode {
         Err(_) => {
             state.shutdown.store(true, Ordering::Release);
             srv.stop();
+            trigger_handle.stop();
             let _ = state.worker_tx.send(WorkerMsg::Shutdown);
             let _ = worker_handle.join();
             return ExitCode::FAILURE;
@@ -427,6 +468,7 @@ fn run_tray_app(minimized: bool) -> ExitCode {
             state.shutdown.store(true, Ordering::Release);
             raw_handle.stop();
             srv.stop();
+            trigger_handle.stop();
             let _ = state.worker_tx.send(WorkerMsg::Shutdown);
             let _ = worker_handle.join();
             return ExitCode::FAILURE;
@@ -438,6 +480,7 @@ fn run_tray_app(minimized: bool) -> ExitCode {
     state.shutdown.store(true, Ordering::Release);
     hook_handle.stop();
     raw_handle.stop();
+    trigger_handle.stop();
     srv.stop();
     let _ = state.worker_tx.send(WorkerMsg::Shutdown);
     let _ = worker_handle.join();

@@ -286,7 +286,7 @@
     0%, 100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.36); }
     50% { box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); }
   }
-  select, input[type="text"] {
+  select, input[type="text"], input[type="number"] {
     background: #141416;
     color: var(--text);
     border: 1px solid var(--border-strong);
@@ -296,9 +296,13 @@
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  select:focus, input[type="text"]:focus {
+  select:focus, input[type="text"]:focus, input[type="number"]:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.22);
+  }
+  input[type="number"] {
+    width: 84px;
+    font-variant-numeric: tabular-nums;
   }
 
   /* Apple Segmented Controls (Nav Tabs + Language Switch) */
@@ -328,7 +332,7 @@
     border: none;
     background: transparent;
     color: var(--muted);
-    font-weight: 500;
+    font-weight: 600;
     font-size: 12.5px;
     letter-spacing: -0.01em;
     cursor: pointer;
@@ -339,7 +343,6 @@
   .tab-btn.active {
     background: #3A3A3C;
     color: var(--text);
-    font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
   }
   .lang-switch {
@@ -391,7 +394,7 @@
   .right-col-stack {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
   .editor-card {
@@ -518,34 +521,36 @@
     background: rgba(28, 28, 30, 0.94);
     border: 1px solid rgba(10, 132, 255, 0.65);
     color: #F5F5F7;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
     white-space: nowrap;
+    max-width: 126px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     pointer-events: none;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
     z-index: 8;
   }
   .remote-hotspot.mapped .hotspot-chip {
-    display: inline-flex;
-    align-items: center;
+    display: inline-block;
   }
   .remote-hotspot.selected.mapped .hotspot-chip {
     border-color: var(--yellow);
     color: #FFF4B8;
   }
   .remote-hotspot.chip-left .hotspot-chip {
-    right: calc(100% + 26px);
+    right: calc(100% + 22px);
   }
   .remote-hotspot.chip-right .hotspot-chip {
-    left: calc(100% + 26px);
+    left: calc(100% + 22px);
   }
   .remote-hotspot.chip-far-left .hotspot-chip {
-    right: calc(100% + 60px);
+    right: calc(100% + 56px);
   }
   .remote-hotspot.chip-far-right .hotspot-chip {
-    left: calc(100% + 58px);
+    left: calc(100% + 54px);
   }
   .remote-hotspot.chip-top .hotspot-chip {
     top: auto;
@@ -659,13 +664,15 @@
   .active-mappings-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
   }
   .active-map-chip {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
+    max-width: 100%;
     gap: 5px;
-    padding: 4px 9px;
+    padding: 3.5px 8px;
     border-radius: 9px;
     background: var(--panel-2);
     border: 1px solid rgba(10, 132, 255, 0.38);
@@ -674,6 +681,29 @@
     font-weight: 500;
     cursor: pointer;
     transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  }
+  .am-sep {
+    color: var(--muted-2);
+    font-size: 10px;
+  }
+  .am-trig {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.45;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--muted);
+  }
+  .am-trig-double {
+    background: rgba(255, 214, 10, 0.16);
+    color: #FFE46B;
+  }
+  .am-trig-long {
+    background: rgba(255, 159, 10, 0.18);
+    color: #FFB340;
   }
   .active-map-chip:hover {
     border-color: var(--accent);
@@ -754,8 +784,8 @@
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 11px;
-    padding: 8px 11px;
-    margin-bottom: 8px;
+    padding: 7px 11px;
+    margin-bottom: 6px;
   }
   .meta-row {
     display: flex;
@@ -773,11 +803,87 @@
     background: rgba(10, 132, 255, 0.1);
     border: 1px solid rgba(10, 132, 255, 0.28);
     border-radius: 9px;
-    padding: 5px 10px;
-    margin-bottom: 8px;
+    padding: 4px 9px;
+    margin-bottom: 6px;
     font-size: 11px;
     color: #B9DBFF;
-    line-height: 1.35;
+    line-height: 1.32;
+  }
+  .trigger-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    background: rgba(118, 118, 128, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .trigger-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 4.5px 8px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all 0.14s ease;
+  }
+  .trigger-seg-btn:hover { color: var(--text); }
+  .trigger-seg-btn.active {
+    background: #3A3A3C;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
+  }
+  .trigger-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: none;
+    background: var(--accent);
+  }
+  .trigger-seg-btn.has-map .trigger-dot {
+    display: inline-block;
+  }
+  .trigger-seg-btn[data-trigger="single"].has-map .trigger-dot {
+    background: var(--accent);
+    box-shadow: 0 0 6px rgba(10, 132, 255, 0.75);
+  }
+  .trigger-seg-btn[data-trigger="double"].has-map .trigger-dot,
+  .trigger-seg-btn[data-trigger="long"].has-map .trigger-dot {
+    background: var(--yellow);
+    box-shadow: 0 0 6px rgba(255, 214, 10, 0.75);
+  }
+  .trigger-warn-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: rgba(255, 159, 10, 0.12);
+    border: 1px solid rgba(255, 159, 10, 0.4);
+    border-radius: 9px;
+    padding: 5px 9px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: #FFD394;
+    line-height: 1.32;
+  }
+  .trigger-warn-note .btn {
+    padding: 3px 9px;
+    font-size: 11px;
+    border-radius: 7px;
   }
 
   /* Fix 1: Unclipped single-line pills */
@@ -817,10 +923,10 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .kind-btn {
-    padding: 6px 8px;
+    padding: 5px 8px;
     border-radius: 9px;
     border: 1px solid var(--border);
     background: var(--panel-2);
@@ -844,15 +950,15 @@
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 11px;
-    padding: 10px 12px;
-    min-height: 120px;
+    padding: 8px 11px;
+    min-height: 82px;
   }
   .field-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
-    margin-bottom: 10px;
+    margin-bottom: 7px;
   }
   .field-row input[type="text"],
   .field-row select {
@@ -883,11 +989,11 @@
     cursor: pointer;
   }
   .record-box {
-    padding: 9px 11px;
+    padding: 6px 10px;
     border-radius: 10px;
     border: 1px dashed rgba(10, 132, 255, 0.55);
     background: rgba(10, 132, 255, 0.08);
-    margin-bottom: 10px;
+    margin-bottom: 7px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -902,7 +1008,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 10px;
+    margin-top: 7px;
   }
   /* Tab 2: Profiles & Target Devices Grid */
   .grid-profiles {
@@ -923,6 +1029,39 @@
     margin-top: auto;
     padding-top: 11px;
   }
+  .timing-card {
+    grid-column: 1 / -1;
+  }
+  .timing-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+  }
+  @media (max-width: 900px) {
+    .timing-grid { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  }
+  .timing-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .timing-field .field-label {
+    min-width: 0;
+  }
+  .timing-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .timing-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
   #configPathHint {
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -937,7 +1076,7 @@
     border-radius: 12px;
     overflow-x: hidden;
     overflow-y: auto;
-    max-height: clamp(148px, calc(100vh - 430px), 340px);
+    max-height: clamp(120px, calc(100vh - 510px), 240px);
     margin-bottom: 10px;
   }
   .list-item {
@@ -1030,6 +1169,32 @@
   .col-btn { white-space: nowrap; min-width: 115px; }
   .col-target { white-space: nowrap; min-width: 74px; }
   .col-action { min-width: 160px; word-break: break-word; overflow-wrap: anywhere; }
+  .pill-trig {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    margin-right: 5px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    border: 1px solid transparent;
+  }
+  .pill-trig-single {
+    background: rgba(10, 132, 255, 0.16);
+    border-color: rgba(10, 132, 255, 0.42);
+    color: #64B5FF;
+  }
+  .pill-trig-double {
+    background: rgba(255, 214, 10, 0.16);
+    border-color: rgba(255, 214, 10, 0.46);
+    color: #FFE46B;
+  }
+  .pill-trig-long {
+    background: rgba(255, 159, 10, 0.16);
+    border-color: rgba(255, 159, 10, 0.46);
+    color: #FFB340;
+  }
 
   .mono {
     font-family: var(--font-mono);
@@ -1177,6 +1342,13 @@
             <div class="hint" id="metaDesc">왼쪽에서 설정할 리모컨 버튼을 선택하세요.</div>
           </div>
 
+          <div class="trigger-seg" id="triggerSegment" role="tablist" aria-label="Trigger">
+            <button type="button" class="trigger-seg-btn active" data-trigger="single"><span class="trigger-dot" id="trigDotSingle"></span><span id="lblTrigSingle">짧게 1회</span></button>
+            <button type="button" class="trigger-seg-btn" data-trigger="double"><span class="trigger-dot" id="trigDotDouble"></span><span id="lblTrigDouble">2연타 (더블)</span></button>
+            <button type="button" class="trigger-seg-btn" data-trigger="long"><span class="trigger-dot" id="trigDotLong"></span><span id="lblTrigLong">길게 누르기</span></button>
+          </div>
+
+          <div class="trigger-warn-note" id="editorTriggerNote" style="display:none;"></div>
           <div class="editor-note" id="editorKeyboardNote" style="display:none;"></div>
 
           <div class="action-kinds" id="kindGrid">
@@ -1265,6 +1437,35 @@
           <div class="hint" id="notesBody">
             • 관리자 권한으로 실행 중인 앱(예: 작업 관리자, 일부 게임)은 Windows UIPI 정책에 의해 일반 권한 앱의 키 주입이 제한될 수 있습니다.<br>
             • 일시 정지 중에는 모든 입력이 리매핑 없이 100% 원본 통과됩니다.
+          </div>
+        </div>
+      </div>
+
+      <div class="card timing-card" id="timingSettingsCard">
+        <div class="card-title">
+          <span id="timingSettingsTitle">다중 트리거 판정 시간 설정</span>
+          <span class="pill pill-accent" id="timingFastPathBadge">단일 매핑 버튼: 0ms 무지연 통과</span>
+        </div>
+        <div class="timing-grid">
+          <div class="timing-field">
+            <label class="field-label" for="inputDoublePressMs" id="lblDoublePressMs">2연타 (더블프레스) 판정 시간</label>
+            <div class="timing-input-row">
+              <input type="number" id="inputDoublePressMs" min="150" max="600" step="10" value="280">
+              <span class="mono hint">ms</span>
+              <span class="hint" id="hintDoublePressRange">(기본 280ms · 150~600ms)</span>
+            </div>
+          </div>
+          <div class="timing-field">
+            <label class="field-label" for="inputLongPressMs" id="lblLongPressMs">길게 누르기 (롱프레스) 판정 시간</label>
+            <div class="timing-input-row">
+              <input type="number" id="inputLongPressMs" min="250" max="1500" step="10" value="450">
+              <span class="mono hint">ms</span>
+              <span class="hint" id="hintLongPressRange">(기본 450ms · 250~1500ms)</span>
+            </div>
+          </div>
+          <div class="timing-actions">
+            <button type="button" class="btn" id="btnResetTiming">기본값 (280 / 450)</button>
+            <button type="button" class="btn primary" id="btnSaveTiming">판정 시간 저장</button>
           </div>
         </div>
       </div>
@@ -1481,7 +1682,32 @@ const I18N = {
     unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
     editorTitle: "버튼 액션 설정",
     editorDirty: "미저장 변경",
-    editorCurrentFmt: (s) => `현재 적용: ${s}`,
+    editorCurrentFmt: (trigLbl, s) => `현재 [${trigLbl}]: ${s}`,
+    trigSingle: "짧게 1회",
+    trigDouble: "2연타 (더블)",
+    trigLong: "길게 누르기",
+    trigSingleTitle: "버튼을 1회 눌렀을 때 실행할 동작",
+    trigDoubleTitle: "짧게 두 번 연속 눌렀을 때 실행할 동작",
+    trigLongTitle: "버튼을 길게 누르고 있을 때 실행할 동작",
+    trigDoubleShort: "2×",
+    trigLongShort: "길게",
+    trigMonitorSingle: "1회",
+    trigMonitorDouble: "2연타",
+    trigMonitorLong: "길게",
+    menuLongHwNote: "안내: 전구 / 메뉴 버튼을 길게 누르면 리모컨 내부 LED 백라이트가 작동해 PC로 신호가 오지 않습니다. '2연타 (더블)' 슬롯을 이용해 보세요!",
+    menuLongSwitchBtn: "2연타 (더블)로 이동",
+    backLongHwNote: "안내: '뒤로가기 (길게 · Home)' 자체는 리모컨 펌웨어가 길게 누름으로 보내는 신호입니다. 일반 매핑은 '짧게 1회' 슬롯을 권장합니다.",
+    backLongSwitchBtn: "짧게 1회로 이동",
+    timingSettingsTitle: "다중 트리거 판정 시간 설정",
+    timingFastPathBadge: "단일 매핑 버튼: 0ms 무지연 통과",
+    lblDoublePressMs: "2연타 (더블프레스) 판정 시간",
+    hintDoublePressRange: "(기본 280ms · 150~600ms)",
+    lblLongPressMs: "길게 누르기 (롱프레스) 판정 시간",
+    hintLongPressRange: "(기본 450ms · 250~1500ms)",
+    btnResetTiming: "기본값 (280 / 450)",
+    btnSaveTiming: "판정 시간 저장",
+    toastTimingSavedFmt: (d, l) => `판정 시간을 저장했습니다 (2연타 ${d}ms · 길게 ${l}ms)`,
+    toastTimingInvalid: "판정 시간 범위를 확인하세요 (2연타 150~600ms, 길게 250~1500ms)",
     metaDescPlaceholder: "왼쪽 리모컨 이미지에서 설정할 버튼을 선택하세요.",
     keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 매핑은 일반 키보드의 같은 키에도 적용됩니다. (원본 유지 시 0%)",
     kindPassthrough: "원본 유지",
@@ -1643,9 +1869,34 @@ const I18N = {
     unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
     editorTitle: "Button Action Editor",
     editorDirty: "Unsaved Changes",
-    editorCurrentFmt: (s) => `Active: ${s}`,
+    editorCurrentFmt: (trigLbl, s) => `Active [${trigLbl}]: ${s}`,
+    trigSingle: "Single Press",
+    trigDouble: "Double Press",
+    trigLong: "Long Press",
+    trigSingleTitle: "Action triggered on a single press",
+    trigDoubleTitle: "Action triggered on a quick double press",
+    trigLongTitle: "Action triggered when held past long-press threshold",
+    trigDoubleShort: "2×",
+    trigLongShort: "Long",
+    trigMonitorSingle: "Single",
+    trigMonitorDouble: "Double",
+    trigMonitorLong: "Long",
+    menuLongHwNote: "Note: Holding Light / Menu toggles the remote's internal LED backlight and sends no PC HID signal. Use 'Double Press' instead!",
+    menuLongSwitchBtn: "Switch to Double Press",
+    backLongHwNote: "Note: 'Back (Long · Home)' is already emitted as a hardware long-press signal by the remote. 'Single Press' is recommended here.",
+    backLongSwitchBtn: "Switch to Single Press",
+    timingSettingsTitle: "Multi-Trigger Timing Settings",
+    timingFastPathBadge: "Single-only buttons: 0ms fast-path",
+    lblDoublePressMs: "Double-Press Window",
+    hintDoublePressRange: "(Default 280ms · 150–600ms)",
+    lblLongPressMs: "Software Long-Press Threshold",
+    hintLongPressRange: "(Default 450ms · 250–1500ms)",
+    btnResetTiming: "Defaults (280 / 450)",
+    btnSaveTiming: "Save Timing",
+    toastTimingSavedFmt: (d, l) => `Saved timing (Double ${d}ms · Long ${l}ms)`,
+    toastTimingInvalid: "Check timing bounds (Double 150–600ms, Long 250–1500ms)",
     metaDescPlaceholder: "Select a button on the remote layout on the left to configure its action.",
-    keyboardSharedNote: "Note: Mapping a Keyboard (MI_02) key also applies to your main keyboard while mapped (0% when Passthrough).",
+    keyboardSharedNote: "Note: Mapped Keyboard (MI_02) keys also apply to your main keyboard (0% when Passthrough).",
     kindPassthrough: "Passthrough",
     kindShortcut: "Key Shortcut",
     kindShortcutTitle: "Key Shortcut (Record: Ctrl+R)",
@@ -1669,7 +1920,7 @@ const I18N = {
     recTitleActive: "Recording keyboard shortcut... Press desired keys (Esc to cancel)",
     recTitleIdle: "Live Shortcut Recorder",
     recHintActive: "Remapping is temporarily paused while recording.",
-    recHintIdle: "Click Record and press any key combo (including Hangul/Hanja & punctuation) to capture it automatically.",
+    recHintIdle: "Click Record and press any key combo (incl. Hangul/Hanja & symbols).",
     recBtnStop: "Stop Recording",
     recBtnStopTitle: "Stop Recording (Esc to cancel)",
     recBtnStart: "Record Shortcut",
@@ -1775,6 +2026,7 @@ let appStatus = null;
 let config = null;
 let buttonsMeta = [];
 let selectedButtonKey = "consumer_mic";
+let selectedTrigger = "single";
 let draftAction = { type: "passthrough" };
 let recordingShortcut = false;
 let learnMode = false;
@@ -1839,14 +2091,30 @@ function translateRawCode(raw) {
 }
 
 function translateEventAction(actStr) {
-  if (currentLang !== "en" || !actStr) return actStr;
-  if (actStr.startsWith("[테스트] ")) return "[Test] " + translateEventAction(actStr.slice(6));
-  if (actStr.startsWith("[테스트 오류] ")) return "[Test Error] " + actStr.slice(9);
-  if (actStr.startsWith("단축키: ")) return "Shortcut: " + actStr.slice(5);
-  if (actStr.startsWith("실행: ")) return "Launch: " + actStr.slice(4);
-  if (actStr.startsWith("실행 오류: ")) return "Launch Error: " + actStr.slice(7);
+  if (!actStr) return "";
+  let raw = String(actStr);
+  let testPrefix = "";
+  if (raw.startsWith("[테스트] ")) {
+    testPrefix = currentLang === "en" ? "[Test] " : "[테스트] ";
+    raw = raw.slice(6);
+  } else if (raw.startsWith("[테스트 오류] ")) {
+    testPrefix = currentLang === "en" ? "[Test Error] " : "[테스트 오류] ";
+    raw = raw.slice(9);
+  }
+  for (const tag of ["[1회] ", "[2연타] ", "[길게] ", "[Single] ", "[Double] ", "[Long] "]) {
+    if (raw.startsWith(tag)) {
+      raw = raw.slice(tag.length);
+      break;
+    }
+  }
+  if (currentLang !== "en") return testPrefix + raw;
+  if (raw.startsWith("단축키: ")) return testPrefix + "Shortcut: " + raw.slice(5);
+  if (raw.startsWith("실행: ")) return testPrefix + "Launch: " + raw.slice(4);
+  if (raw.startsWith("실행 오류: ")) return testPrefix + "Launch Error: " + raw.slice(7);
+  if (raw.startsWith("재전송 오류: ")) return testPrefix + "Replay Error: " + raw.slice(8);
   const exactMap = {
     "원본 유지": "Passthrough",
+    "원본 유지 (재전송)": "Passthrough (Replayed)",
     "입력 차단 (무시)": "Block Input (Ignore)",
     "버튼 감지됨": "Button Detected",
     "일시 정지 (원본 통과)": "Paused (Passthrough)",
@@ -1869,7 +2137,25 @@ function translateEventAction(actStr) {
     "볼륨 -": "Volume -",
     "음소거": "Mute"
   };
-  return exactMap[actStr] || actStr;
+  return testPrefix + (exactMap[raw] || raw);
+}
+
+function detectEventTrigger(ev) {
+  if (ev && ev.trigger && ["single", "double", "long"].includes(ev.trigger)) {
+    return ev.trigger;
+  }
+  const str = String(ev?.applied_action || "");
+  if (str.includes("[2연타]") || str.includes("[Double]")) return "double";
+  if (str.includes("[길게]") || str.includes("[Long]")) return "long";
+  if (str.includes("[1회]") || str.includes("[Single]")) return "single";
+  return null;
+}
+
+function triggerLabelForMonitor(trig) {
+  const s = t();
+  if (trig === "double") return s.trigMonitorDouble;
+  if (trig === "long") return s.trigMonitorLong;
+  return s.trigMonitorSingle;
 }
 
 function applyStaticTranslations() {
@@ -1907,6 +2193,14 @@ function applyStaticTranslations() {
   document.getElementById("editorTitle").textContent = s.editorTitle;
   document.getElementById("editorDirtyBadge").textContent = s.editorDirty;
   document.getElementById("editorKeyboardNote").textContent = s.keyboardSharedNote;
+  document.getElementById("lblTrigSingle").textContent = s.trigSingle;
+  document.getElementById("lblTrigDouble").textContent = s.trigDouble;
+  document.getElementById("lblTrigLong").textContent = s.trigLong;
+  const trigTitles = { single: s.trigSingleTitle, double: s.trigDoubleTitle, long: s.trigLongTitle };
+  document.querySelectorAll("[data-trigger]").forEach(btn => {
+    const tr = btn.getAttribute("data-trigger");
+    if (trigTitles[tr]) btn.title = trigTitles[tr];
+  });
   const kindMap = {
     passthrough: s.kindPassthrough,
     shortcut: s.kindShortcut,
@@ -1945,6 +2239,14 @@ function applyStaticTranslations() {
   document.getElementById("btnAddTarget").textContent = s.addTargetBtn;
   document.getElementById("notesTitle").textContent = s.notesTitle;
   document.getElementById("notesBody").innerHTML = s.notesBodyHtml;
+  document.getElementById("timingSettingsTitle").textContent = s.timingSettingsTitle;
+  document.getElementById("timingFastPathBadge").textContent = s.timingFastPathBadge;
+  document.getElementById("lblDoublePressMs").textContent = s.lblDoublePressMs;
+  document.getElementById("hintDoublePressRange").textContent = s.hintDoublePressRange;
+  document.getElementById("lblLongPressMs").textContent = s.lblLongPressMs;
+  document.getElementById("hintLongPressRange").textContent = s.hintLongPressRange;
+  document.getElementById("btnResetTiming").textContent = s.btnResetTiming;
+  document.getElementById("btnSaveTiming").textContent = s.btnSaveTiming;
 
   document.getElementById("devicesStatusTitle").textContent = s.devicesStatusTitle;
   document.getElementById("lblOnlyTargetDevs").textContent = s.onlyTargetDevs;
@@ -2067,6 +2369,67 @@ function cloneAction(act) {
   return JSON.parse(JSON.stringify(act));
 }
 
+function getTriggerMapKey(trig) {
+  if (trig === "double") return "double_press_mappings";
+  if (trig === "long") return "long_press_mappings";
+  return "mappings";
+}
+
+function isMappedAction(act) {
+  return !!(act && act.type && act.type !== "passthrough");
+}
+
+function getSavedTriggerAction(prof, key, trig) {
+  if (!prof || !key) return { type: "passthrough" };
+  const map = prof[getTriggerMapKey(trig)] || {};
+  return map[key] || { type: "passthrough" };
+}
+
+function getButtonAllTriggers(prof, key) {
+  return {
+    single: getSavedTriggerAction(prof, key, "single"),
+    double: getSavedTriggerAction(prof, key, "double"),
+    long: getSavedTriggerAction(prof, key, "long")
+  };
+}
+
+function countProfileMappings(prof) {
+  if (!prof) return 0;
+  let count = 0;
+  for (const field of ["mappings", "double_press_mappings", "long_press_mappings"]) {
+    const m = prof[field] || {};
+    for (const act of Object.values(m)) {
+      if (isMappedAction(act)) count++;
+    }
+  }
+  return count;
+}
+
+function formatTriggerLabel(trig) {
+  const s = t();
+  if (trig === "double") return s.trigDouble;
+  if (trig === "long") return s.trigLong;
+  return s.trigSingle;
+}
+
+function formatCombinedButtonSummary(prof, key) {
+  const s = t();
+  const all = getButtonAllTriggers(prof, key);
+  const parts = [];
+  if (isMappedAction(all.single)) parts.push(formatActionShort(all.single));
+  if (isMappedAction(all.double)) parts.push(`${s.trigDoubleShort} ${formatActionShort(all.double)}`);
+  if (isMappedAction(all.long)) parts.push(`${s.trigLongShort} ${formatActionShort(all.long)}`);
+  return parts.length > 0 ? parts.join(" · ") : s.passthroughShort;
+}
+
+function firstMappedTriggerForButton(prof, key) {
+  const all = getButtonAllTriggers(prof, key);
+  if (isMappedAction(all.single)) return "single";
+  if (isMappedAction(all.double)) return "double";
+  if (isMappedAction(all.long)) return "long";
+  return "single";
+}
+
 function renderTopBar() {
   if (!appStatus || !config) return;
   const s = t();
@@ -2096,7 +2459,7 @@ function renderTopBar() {
   btnPause.className = appStatus.paused ? "btn warn" : "btn";
 
   const prof = getActiveProfileObj();
-  const mapCount = Object.keys((prof && prof.mappings) || {}).length;
+  const mapCount = countProfileMappings(prof);
   document.getElementById("mappingCountBadge").textContent = s.mappingCountFmt(mapCount);
 
   document.getElementById("chkAutostart").checked = !!appStatus.autostart;
@@ -2144,25 +2507,39 @@ function renderActiveMappingsSummary() {
   if (!listEl) return;
 
   const prof = getActiveProfileObj();
-  const mappings = (prof && prof.mappings) || {};
   const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
 
-  const entries = [];
+  const orderedKeys = [];
   const seen = new Set();
   for (const meta of buttonsMeta) {
-    const act = mappings[meta.key];
-    if (act && act.type && act.type !== "passthrough") {
-      entries.push({ key: meta.key, label: getButtonLabel(meta), actionText: formatActionShort(act) });
-      seen.add(meta.key);
-    }
+    orderedKeys.push({ key: meta.key, label: getButtonLabel(meta) });
+    seen.add(meta.key);
   }
-  for (const [key, act] of Object.entries(mappings)) {
-    if (!seen.has(key) && act && act.type && act.type !== "passthrough") {
-      entries.push({ key, label: btnNames[key] || key, actionText: formatActionShort(act) });
+  for (const field of ["mappings", "double_press_mappings", "long_press_mappings"]) {
+    const m = (prof && prof[field]) || {};
+    for (const key of Object.keys(m)) {
+      if (!seen.has(key)) {
+        orderedKeys.push({ key, label: btnNames[key] || key });
+        seen.add(key);
+      }
     }
   }
 
-  if (cntEl) cntEl.textContent = s.activeMappingsCountFmt(entries.length);
+  const entries = [];
+  let totalTriggers = 0;
+  for (const item of orderedKeys) {
+    const all = getButtonAllTriggers(prof, item.key);
+    const items = [];
+    if (isMappedAction(all.single)) items.push({ trig: "single", text: formatActionShort(all.single) });
+    if (isMappedAction(all.double)) items.push({ trig: "double", text: formatActionShort(all.double) });
+    if (isMappedAction(all.long)) items.push({ trig: "long", text: formatActionShort(all.long) });
+    if (items.length > 0) {
+      totalTriggers += items.length;
+      entries.push({ key: item.key, label: item.label, items });
+    }
+  }
+
+  if (cntEl) cntEl.textContent = s.activeMappingsCountFmt(totalTriggers);
   listEl.innerHTML = "";
   if (entries.length === 0) {
     const empty = document.createElement("div");
@@ -2172,55 +2549,64 @@ function renderActiveMappingsSummary() {
     return;
   }
 
-  for (const item of entries) {
+  for (const entry of entries) {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "active-map-chip" + (item.key === selectedButtonKey ? " selected" : "");
+    chip.className = "active-map-chip" + (entry.key === selectedButtonKey ? " selected" : "");
+    const partsHtml = entry.items.map(it => {
+      if (it.trig === "double") {
+        return `<span class="am-trig am-trig-double">${escapeHtml(s.trigDoubleShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span>`;
+      }
+      if (it.trig === "long") {
+        return `<span class="am-trig am-trig-long">${escapeHtml(s.trigLongShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span>`;
+      }
+      return `<span class="am-act">${escapeHtml(it.text)}</span>`;
+    }).join(`<span class="am-sep">·</span>`);
     chip.innerHTML =
-      `<span class="am-btn">${escapeHtml(item.label)}</span>` +
+      `<span class="am-btn">${escapeHtml(entry.label)}</span>` +
       `<span class="am-arrow" aria-hidden="true">→</span>` +
-      `<span class="am-act">${escapeHtml(item.actionText)}</span>`;
-    chip.onclick = () => selectButton(item.key, false);
+      partsHtml;
+    chip.onclick = () => selectButton(entry.key, false, entry.items[0].trig);
     listEl.appendChild(chip);
   }
 }
 
 function renderRemoteGrid() {
   const prof = getActiveProfileObj();
-  const mappings = prof ? (prof.mappings || {}) : {};
   const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
 
   document.querySelectorAll("[data-btn]").forEach(el => {
     const key = el.getAttribute("data-btn");
-    const act = mappings[key] || { type: "passthrough" };
-    const isMapped = !!(act.type && act.type !== "passthrough");
-    const shortAct = formatActionShort(act);
+    const all = getButtonAllTriggers(prof, key);
+    const isMapped = isMappedAction(all.single) || isMappedAction(all.double) || isMappedAction(all.long);
+    const combined = formatCombinedButtonSummary(prof, key);
     const meta = buttonsMeta.find(b => b.key === key);
     const btnLbl = meta ? getButtonLabel(meta) : (btnNames[key] || key);
 
     el.classList.toggle("mapped", isMapped);
     el.classList.toggle("selected", key === selectedButtonKey);
-    el.title = `${btnLbl} — ${shortAct}`;
-    el.setAttribute("aria-label", `${btnLbl} (${shortAct})`);
+    el.title = `${btnLbl} — ${combined}`;
+    el.setAttribute("aria-label", `${btnLbl} (${combined})`);
 
     const sumEl = el.querySelector("[data-summary]");
     if (sumEl) {
-      sumEl.textContent = shortAct;
+      sumEl.textContent = combined;
     }
     const chipEl = el.querySelector("[data-chip]");
     if (chipEl) {
-      chipEl.textContent = isMapped ? shortAct : "";
+      chipEl.textContent = isMapped ? combined : "";
     }
   });
 
   renderActiveMappingsSummary();
 }
 
-function selectButton(key, flash) {
+function selectButton(key, flash, preferredTrigger) {
   stopShortcutRecording();
   selectedButtonKey = key;
   const prof = getActiveProfileObj();
-  const current = (prof && prof.mappings && prof.mappings[key]) || { type: "passthrough" };
+  selectedTrigger = preferredTrigger || firstMappedTriggerForButton(prof, key);
+  const current = getSavedTriggerAction(prof, key, selectedTrigger);
   draftAction = cloneAction(current);
   renderRemoteGrid();
   renderEditor();
@@ -2231,6 +2617,15 @@ function selectButton(key, flash) {
       el.classList.add("detected-flash");
     });
   }
+}
+
+function selectTrigger(trig) {
+  if (!["single", "double", "long"].includes(trig)) return;
+  stopShortcutRecording();
+  selectedTrigger = trig;
+  const prof = getActiveProfileObj();
+  draftAction = cloneAction(getSavedTriggerAction(prof, selectedButtonKey, selectedTrigger));
+  renderEditor();
 }
 
 function normalizeActionForCompare(act) {
@@ -2257,7 +2652,7 @@ function normalizeActionForCompare(act) {
 
 function isEditorDirty() {
   const prof = getActiveProfileObj();
-  const savedAct = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
+  const savedAct = getSavedTriggerAction(prof, selectedButtonKey, selectedTrigger);
   return JSON.stringify(normalizeActionForCompare(draftAction)) !== JSON.stringify(normalizeActionForCompare(savedAct));
 }
 
@@ -2272,9 +2667,11 @@ function renderEditor() {
   const s = t();
   const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
   const prof = getActiveProfileObj();
-  const savedAct = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
+  const allTrigs = getButtonAllTriggers(prof, selectedButtonKey);
+  const savedAct = allTrigs[selectedTrigger] || { type: "passthrough" };
 
   const noteEl = document.getElementById("editorKeyboardNote");
+  const trigNoteEl = document.getElementById("editorTriggerNote");
   if (meta) {
     document.getElementById("metaLabel").textContent = getButtonLabel(meta);
     document.getElementById("metaChannel").textContent = getButtonChannel(meta);
@@ -2289,7 +2686,35 @@ function renderEditor() {
     document.getElementById("metaDesc").textContent = s.metaDescPlaceholder;
     if (noteEl) noteEl.style.display = "none";
   }
-  document.getElementById("editorCurrentBadge").textContent = s.editorCurrentFmt(formatActionShort(savedAct));
+
+  document.querySelectorAll("[data-trigger]").forEach(btn => {
+    const tr = btn.getAttribute("data-trigger");
+    btn.classList.toggle("active", tr === selectedTrigger);
+    btn.classList.toggle("has-map", isMappedAction(allTrigs[tr]));
+  });
+
+  if (trigNoteEl) {
+    if (selectedButtonKey === "key_menu" && selectedTrigger === "long") {
+      trigNoteEl.style.display = "flex";
+      trigNoteEl.innerHTML =
+        `<span style="flex:1 1 220px;">${escapeHtml(s.menuLongHwNote)}</span>` +
+        `<button type="button" class="btn warn" id="btnJumpToDouble">${escapeHtml(s.menuLongSwitchBtn)}</button>`;
+      document.getElementById("btnJumpToDouble").onclick = () => selectTrigger("double");
+      if (noteEl) noteEl.style.display = "none";
+    } else if (selectedButtonKey === "consumer_back_long" && selectedTrigger === "long") {
+      trigNoteEl.style.display = "flex";
+      trigNoteEl.innerHTML =
+        `<span style="flex:1 1 220px;">${escapeHtml(s.backLongHwNote)}</span>` +
+        `<button type="button" class="btn" id="btnJumpToSingle">${escapeHtml(s.backLongSwitchBtn)}</button>`;
+      document.getElementById("btnJumpToSingle").onclick = () => selectTrigger("single");
+    } else {
+      trigNoteEl.style.display = "none";
+      trigNoteEl.innerHTML = "";
+    }
+  }
+
+  document.getElementById("editorCurrentBadge").textContent =
+    s.editorCurrentFmt(formatTriggerLabel(selectedTrigger), formatActionShort(savedAct));
   updateDirtyIndicator();
 
   document.querySelectorAll(".kind-btn").forEach(btn => {
@@ -2790,7 +3215,7 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-async function saveConfigToServer(nextCfg, toastMsg) {
+async function saveConfigToServer(nextCfg, toastMsg, syncDraft) {
   const res = await api("POST", "/api/config", nextCfg);
   config = res.config;
   appStatus.config = config;
@@ -2798,6 +3223,10 @@ async function saveConfigToServer(nextCfg, toastMsg) {
   appStatus.active_profile = config.active_profile;
   currentLang = config.language === "en" ? "en" : "ko";
   applyStaticTranslations();
+  if (syncDraft) {
+    const prof = getActiveProfileObj();
+    draftAction = cloneAction(getSavedTriggerAction(prof, selectedButtonKey, selectedTrigger));
+  }
   renderAll();
   if (toastMsg) showToast(toastMsg);
 }
@@ -2809,7 +3238,7 @@ function renderProfilesTab() {
   list.innerHTML = "";
   for (const p of config.profiles) {
     const isAct = p.name === config.active_profile;
-    const count = Object.keys(p.mappings || {}).length;
+    const count = countProfileMappings(p);
     const dispName = localizeProfileName(p.name);
     const row = document.createElement("div");
     row.className = "list-item" + (isAct ? " active" : "");
@@ -2843,7 +3272,7 @@ function renderProfilesTab() {
       if (next.active_profile === targetName && next.profiles.length > 0) {
         next.active_profile = next.profiles[0].name;
       }
-      try { await saveConfigToServer(next, t().toastProfileDeleted); }
+      try { await saveConfigToServer(next, t().toastProfileDeleted, true); }
       catch (e) { showToast(e.message, true); }
     };
   });
@@ -2876,6 +3305,15 @@ function renderProfilesTab() {
       } catch (e) { showToast(e.message, true); }
     };
   });
+
+  const dblIn = document.getElementById("inputDoublePressMs");
+  const lngIn = document.getElementById("inputLongPressMs");
+  if (dblIn && document.activeElement !== dblIn) {
+    dblIn.value = String(config.double_press_ms ?? 280);
+  }
+  if (lngIn && document.activeElement !== lngIn) {
+    lngIn.value = String(config.long_press_ms ?? 450);
+  }
 }
 
 function renderDevicesFromCache() {
@@ -2932,6 +3370,10 @@ function renderEvents() {
   for (const ev of list) {
     const bMeta = ev.button_key ? buttonsMeta.find(b => b.key === ev.button_key) : null;
     const btnLbl = bMeta ? getButtonLabel(bMeta) : (ev.button_label || "-");
+    const trig = detectEventTrigger(ev);
+    const trigBadge = trig
+      ? `<span class="pill-trig pill-trig-${trig}">[${escapeHtml(triggerLabelForMonitor(trig))}]</span>`
+      : "";
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="col-time mono">${escapeHtml(ev.timestamp)}</td>
@@ -2939,7 +3381,7 @@ function renderEvents() {
       <td class="col-raw mono">${escapeHtml(translateRawCode(ev.raw_code))}</td>
       <td class="col-btn">${escapeHtml(btnLbl)}</td>
       <td class="col-target">${ev.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeTarget)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
-      <td class="col-action">${escapeHtml(translateEventAction(ev.applied_action))}</td>
+      <td class="col-action">${trigBadge}${escapeHtml(translateEventAction(ev.applied_action))}</td>
     `;
     tbody.appendChild(tr);
   }
@@ -3049,7 +3491,7 @@ async function loadStatus(preserveDraft) {
   }
   applyStaticTranslations();
   const prof = getActiveProfileObj();
-  const current = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
+  const current = getSavedTriggerAction(prof, selectedButtonKey, selectedTrigger);
   draftAction = preserveDraft ? preserveDraft : cloneAction(current);
   renderAll();
   renderEvents();
@@ -3111,6 +3553,10 @@ document.querySelectorAll("[data-btn]").forEach(el => {
   el.onclick = () => selectButton(el.getAttribute("data-btn"), false);
 });
 
+document.querySelectorAll("[data-trigger]").forEach(btn => {
+  btn.onclick = () => selectTrigger(btn.getAttribute("data-trigger"));
+});
+
 document.querySelectorAll("[data-unsupported]").forEach(el => {
   el.onclick = () => {
     const key = el.getAttribute("data-unsupported");
@@ -3161,11 +3607,12 @@ document.getElementById("btnSaveAction").onclick = async () => {
   if (!config) return;
   const next = JSON.parse(JSON.stringify(config));
   const prof = next.profiles.find(p => p.name === next.active_profile);
-  if (!prof.mappings) prof.mappings = {};
+  const mapKey = getTriggerMapKey(selectedTrigger);
+  if (!prof[mapKey]) prof[mapKey] = {};
   if (draftAction.type === "passthrough") {
-    delete prof.mappings[selectedButtonKey];
+    delete prof[mapKey][selectedButtonKey];
   } else {
-    prof.mappings[selectedButtonKey] = draftAction;
+    prof[mapKey][selectedButtonKey] = draftAction;
   }
   try {
     await saveConfigToServer(next, t().toastSaved);
@@ -3176,7 +3623,10 @@ document.getElementById("btnSaveAction").onclick = async () => {
 
 document.getElementById("btnTestAction").onclick = async () => {
   try {
-    const res = await api("POST", "/api/test_action", draftAction);
+    const res = await api("POST", "/api/test_action", {
+      trigger: selectedTrigger,
+      action: draftAction
+    });
     showToast(res.message || t().toastTestExecuted, !res.executed);
   } catch (e) {
     showToast(e.message, true);
@@ -3188,7 +3638,8 @@ document.getElementById("btnRevertOne").onclick = async () => {
   draftAction = { type: "passthrough" };
   const next = JSON.parse(JSON.stringify(config));
   const prof = next.profiles.find(p => p.name === next.active_profile);
-  if (prof && prof.mappings) delete prof.mappings[selectedButtonKey];
+  const mapKey = getTriggerMapKey(selectedTrigger);
+  if (prof && prof[mapKey]) delete prof[mapKey][selectedButtonKey];
   try {
     await saveConfigToServer(next, t().toastRevertedOne);
   } catch (e) {
@@ -3200,7 +3651,11 @@ document.getElementById("btnResetProfile").onclick = async () => {
   if (!config) return;
   const next = JSON.parse(JSON.stringify(config));
   const prof = next.profiles.find(p => p.name === next.active_profile);
-  if (prof) prof.mappings = {};
+  if (prof) {
+    prof.mappings = {};
+    prof.double_press_mappings = {};
+    prof.long_press_mappings = {};
+  }
   draftAction = { type: "passthrough" };
   try {
     await saveConfigToServer(next, t().toastResetAll);
@@ -3253,10 +3708,15 @@ document.getElementById("btnAddProfile").onclick = async () => {
   if (!name) return showToast(s.toastEnterProfileName, true);
   const next = JSON.parse(JSON.stringify(config));
   if (next.profiles.some(p => p.name === name)) return showToast(s.toastDuplicateProfile, true);
-  next.profiles.push({ name, mappings: {} });
+  next.profiles.push({
+    name,
+    mappings: {},
+    double_press_mappings: {},
+    long_press_mappings: {}
+  });
   next.active_profile = name;
   try {
-    await saveConfigToServer(next, t().toastProfileAddedFmt(name));
+    await saveConfigToServer(next, t().toastProfileAddedFmt(name), true);
     document.getElementById("newProfileName").value = "";
   } catch (e) { showToast(e.message, true); }
 };
@@ -3286,10 +3746,15 @@ document.getElementById("btnDuplicateProfile").onclick = async () => {
   const next = JSON.parse(JSON.stringify(config));
   if (next.profiles.some(p => p.name === newName)) return showToast(s.toastDuplicateProfile, true);
   const cur = next.profiles.find(p => p.name === next.active_profile);
-  next.profiles.push({ name: newName, mappings: JSON.parse(JSON.stringify(cur.mappings || {})) });
+  next.profiles.push({
+    name: newName,
+    mappings: JSON.parse(JSON.stringify(cur.mappings || {})),
+    double_press_mappings: JSON.parse(JSON.stringify(cur.double_press_mappings || {})),
+    long_press_mappings: JSON.parse(JSON.stringify(cur.long_press_mappings || {}))
+  });
   next.active_profile = newName;
   try {
-    await saveConfigToServer(next, t().toastProfileDuplicatedFmt(newName));
+    await saveConfigToServer(next, t().toastProfileDuplicatedFmt(newName), true);
     document.getElementById("renameProfileInput").value = "";
   } catch (e) { showToast(e.message, true); }
 };
@@ -3318,8 +3783,10 @@ document.getElementById("fileImportJson").onchange = async (e) => {
     config = res.config;
     appStatus.config = config;
     appStatus.language = config.language;
+    appStatus.active_profile = config.active_profile;
     currentLang = config.language === "en" ? "en" : "ko";
     applyStaticTranslations();
+    draftAction = cloneAction(getSavedTriggerAction(getActiveProfileObj(), selectedButtonKey, selectedTrigger));
     renderAll();
     showToast(t().toastImported);
   } catch (err) {
@@ -3342,6 +3809,43 @@ document.getElementById("btnAddTarget").onclick = async () => {
     document.getElementById("newVidLabel").value = "";
     await refreshDevices();
   } catch (e) { showToast(e.message, true); }
+};
+
+document.getElementById("btnSaveTiming").onclick = async () => {
+  if (!config) return;
+  const s = t();
+  const dbl = Number(document.getElementById("inputDoublePressMs").value);
+  const lng = Number(document.getElementById("inputLongPressMs").value);
+  if (
+    !Number.isInteger(dbl) || dbl < 150 || dbl > 600 ||
+    !Number.isInteger(lng) || lng < 250 || lng > 1500
+  ) {
+    showToast(s.toastTimingInvalid, true);
+    return;
+  }
+  const next = JSON.parse(JSON.stringify(config));
+  next.double_press_ms = dbl;
+  next.long_press_ms = lng;
+  try {
+    await saveConfigToServer(next, s.toastTimingSavedFmt(dbl, lng));
+  } catch (e) {
+    showToast(e.message, true);
+  }
+};
+
+document.getElementById("btnResetTiming").onclick = async () => {
+  if (!config) return;
+  const s = t();
+  document.getElementById("inputDoublePressMs").value = "280";
+  document.getElementById("inputLongPressMs").value = "450";
+  const next = JSON.parse(JSON.stringify(config));
+  next.double_press_ms = 280;
+  next.long_press_ms = 450;
+  try {
+    await saveConfigToServer(next, s.toastTimingSavedFmt(280, 450));
+  } catch (e) {
+    showToast(e.message, true);
+  }
 };
 
 document.getElementById("chkOnlyTargetDevs").onchange = renderDevicesFromCache;

@@ -25,6 +25,11 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
   - **Isolated App Profile & DPI-Invariant Window Auto-Fit (v0.4.2)**: Launches the Chromium `--app` window using a dedicated profile (`%LOCALAPPDATA%\G10SRemapper\app-profile`, `--no-first-run --disable-sync`) so regular browser windows never hijack window geometry and first-run/sync modals never appear; reopening focuses/restores the existing `"G10S Remapper"` window instead of spawning duplicates. After initial render, `POST /api/window/fit` + Win32 `SetWindowPos` automatically fits the outer window size once to the measured content height across 100%–200%+ Windows display scaling, eliminating wasted bottom whitespace.
   - Includes a clickable **Active Mappings Summary** card, a collapsible **Hardware-Unsupported Buttons** strip, and full GUI keyboard shortcuts (**`Ctrl+1/2/3`**, **`Ctrl+Tab`/`Shift+Tab`**, **`Ctrl+D`** / **`Esc`**, **`Ctrl+R`**, **`Ctrl+T`/`Ctrl+Enter`**, **`Ctrl+P`**, **`Ctrl+Backspace`**, **`Ctrl+K`**, and **`Ctrl+S`** — all preserved as recordable inputs whenever Shortcut Recording is active).
   - **Stable Tab-Switch Layout & Dark Scrollbars (v0.4.4)**: Applies `color-scheme: dark`, `scrollbar-gutter: stable`, 8px macOS-style dark scrollbars, single-row header protection, and dedicated per-tab grid/scroll containers (`minmax(0, 1fr)`, `overflow-wrap: anywhere`) across Profiles and Live Input Monitor so switching tabs never causes horizontal header jumps, outer double scrollbars, or hotspot drift.
+- **Double-Press & Software Long-Press Multi-Trigger Remapping (v0.5.0)**:
+  - **Up to 3 Triggers per Button**: Configure independent actions for **Single Press**, **Double Press**, and **Long Press** on any supported button (`Consumer`, `Keyboard MI_02`, or `Mouse`).
+  - **0ms Single-Only Fast-Path & 0% Idle CPU Timer**: Buttons without Double/Long mappings execute immediately at 0ms with zero timers registered. When a multi-trigger deadline is active, a single `Mutex + Condvar` background thread handles timing and sleeps infinitely (`0.00%` CPU) whenever idle.
+  - **`Light / Menu` Tip (`Single = Ctrl + E`, `Double = Enter`)**: Since G10S remote firmware consumes a long-press on the `Light` key internally for LED backlighting, assigning `Ctrl + E` to **Single Press** and `Enter` to **Double Press** unlocks two actions on the same button. Even when `Single` remains `Passthrough`, hooks automatically activate and safely replay native input (`MAGIC_EXTRA` + `KEYEVENTF_EXTENDEDKEY`) if a double-press does not follow.
+  - **Software Long-Press & Timing Controls**: Buttons that emit press/release events to Windows (`OK`, `Mic`, `Play / Pause`, etc.) fire their Long Press action immediately once held for `long_press_ms`. Customize `double_press_ms` (default `280ms`, `150–600ms`) and `long_press_ms` (default `450ms`, `250–1500ms`) under **Profiles & Settings**.
   - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI (including `2.4G 어댑터` ↔ `2.4G Adapter` and `기본` ↔ `Default` display), Windows system tray tooltip, and tray context menu live without mutating saved mappings.
   - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
 
@@ -71,24 +76,26 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 - Not sure which button maps to which code? Click **`Detect Button`** (turns pulsing green **`Listening...`**) and press the physical button on your G10S remote to jump directly to it (clicks, right-click menus, and target `WM_KEYUP` context menus are suppressed while listening).
 - Buttons marked **Unsupported** (`Power (IR)`, `Mouse Gyro`, `Backlight`) operate internally on the remote or via IR and do not transmit PC HID signals; clicking them on the image displays the reason and automatically expands **Hardware-Unsupported Buttons** at the bottom right.
 
-### 3. Configuring Actions, Shortcut Recording, Testing & Saving
+### 3. Multi-Trigger Slots (`Single` · `Double` · `Long`), Shortcut Recording, Testing & Saving
 
 ![Button Action Editor and Shortcut Recorder](docs/screenshots/gui-editor-ko.png)
 
-1. Choose an action type in **Button Action Editor**:
+1. Choose the trigger slot at the top of **Button Action Editor** (**`Single Press`**, **`Double Press`**, or **`Long Press`** — mapped slots display a blue/amber dot indicator):
+   - **`Light / Menu` example**: Save `Ctrl + E` under **Single Press** and `Enter` under **Double Press** (if you click **Long Press** on `Light / Menu`, the editor warns that remote firmware uses holds for LED backlighting and gives a 1-click button to jump to **Double Press**).
+2. Choose an action type:
    - **Passthrough** / **Key Shortcut** / **Mouse Action** / **Media Key** / **Launch App** / **Block (Ignore)**
-2. For **Key Shortcut**, click **`Record Shortcut`** and press your desired key combination directly (supports `Hangul`, `Hanja`, `F1`–`F24`, punctuation, and `Esc` to cancel), or configure **Modifiers** (`Ctrl`, `Shift`, `Alt`, `Win`) and **Main Key (Manual)** / `VK_0x...` hex codes manually.
-3. Unsaved edits display an amber **`Unsaved Changes`** badge next to the active mapping summary.
-4. Click **`Test Action`** to test-fire the draft action once without touching the remote.
-5. Click **`Save & Apply (Ctrl+S)`** to atomically write `config.json` and hot-reload the hook/Raw Input engine instantly.
+3. For **Key Shortcut**, click **`Record Shortcut`** and press your desired key combination directly (supports `Hangul`, `Hanja`, `F1`–`F24`, punctuation, and `Esc` to cancel), or configure **Modifiers** (`Ctrl`, `Shift`, `Alt`, `Win`) and **Main Key (Manual)** / `VK_0x...` hex codes manually.
+4. Unsaved edits display an amber **`Unsaved Changes`** badge next to the active slot summary.
+5. Click **`Test Action`** to test-fire the draft action for the selected trigger slot once without touching the remote.
+6. Click **`Save & Apply (Ctrl+S)`** to atomically write `config.json` and hot-reload the hook/Raw Input engine instantly (**`Revert to Passthrough (Ctrl+Backspace)`** clears only the currently selected trigger slot).
 
 ### 4. Reverting, Profiles, Target VID/PID & Live Input Monitor
 
 ![Live Input Monitor and Connected Devices](docs/screenshots/gui-monitor-devices-ko.png)
 
 - **Revert to Passthrough**: Click **`Revert to Passthrough`** to restore a single button's native behavior, or **`Reset All`** to clear all mappings in the active profile.
-- **Profiles & Settings Tab**: Create, rename, duplicate, switch, or delete per-app/per-workflow profiles, export/import `config.json`, and manage custom `VID:PID` entries.
-- **Live Input Monitor Tab**: Inspect all enumerated Raw Input interfaces (`MI_02`, `MI_03&Col01`, `MI_03&Col02`) and monitor live HID/VK events along with their target match status and applied actions.
+- **Profiles & Settings Tab**: Create, rename, duplicate, switch, or delete per-app/per-workflow profiles, export/import `config.json`, manage custom `VID:PID` entries, and tune **Multi-Trigger Timing Settings** (`double_press_ms` `150–600ms`, `long_press_ms` `250–1500ms`).
+- **Live Input Monitor Tab**: Inspect all enumerated Raw Input interfaces (`MI_02`, `MI_03&Col01`, `MI_03&Col02`) and monitor live HID/VK events along with `[Single]` / `[Double]` / `[Long]` trigger tags, target match status, and applied actions.
 
 ### 5. Switching Between 한국어 and English
 
@@ -101,9 +108,25 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 {
   "version": 1,
   "language": "en",
-  "active_profile": "Default"
+  "active_profile": "Default",
+  "double_press_ms": 280,
+  "long_press_ms": 450,
+  "profiles": [
+    {
+      "name": "Default",
+      "mappings": {
+        "key_menu": { "type": "shortcut", "modifiers": ["ctrl"], "key": "E" }
+      },
+      "double_press_mappings": {
+        "key_menu": { "type": "shortcut", "modifiers": [], "key": "Enter" }
+      },
+      "long_press_mappings": {}
+    }
+  ]
 }
 ```
+
+(`"double_press_ms"` accepts `150..=600` and `"long_press_ms"` accepts `250..=1500`. Existing `v0.4.x` `config.json` files without the new fields load cleanly with defaults `280` / `450` and empty maps.)
 
 ### 6. GUI Keyboard Shortcuts
 

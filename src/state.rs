@@ -7,12 +7,13 @@ use std::sync::mpsc::Sender;
 use std::sync::{Condvar, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::actions::{Action, WorkerMsg};
+use crate::actions::WorkerMsg;
 use crate::buttons::ButtonId;
 use crate::config::Config;
 use crate::correlator::{Correlator, HookMouseButton};
 use crate::device_match::{enumerate_raw_input_devices, EnumeratedDevice, VidPid};
 use crate::json::JsonValue;
+use crate::trigger_engine::{ButtonTriggers, TimingConfig, TriggerEngine};
 
 /// 훅 콜백에서 락 없이 0ms 즉시 통과 여부를 판단하기 위한 비트마스크.
 pub struct ActiveHookMask {
@@ -41,13 +42,13 @@ impl ActiveHookMask {
         }
     }
 
-    pub fn update_from_mappings(&self, mappings: &BTreeMap<ButtonId, Action>) {
+    pub fn update_from_triggers(&self, triggers: &BTreeMap<ButtonId, ButtonTriggers>) {
         let mut bits = [0u64; 4];
         let mut left = false;
         let mut right = false;
 
-        for (btn, act) in mappings {
-            if act.is_passthrough() {
+        for (btn, tr) in triggers {
+            if !tr.has_any() {
                 continue;
             }
             for &vk in btn.hook_vks() {
@@ -111,6 +112,7 @@ pub struct MonitorEventEntry {
     pub button_key: Option<String>,
     pub button_label: Option<String>,
     pub is_target: bool,
+    pub trigger: Option<String>,
     pub applied_action: String,
 }
 
@@ -136,6 +138,13 @@ impl MonitorEventEntry {
                 },
             ),
             ("is_target", JsonValue::Bool(self.is_target)),
+            (
+                "trigger",
+                match &self.trigger {
+                    Some(s) => JsonValue::String(s.clone()),
+                    None => JsonValue::Null,
+                },
+            ),
             (
                 "applied_action",
                 JsonValue::String(self.applied_action.clone()),
@@ -165,7 +174,10 @@ pub fn monotonic_ms() -> u64 {
 
 pub struct AppState {
     pub config: RwLock<Config>,
-    pub active_mappings: RwLock<BTreeMap<ButtonId, Action>>,
+    pub active_triggers: RwLock<BTreeMap<ButtonId, ButtonTriggers>>,
+    pub double_press_ms: AtomicU32,
+    pub long_press_ms: AtomicU32,
+    pub trigger_engine: TriggerEngine,
     pub target_vid_pids: RwLock<Vec<VidPid>>,
     pub hook_mask: ActiveHookMask,
     pub paused: AtomicBool,
@@ -200,15 +212,19 @@ impl AppState {
         auth_token: String,
         worker_tx: Sender<WorkerMsg>,
     ) -> Self {
-        let mappings = config.active_mappings_map();
+        let triggers = config.active_triggers_map();
+        let timing = config.timing_config();
         let vid_pids = config.target_vid_pids();
         let hook_mask = ActiveHookMask::new();
-        hook_mask.update_from_mappings(&mappings);
+        hook_mask.update_from_triggers(&triggers);
         let devices = enumerate_raw_input_devices(&vid_pids);
 
         AppState {
             config: RwLock::new(config),
-            active_mappings: RwLock::new(mappings),
+            active_triggers: RwLock::new(triggers),
+            double_press_ms: AtomicU32::new(timing.double_press_ms),
+            long_press_ms: AtomicU32::new(timing.long_press_ms),
+            trigger_engine: TriggerEngine::new(),
             target_vid_pids: RwLock::new(vid_pids),
             hook_mask,
             paused: AtomicBool::new(false),
@@ -378,15 +394,21 @@ impl AppState {
                 new_cfg.save_atomic(path)?;
             }
         }
-        let mappings = new_cfg.active_mappings_map();
+        let triggers = new_cfg.active_triggers_map();
+        let timing = new_cfg.timing_config();
         let vid_pids = new_cfg.target_vid_pids();
         let devices = enumerate_raw_input_devices(&vid_pids);
 
+        self.trigger_engine.cancel_all();
         *self.config.write().unwrap() = new_cfg;
-        *self.active_mappings.write().unwrap() = mappings.clone();
+        *self.active_triggers.write().unwrap() = triggers.clone();
+        self.double_press_ms
+            .store(timing.double_press_ms, Ordering::Release);
+        self.long_press_ms
+            .store(timing.long_press_ms, Ordering::Release);
         *self.target_vid_pids.write().unwrap() = vid_pids;
         *self.devices.write().unwrap() = devices;
-        self.hook_mask.update_from_mappings(&mappings);
+        self.hook_mask.update_from_triggers(&triggers);
         self.device_cache_generation.fetch_add(1, Ordering::Release);
         self.notify_raw_prewarm();
         self.bump_state_version();
@@ -404,9 +426,21 @@ impl AppState {
         self.bump_state_version();
     }
 
-    pub fn get_mapped_action(&self, button: ButtonId) -> Option<Action> {
-        let guard = self.active_mappings.read().unwrap();
-        guard.get(&button).filter(|a| !a.is_passthrough()).cloned()
+    pub fn get_button_triggers(&self, button: ButtonId) -> ButtonTriggers {
+        let guard = self.active_triggers.read().unwrap();
+        guard.get(&button).cloned().unwrap_or_default()
+    }
+
+    pub fn has_any_trigger(&self, button: ButtonId) -> bool {
+        let guard = self.active_triggers.read().unwrap();
+        guard.get(&button).map(|t| t.has_any()).unwrap_or(false)
+    }
+
+    pub fn timing_config(&self) -> TimingConfig {
+        TimingConfig {
+            double_press_ms: self.double_press_ms.load(Ordering::Acquire),
+            long_press_ms: self.long_press_ms.load(Ordering::Acquire),
+        }
     }
 
     pub fn is_paused(&self) -> bool {
@@ -416,6 +450,7 @@ impl AppState {
     pub fn set_paused(&self, paused: bool) {
         let prev = self.paused.swap(paused, Ordering::AcqRel);
         self.correlator.clear_all();
+        self.trigger_engine.cancel_all();
         if prev != paused {
             self.bump_state_version();
             self.notify_hook_sync();
@@ -463,6 +498,9 @@ impl AppState {
             self.recording_started_ms.store(0, Ordering::Release);
         }
         let prev = self.recording_shortcut.swap(recording, Ordering::AcqRel);
+        if recording || prev != recording {
+            self.trigger_engine.cancel_all();
+        }
         if prev != recording {
             self.bump_state_version();
             self.notify_hook_sync();
@@ -482,6 +520,9 @@ impl AppState {
             self.touch_ui_heartbeat();
         }
         let prev = self.learn_mode.swap(learn, Ordering::AcqRel);
+        if learn || prev != learn {
+            self.trigger_engine.cancel_all();
+        }
         if prev != learn {
             self.bump_state_version();
             self.notify_hook_sync();
@@ -588,6 +629,8 @@ pub fn current_hms_ms() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actions::Action;
+    use crate::trigger_engine::TriggerKind;
     use std::sync::mpsc;
 
     #[test]
@@ -728,5 +771,63 @@ mod tests {
         assert!(state.has_recent_target_mouse_down_at(1500, 5_300));
         assert!(state.take_target_mouse_down_at(HookMouseButton::Right, 1500, 5_300));
         assert!(!state.has_recent_target_mouse_down_at(1500, 5_310));
+    }
+
+    #[test]
+    fn hook_mask_activates_when_only_double_or_long_is_set_with_passthrough_single() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+        assert!(!state.hook_mask.contains_vk(0x5D));
+        assert!(!state.hook_mask.contains_vk(0xA6));
+        assert!(!state.hook_mask.contains_mouse(HookMouseButton::Right));
+
+        let mut cfg = Config::default();
+        // 전구/메뉴: single=Passthrough, double=Enter
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Double,
+                Action::Shortcut {
+                    modifiers: vec![],
+                    key: "Enter".to_string(),
+                },
+            )
+            .unwrap();
+        // 뒤로가기(짧게): single=Passthrough, long=Block
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerBackShort, TriggerKind::Long, Action::Block)
+            .unwrap();
+        // 자이로 우클릭: single=Passthrough, double=Block
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::MouseRight, TriggerKind::Double, Action::Block)
+            .unwrap();
+
+        state.apply_config(cfg.clone(), false).unwrap();
+        assert!(state.hook_mask.contains_vk(0x5D));
+        assert!(state.hook_mask.contains_vk(0xA6));
+        assert!(state.hook_mask.contains_mouse(HookMouseButton::Right));
+        assert!(state.has_any_trigger(ButtonId::KeyMenu));
+
+        // 다시 모두 Passthrough로 복구하면 훅 비트가 0이 됨
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::KeyMenu, TriggerKind::Double, Action::Passthrough)
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::ConsumerBackShort,
+                TriggerKind::Long,
+                Action::Passthrough,
+            )
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::MouseRight,
+                TriggerKind::Double,
+                Action::Passthrough,
+            )
+            .unwrap();
+        state.apply_config(cfg, false).unwrap();
+        assert!(!state.hook_mask.any_vk());
+        assert!(!state.hook_mask.any_mouse());
     }
 }

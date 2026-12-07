@@ -5,8 +5,10 @@ use std::sync::Arc;
 use std::thread;
 
 use crate::buttons::ButtonId;
+use crate::correlator::HookMouseButton;
 use crate::json::JsonValue;
 use crate::state::{AppState, MonitorEventEntry};
+use crate::trigger_engine::{NativeReplay, TriggerKind};
 use crate::win32::{
     self, Input, InputUnion, KeybdInput, MouseInput, INPUT_KEYBOARD, INPUT_MOUSE,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
@@ -731,6 +733,33 @@ pub fn execute_action(action: &Action) -> Result<(), String> {
     }
 }
 
+/// `single == Passthrough`인 다중 트리거 버튼이 단타로 확정되었을 때
+/// `MAGIC_EXTRA`를 붙여 원본 하드웨어 입력을 무해하게 재주입한다.
+pub fn replay_native_input(replay: NativeReplay) -> Result<(), String> {
+    match replay {
+        NativeReplay::ConsumerRaw => Ok(()),
+        NativeReplay::Key(vk) => {
+            let inputs = [make_key_input(vk, false), make_key_input(vk, true)];
+            send_keyboard_input_sequence(&inputs);
+            Ok(())
+        }
+        NativeReplay::Mouse(btn) => {
+            let inputs = match btn {
+                HookMouseButton::Left => [
+                    make_mouse_input(MOUSEEVENTF_LEFTDOWN, 0),
+                    make_mouse_input(MOUSEEVENTF_LEFTUP, 0),
+                ],
+                HookMouseButton::Right => [
+                    make_mouse_input(MOUSEEVENTF_RIGHTDOWN, 0),
+                    make_mouse_input(MOUSEEVENTF_RIGHTUP, 0),
+                ],
+            };
+            send_keyboard_input_sequence(&inputs);
+            Ok(())
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum RawCodeLabel {
     Vk(u16),
@@ -752,11 +781,22 @@ impl RawCodeLabel {
 pub enum WorkerMsg {
     ExecuteAndLog {
         button: ButtonId,
+        trigger: TriggerKind,
         channel: &'static str,
         raw_code: RawCodeLabel,
         action: Action,
     },
-    TestAction(Action),
+    ReplayNativeAndLog {
+        button: ButtonId,
+        trigger: TriggerKind,
+        channel: &'static str,
+        raw_code: RawCodeLabel,
+        replay: NativeReplay,
+    },
+    TestAction {
+        action: Action,
+        trigger: Option<TriggerKind>,
+    },
     LogOnly {
         button: Option<ButtonId>,
         channel: &'static str,
@@ -785,14 +825,16 @@ pub fn spawn_action_worker(
                 match msg {
                     WorkerMsg::ExecuteAndLog {
                         button,
+                        trigger,
                         channel,
                         raw_code,
                         action,
                     } => {
                         let res = execute_action(&action);
+                        let tag = trigger.monitor_tag_ko();
                         let applied = match res {
-                            Ok(()) => action.describe_ko(),
-                            Err(e) => format!("실행 오류: {}", e),
+                            Ok(()) => format!("{} {}", tag, action.describe_ko()),
+                            Err(e) => format!("{} 실행 오류: {}", tag, e),
                         };
                         state.record_event(MonitorEventEntry {
                             seq: 0,
@@ -802,14 +844,44 @@ pub fn spawn_action_worker(
                             button_key: Some(button.key().to_string()),
                             button_label: Some(button.label().to_string()),
                             is_target: true,
+                            trigger: Some(trigger.as_str().to_string()),
                             applied_action: applied,
                         });
                     }
-                    WorkerMsg::TestAction(action) => {
+                    WorkerMsg::ReplayNativeAndLog {
+                        button,
+                        trigger,
+                        channel,
+                        raw_code,
+                        replay,
+                    } => {
+                        let res = replay_native_input(replay);
+                        let tag = trigger.monitor_tag_ko();
+                        let applied = match (replay, res) {
+                            (NativeReplay::ConsumerRaw, Ok(())) => format!("{} 원본 유지", tag),
+                            (_, Ok(())) => format!("{} 원본 유지 (재전송)", tag),
+                            (_, Err(e)) => format!("{} 재전송 오류: {}", tag, e),
+                        };
+                        state.record_event(MonitorEventEntry {
+                            seq: 0,
+                            timestamp: crate::state::current_hms_ms(),
+                            channel: channel.to_string(),
+                            raw_code: raw_code.into_string(),
+                            button_key: Some(button.key().to_string()),
+                            button_label: Some(button.label().to_string()),
+                            is_target: true,
+                            trigger: Some(trigger.as_str().to_string()),
+                            applied_action: applied,
+                        });
+                    }
+                    WorkerMsg::TestAction { action, trigger } => {
                         let res = execute_action(&action);
+                        let trig_prefix = trigger
+                            .map(|t| format!("{} ", t.monitor_tag_ko()))
+                            .unwrap_or_default();
                         let applied = match res {
-                            Ok(()) => format!("[테스트] {}", action.describe_ko()),
-                            Err(e) => format!("[테스트 오류] {}", e),
+                            Ok(()) => format!("[테스트] {}{}", trig_prefix, action.describe_ko()),
+                            Err(e) => format!("[테스트 오류] {}{}", trig_prefix, e),
                         };
                         state.record_event(MonitorEventEntry {
                             seq: 0,
@@ -819,6 +891,7 @@ pub fn spawn_action_worker(
                             button_key: None,
                             button_label: None,
                             is_target: true,
+                            trigger: trigger.map(|t| t.as_str().to_string()),
                             applied_action: applied,
                         });
                     }
@@ -837,6 +910,7 @@ pub fn spawn_action_worker(
                             button_key: button.map(|b| b.key().to_string()),
                             button_label: button.map(|b| b.label().to_string()),
                             is_target,
+                            trigger: None,
                             applied_action: applied_action.to_string(),
                         });
                     }
@@ -855,6 +929,7 @@ pub fn spawn_action_worker(
                             button_key: button.map(|b| b.key().to_string()),
                             button_label: button.map(|b| b.label().to_string()),
                             is_target,
+                            trigger: None,
                             applied_action: applied_action.to_string(),
                         });
                     }
