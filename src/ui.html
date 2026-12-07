@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <style>
   :root {
+    color-scheme: dark;
     --font-sans: "OpenAI Sans", "Söhne", "Inter", "Pretendard", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
     --font-mono: "Söhne Mono", "SF Mono", "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
@@ -34,11 +35,42 @@
   * { box-sizing: border-box; }
   html {
     background: var(--bg);
+    scrollbar-gutter: stable;
+    overflow-y: auto;
+  }
+  html::-webkit-scrollbar,
+  .table-wrap::-webkit-scrollbar,
+  .list-box::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  html::-webkit-scrollbar-track,
+  .table-wrap::-webkit-scrollbar-track,
+  .list-box::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  html::-webkit-scrollbar-thumb,
+  .table-wrap::-webkit-scrollbar-thumb,
+  .list-box::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+  }
+  html::-webkit-scrollbar-thumb:hover,
+  .table-wrap::-webkit-scrollbar-thumb:hover,
+  .list-box::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.30);
+  }
+  html::-webkit-scrollbar-corner,
+  .table-wrap::-webkit-scrollbar-corner,
+  .list-box::-webkit-scrollbar-corner {
+    background: transparent;
   }
   body {
     margin: 0;
+    min-height: 100vh;
     font-family: var(--font-sans);
     background: radial-gradient(circle at 50% -12%, rgba(255, 255, 255, 0.035), transparent 52%), var(--bg);
+    background-attachment: fixed;
     color: var(--text);
     line-height: 1.45;
     user-select: none;
@@ -56,8 +88,8 @@
   /* Apple Frosted Glass Topbar */
   .topbar {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px 8px;
+    flex-wrap: nowrap;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
     background: rgba(28, 28, 30, 0.78);
@@ -72,6 +104,12 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .brand-text {
+    min-width: 0;
+    overflow: hidden;
   }
   .brand-logo {
     width: 30px;
@@ -102,10 +140,14 @@
     letter-spacing: -0.015em;
     line-height: 1.2;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .top-controls {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    min-width: 0;
     align-items: center;
     gap: 5px;
   }
@@ -113,7 +155,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 3.5px 8px;
+    padding: 3px 7px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 500;
@@ -138,7 +180,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 8px 3px 8px;
+    padding: 3px 7px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 500;
@@ -265,6 +307,11 @@
     font-size: 11px;
     border-radius: 8px;
   }
+  #topProfileSelect {
+    max-width: 142px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .tabs {
     display: inline-flex;
     align-items: center;
@@ -324,20 +371,22 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
   }
 
-  .tab-pane { display: none; }
+  .tab-pane { display: none; min-width: 0; }
   .tab-pane.active { display: block; }
   .grid-remap {
     display: grid;
-    grid-template-columns: 432px 1fr;
+    grid-template-columns: 432px minmax(0, 1fr);
     gap: 12px;
     align-items: stretch;
   }
   @media (max-width: 980px) {
-    .grid-remap { grid-template-columns: 1fr; }
+    .topbar, .top-controls { flex-wrap: wrap; }
+    .grid-remap { grid-template-columns: minmax(0, 1fr); }
   }
   .remote-card {
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
   .right-col-stack {
     display: flex;
@@ -349,6 +398,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
 
   /* Apple Grouped Cards */
@@ -357,6 +407,7 @@
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 9px 14px;
+    min-width: 0;
     box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .card-title {
@@ -803,6 +854,10 @@
     align-items: center;
     margin-bottom: 10px;
   }
+  .field-row input[type="text"],
+  .field-row select {
+    min-width: 0;
+  }
   .field-row:last-child { margin-bottom: 0; }
   .field-label {
     font-size: 12.5px;
@@ -849,13 +904,28 @@
     gap: 10px;
     margin-top: 10px;
   }
-  .two-col {
+  /* Tab 2: Profiles & Target Devices Grid */
+  .grid-profiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
   }
-  @media (max-width: 860px) {
-    .two-col { grid-template-columns: 1fr; }
+  @media (max-width: 900px) {
+    .grid-profiles { grid-template-columns: minmax(0, 1fr); }
+  }
+  .profile-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .profile-card .section-sub {
+    margin-top: auto;
+    padding-top: 11px;
+  }
+  #configPathHint {
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   /* Apple Inset Grouped Lists */
@@ -865,22 +935,52 @@
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 12px;
-    overflow: hidden;
-    margin-bottom: 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: clamp(148px, calc(100vh - 430px), 340px);
+    margin-bottom: 10px;
   }
   .list-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-width: 0;
+    flex-shrink: 0;
     background: transparent;
     border-bottom: 1px solid var(--border);
-    padding: 10px 13px;
+    padding: 9px 12px;
   }
   .list-item:last-child { border-bottom: none; }
   .list-item.active { background: rgba(10, 132, 255, 0.12); }
+  .list-item-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .list-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
 
-  /* Fix 1: Safe Table Layout */
+  /* Tab 3: Live Input Monitor Stack & Tables */
+  .monitor-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .monitor-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -889,7 +989,7 @@
   }
   th, td {
     text-align: left;
-    padding: 8px 10px;
+    padding: 6.5px 10px;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
   }
@@ -903,11 +1003,19 @@
     z-index: 2;
   }
   .table-wrap {
+    width: 100%;
+    max-width: 100%;
     max-height: 360px;
     overflow: auto;
     border: 1px solid var(--border);
     border-radius: 12px;
     background: #141416;
+  }
+  .monitor-devices-wrap {
+    max-height: clamp(160px, calc((100vh - 252px) * 0.48), 340px);
+  }
+  .monitor-events-wrap {
+    max-height: clamp(168px, calc((100vh - 252px) * 0.52), 420px);
   }
   .col-status { white-space: nowrap; min-width: 66px; }
   .col-transport { white-space: nowrap; min-width: 56px; }
@@ -915,13 +1023,13 @@
   .col-vidpid { white-space: nowrap; min-width: 88px; }
   .col-iface { white-space: nowrap; min-width: 112px; }
   .col-usage { white-space: nowrap; min-width: 98px; }
-  .col-path { word-break: break-all; min-width: 260px; }
+  .col-path { word-break: break-all; overflow-wrap: anywhere; min-width: 240px; }
   .col-time { white-space: nowrap; min-width: 98px; }
   .col-channel { white-space: nowrap; min-width: 126px; }
   .col-raw { white-space: nowrap; min-width: 115px; }
   .col-btn { white-space: nowrap; min-width: 115px; }
   .col-target { white-space: nowrap; min-width: 74px; }
-  .col-action { min-width: 170px; }
+  .col-action { min-width: 160px; word-break: break-word; overflow-wrap: anywhere; }
 
   .mono {
     font-family: var(--font-mono);
@@ -956,7 +1064,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-logo">G10</div>
-      <div>
+      <div class="brand-text">
         <h1>G10S Remapper</h1>
         <div class="sub" id="brandSub">G10S Pro BT 2.4G 무드라이버 · 전 키 100% 원본 유지</div>
       </div>
@@ -1115,16 +1223,16 @@
 
   <!-- 탭 2: 프로필 및 설정 -->
   <section class="tab-pane" id="tab-profiles">
-    <div class="two-col">
-      <div class="card">
+    <div class="grid-profiles">
+      <div class="card profile-card">
         <div class="card-title"><span id="profileMgmtTitle">프로필 관리</span></div>
         <div class="list-box" id="profileList"></div>
         <div class="field-row">
-          <input type="text" id="newProfileName" placeholder="새 프로필 이름 (예: 유튜브, OTT)" style="flex:1;">
+          <input type="text" id="newProfileName" placeholder="새 프로필 이름 (예: 유튜브, OTT)" style="flex:1 1 160px;min-width:0;">
           <button class="btn primary" id="btnAddProfile">프로필 추가</button>
         </div>
         <div class="field-row">
-          <input type="text" id="renameProfileInput" placeholder="선택/현재 프로필 새 이름" style="flex:1;">
+          <input type="text" id="renameProfileInput" placeholder="선택/현재 프로필 새 이름" style="flex:1 1 160px;min-width:0;">
           <button class="btn" id="btnRenameProfile">이름 변경</button>
           <button class="btn" id="btnDuplicateProfile">복제</button>
         </div>
@@ -1141,15 +1249,15 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card profile-card">
         <div class="card-title"><span id="targetDevicesTitle">대상 장치 VID/PID 목록</span></div>
         <div class="hint" id="targetDevicesHint" style="margin-bottom:10px;">
           USB(<span class="mono">vid_1915&amp;pid_1025</span>) 및 BLE(<span class="mono">vid&amp;01620a_pid&amp;0407</span> 등 prefix 포함 시 하위 16비트 자동 추출) 형식을 모두 지원합니다.
         </div>
         <div class="list-box" id="targetList"></div>
         <div class="field-row">
-          <input type="text" id="newVidPid" placeholder="VID:PID (예: 1915:1025)" style="width:170px;">
-          <input type="text" id="newVidLabel" placeholder="별칭 (예: G10S Pro BLE)" style="flex:1;">
+          <input type="text" id="newVidPid" placeholder="VID:PID (예: 1915:1025)" style="flex:0 1 156px;min-width:118px;">
+          <input type="text" id="newVidLabel" placeholder="별칭 (예: G10S Pro BLE)" style="flex:1 1 140px;min-width:0;">
           <button class="btn primary" id="btnAddTarget">장치 추가</button>
         </div>
         <div class="section-sub">
@@ -1165,60 +1273,62 @@
 
   <!-- 탭 3: 실시간 신호 모니터 -->
   <section class="tab-pane" id="tab-monitor">
-    <div class="card" style="margin-bottom:12px;">
-      <div class="card-title">
-        <span id="devicesStatusTitle">연결된 입력 장치 현황</span>
-        <div style="display:flex;gap:10px;align-items:center;">
-          <label class="switch-inline">
-            <input type="checkbox" class="apple-switch" id="chkOnlyTargetDevs" checked>
-            <span id="lblOnlyTargetDevs">대상 장치만 보기</span>
-          </label>
-          <button class="btn" id="btnRefreshDevices">새로고침</button>
+    <div class="monitor-stack">
+      <div class="card monitor-card">
+        <div class="card-title">
+          <span id="devicesStatusTitle">연결된 입력 장치 현황</span>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label class="switch-inline">
+              <input type="checkbox" class="apple-switch" id="chkOnlyTargetDevs" checked>
+              <span id="lblOnlyTargetDevs">대상 장치만 보기</span>
+            </label>
+            <button class="btn" id="btnRefreshDevices">새로고침</button>
+          </div>
+        </div>
+        <div class="table-wrap monitor-devices-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="thDevStatus" class="col-status">상태</th>
+                <th id="thDevTransport" class="col-transport">전송</th>
+                <th id="thDevType" class="col-type">유형</th>
+                <th id="thDevVidPid" class="col-vidpid">VID:PID</th>
+                <th id="thDevInterface" class="col-iface">인터페이스</th>
+                <th id="thDevUsage" class="col-usage">Usage</th>
+                <th id="thDevPath" class="col-path">디바이스 경로</th>
+              </tr>
+            </thead>
+            <tbody id="deviceTableBody"></tbody>
+          </table>
         </div>
       </div>
-      <div class="table-wrap" style="max-height:228px;">
-        <table>
-          <thead>
-            <tr>
-              <th id="thDevStatus" class="col-status">상태</th>
-              <th id="thDevTransport" class="col-transport">전송</th>
-              <th id="thDevType" class="col-type">유형</th>
-              <th id="thDevVidPid" class="col-vidpid">VID:PID</th>
-              <th id="thDevInterface" class="col-iface">인터페이스</th>
-              <th id="thDevUsage" class="col-usage">Usage</th>
-              <th id="thDevPath" class="col-path">디바이스 경로</th>
-            </tr>
-          </thead>
-          <tbody id="deviceTableBody"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span id="eventLogTitle">실시간 HID / 입력 이벤트 로그</span>
-        <div style="display:flex;gap:10px;align-items:center;">
-          <label class="switch-inline">
-            <input type="checkbox" class="apple-switch" id="chkAutoScrollEvents" checked>
-            <span id="lblAutoScrollEvents">최신 상단 표시</span>
-          </label>
-          <button class="btn" id="btnClearEvents" title="로그 지우기 (Ctrl+K)">로그 지우기</button>
+      <div class="card monitor-card">
+        <div class="card-title">
+          <span id="eventLogTitle">실시간 HID / 입력 이벤트 로그</span>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <label class="switch-inline">
+              <input type="checkbox" class="apple-switch" id="chkAutoScrollEvents" checked>
+              <span id="lblAutoScrollEvents">최신 상단 표시</span>
+            </label>
+            <button class="btn" id="btnClearEvents" title="로그 지우기 (Ctrl+K)">로그 지우기</button>
+          </div>
         </div>
-      </div>
-      <div class="table-wrap" style="max-height:270px;">
-        <table>
-          <thead>
-            <tr>
-              <th id="thEvTime" class="col-time">시각</th>
-              <th id="thEvChannel" class="col-channel">채널</th>
-              <th id="thEvRaw" class="col-raw">Raw / VK</th>
-              <th id="thEvButton" class="col-btn">버튼</th>
-              <th id="thEvTarget" class="col-target">대상 여부</th>
-              <th id="thEvAction" class="col-action">적용된 액션</th>
-            </tr>
-          </thead>
-          <tbody id="eventTableBody"></tbody>
-        </table>
+        <div class="table-wrap monitor-events-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="thEvTime" class="col-time">시각</th>
+                <th id="thEvChannel" class="col-channel">채널</th>
+                <th id="thEvRaw" class="col-raw">Raw / VK</th>
+                <th id="thEvButton" class="col-btn">버튼</th>
+                <th id="thEvTarget" class="col-target">대상 여부</th>
+                <th id="thEvAction" class="col-action">적용된 액션</th>
+              </tr>
+            </thead>
+            <tbody id="eventTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
@@ -1463,6 +1573,7 @@ const I18N = {
     thEvButton: "버튼",
     thEvTarget: "대상 여부",
     thEvAction: "적용된 액션",
+    noEventsMsg: "표시할 이벤트가 없습니다.",
     toastReqFailFmt: (s) => `요청 실패 (${s})`,
     toastRecCancelled: "단축키 녹화를 취소했습니다",
     toastRecDoneFmt: (s) => `녹화 완료: ${s}`,
@@ -1624,6 +1735,7 @@ const I18N = {
     thEvButton: "Button",
     thEvTarget: "Target",
     thEvAction: "Applied Action",
+    noEventsMsg: "No events captured yet.",
     toastReqFailFmt: (s) => `Request failed (${s})`,
     toastRecCancelled: "Shortcut recording cancelled",
     toastRecDoneFmt: (s) => `Recorded: ${s}`,
@@ -2702,12 +2814,12 @@ function renderProfilesTab() {
     const row = document.createElement("div");
     row.className = "list-item" + (isAct ? " active" : "");
     row.innerHTML = `
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div class="list-item-main">
         <strong>${escapeHtml(dispName)}</strong>
         <span class="hint">${escapeHtml(s.mappingCountFmt(count))}</span>
         ${isAct ? `<span class="pill pill-accent">${escapeHtml(s.profileActivePill)}</span>` : ''}
       </div>
-      <div style="display:flex;gap:6px;">
+      <div class="list-item-actions">
         ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">${escapeHtml(s.profileSwitchBtn)}</button>`}
         ${config.profiles.length > 1 ? `<button class="btn danger" data-del="${escapeHtml(p.name)}">${escapeHtml(s.profileDeleteBtn)}</button>` : ''}
       </div>
@@ -2743,11 +2855,13 @@ function renderProfilesTab() {
     const row = document.createElement("div");
     row.className = "list-item";
     row.innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="list-item-main">
         <strong class="mono">${escapeHtml(td.vid_pid)}</strong>
         <span class="hint">${escapeHtml(dispLabel)}</span>
       </div>
-      ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">${escapeHtml(s.profileDeleteBtn)}</button>` : `<span class="pill">${escapeHtml(s.defaultPill)}</span>`}
+      <div class="list-item-actions">
+        ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">${escapeHtml(s.profileDeleteBtn)}</button>` : `<span class="pill">${escapeHtml(s.defaultPill)}</span>`}
+      </div>
     `;
     tList.appendChild(row);
   }
@@ -2811,6 +2925,10 @@ function renderEvents() {
   tbody.innerHTML = "";
   const topFirst = document.getElementById("chkAutoScrollEvents").checked;
   const list = topFirst ? [...recentEvents].reverse() : recentEvents;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="hint" style="text-align:center;padding:16px;">${escapeHtml(s.noEventsMsg)}</td></tr>`;
+    return;
+  }
   for (const ev of list) {
     const bMeta = ev.button_key ? buttonsMeta.find(b => b.key === ev.button_key) : null;
     const btnLbl = bMeta ? getButtonLabel(bMeta) : (ev.button_label || "-");

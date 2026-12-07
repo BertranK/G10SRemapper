@@ -1301,4 +1301,36 @@ mod tests {
 
         srv.stop();
     }
+
+    #[test]
+    fn ui_html_contains_stable_tab_layout_guards() {
+        // v0.4.4 탭 전환 레이아웃/스크롤/오버플로 방지 가드 검증
+        for needle in [
+            "color-scheme: dark;",
+            "scrollbar-gutter: stable;",
+            "min-height: 100vh;",
+            "background-attachment: fixed;",
+            "grid-template-columns: 432px minmax(0, 1fr);",
+            ".grid-profiles {",
+            "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);",
+            ".monitor-stack {",
+            ".monitor-devices-wrap {",
+            ".monitor-events-wrap {",
+            "#topProfileSelect {",
+            "max-width: 142px;",
+            "overflow-wrap: anywhere;",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing layout guard: {}",
+                needle
+            );
+        }
+
+        // v0.4.2 / v0.4.3 핵심 기능 및 17개 핫스팟(미지원 2 + 매핑 가능 15) 보존 검증
+        assert!(UI_HTML.contains("fitAppWindowOnce"));
+        assert!(UI_HTML.contains("cycleTab"));
+        assert!(UI_HTML.contains("Ctrl+1"));
+        assert_eq!(UI_HTML.matches("class=\"remote-hotspot").count(), 17);
+    }
 }
