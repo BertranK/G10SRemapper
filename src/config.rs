@@ -23,6 +23,33 @@ pub fn normalize_language(raw: &str) -> Result<String, String> {
     }
 }
 
+// Rust-side mirror of UI's localizeDeviceLabel; exercised directly by unit tests.
+#[allow(dead_code)]
+pub fn localized_device_label(label: &str, is_english: bool) -> String {
+    let trimmed = label.trim();
+    if is_english {
+        if trimmed == "사용자 지정 장치" {
+            return "Custom Device".to_string();
+        }
+        label.replace("2.4G 어댑터", "2.4G Adapter")
+    } else {
+        if trimmed == "Custom Device" {
+            return "사용자 지정 장치".to_string();
+        }
+        label
+            .replace("2.4G Adapter", "2.4G 어댑터")
+            .replace("2.4G adapter", "2.4G 어댑터")
+    }
+}
+
+pub fn localized_profile_name<'a>(name: &'a str, is_english: bool) -> &'a str {
+    if is_english && name == "기본" {
+        "Default"
+    } else {
+        name
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetDeviceEntry {
     pub vid_pid: VidPid,
@@ -631,5 +658,30 @@ mod tests {
         ] {
             assert!(Config::from_json_str(bad).is_err(), "expected err for {}", bad);
         }
+    }
+
+    #[test]
+    fn localized_labels_and_profile_names_respect_language_without_mutating_config() {
+        assert_eq!(
+            localized_device_label("G10S Pro BT (2.4G 어댑터)", true),
+            "G10S Pro BT (2.4G Adapter)"
+        );
+        assert_eq!(
+            localized_device_label("G10S Pro BT (2.4G Adapter)", false),
+            "G10S Pro BT (2.4G 어댑터)"
+        );
+        assert_eq!(localized_device_label("사용자 지정 장치", true), "Custom Device");
+        assert_eq!(localized_device_label("Custom Device", false), "사용자 지정 장치");
+        assert_eq!(localized_device_label("My Remote", true), "My Remote");
+
+        assert_eq!(localized_profile_name("기본", true), "Default");
+        assert_eq!(localized_profile_name("기본", false), "기본");
+        assert_eq!(localized_profile_name("Media", true), "Media");
+
+        let mut cfg = Config::default();
+        cfg.language = "en".to_string();
+        assert_eq!(cfg.active_profile, "기본");
+        assert!(cfg.active_mappings_map().is_empty());
+        assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G 어댑터)");
     }
 }

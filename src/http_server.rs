@@ -15,6 +15,7 @@ use crate::state::AppState;
 use crate::win32;
 
 const UI_HTML: &str = include_str!("ui.html");
+const REMOTE_IMG_PNG: &[u8] = include_bytes!("assets/g10s-pro-bt.png");
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 const MAX_HEADER_BYTES: usize = 32 * 1024;
 const MAX_CONCURRENT_CLIENTS: usize = 32;
@@ -159,6 +160,16 @@ impl HttpResponse {
             content_type: "text/html; charset=utf-8",
             extra_headers: Vec::new(),
             body: html.into_bytes(),
+        }
+    }
+
+    fn png(bytes: &'static [u8]) -> Self {
+        HttpResponse {
+            status_code: 200,
+            status_text: "OK",
+            content_type: "image/png",
+            extra_headers: Vec::new(),
+            body: bytes.to_vec(),
         }
     }
 }
@@ -345,6 +356,7 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             let rendered = UI_HTML.replace("__G10S_TOKEN__", &state.auth_token);
             HttpResponse::html(rendered)
         }
+        ("GET", "/assets/g10s-pro-bt.png") => HttpResponse::png(REMOTE_IMG_PNG),
         ("GET", "/api/status") => {
             state.touch_ui_heartbeat();
             state.check_watchdogs();
@@ -1117,6 +1129,40 @@ mod tests {
         assert_eq!(bad_code, 400);
         assert_eq!(state.config.read().unwrap().language, "en");
         assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
+
+        srv.stop();
+    }
+
+    #[test]
+    fn remote_image_asset_requires_auth_and_returns_png() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "img_secret_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        let (unauth_code, _) =
+            loopback_http_call(port, "GET", "/assets/g10s-pro-bt.png", None, None).unwrap();
+        assert_eq!(unauth_code, 401);
+
+        let auth_req = HttpRequest {
+            method: "GET".to_string(),
+            path: "/assets/g10s-pro-bt.png".to_string(),
+            query: "t=img_secret_tok".to_string(),
+            headers: vec![("host".to_string(), format!("127.0.0.1:{}", port))],
+            body: Vec::new(),
+        };
+        let resp = route_request(&auth_req, &state);
+        assert_eq!(resp.status_code, 200);
+        assert_eq!(resp.content_type, "image/png");
+        assert!(resp
+            .body
+            .starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]));
+        assert_eq!(resp.body.len(), REMOTE_IMG_PNG.len());
 
         srv.stop();
     }

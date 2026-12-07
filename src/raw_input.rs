@@ -13,9 +13,10 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::thread;
 
-use crate::actions::{RawCodeLabel, WorkerMsg};
+use crate::actions::{RawCodeLabel, WorkerMsg, MAGIC_EXTRA};
 use crate::buttons::{
-    consumer_usage_to_button, consumer_usage_to_translated_vk, vk_to_button, ButtonId,
+    consumer_usage_to_button, consumer_usage_to_translated_vk, vk_to_button, ButtonChannel,
+    ButtonId,
 };
 use crate::correlator::{CorrKey, HookMouseButton};
 use crate::device_match::{extract_vid_pid_from_path, matches_target, VidPid};
@@ -28,8 +29,11 @@ use crate::win32::{
     GIDC_REMOVAL, HANDLE, HIDP_INPUT, HIDP_STATUS_BUFFER_TOO_SMALL, HIDP_STATUS_SUCCESS, HWND,
     HWND_MESSAGE, LPARAM, LRESULT, RIDEV_DEVNOTIFY, RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEHID,
     RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, RI_KEY_BREAK, RI_MOUSE_LEFT_BUTTON_DOWN,
-    RI_MOUSE_RIGHT_BUTTON_DOWN, WM_DESTROY, WM_INPUT, WM_INPUT_DEVICE_CHANGE, WM_QUIT, WPARAM,
+    RI_MOUSE_RIGHT_BUTTON_DOWN, WM_APP, WM_DESTROY, WM_INPUT, WM_INPUT_DEVICE_CHANGE, WM_QUIT,
+    WPARAM,
 };
+
+pub const WM_RAW_PREWARM: u32 = WM_APP + 11;
 
 struct CachedDevice {
     is_target: bool,
@@ -41,6 +45,7 @@ struct RawContext {
     state: Arc<AppState>,
     hidp_fn: Option<HidPGetUsagesExFn>,
     device_cache: HashMap<usize, CachedDevice>,
+    cached_generation: u64,
     consumer_tracker: ConsumerStateTracker,
     raw_buf: Vec<u8>,
     usage_buf: Vec<UsageAndPage>,
@@ -76,11 +81,13 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
         .spawn(move || {
             let tid = unsafe { win32::GetCurrentThreadId() };
             let hidp_fn = win32::load_hidp_get_usages_ex();
+            let init_gen = state.device_cache_generation.load(Ordering::Acquire);
             TL_RAW_CTX.with(|cell| {
                 *cell.borrow_mut() = Some(RawContext {
                     state: Arc::clone(&state),
                     hidp_fn,
                     device_cache: HashMap::new(),
+                    cached_generation: init_gen,
                     consumer_tracker: ConsumerStateTracker::default(),
                     raw_buf: vec![0u8; 512],
                     usage_buf: vec![UsageAndPage::default(); 32],
@@ -105,6 +112,15 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
                 return;
             }
 
+            state.raw_hwnd.store(hwnd as u64, Ordering::Release);
+            TL_RAW_CTX.with(|cell| {
+                if let Ok(mut guard) = cell.try_borrow_mut() {
+                    if let Some(ctx) = guard.as_mut() {
+                        prewarm_device_cache(ctx);
+                    }
+                }
+            });
+
             let _ = ready_tx.send(Ok(tid));
 
             let mut msg = Msg::default();
@@ -113,6 +129,7 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
                     win32::TranslateMessage(&msg);
                     win32::DispatchMessageW(&msg);
                 }
+                state.raw_hwnd.store(0, Ordering::Release);
                 DestroyWindow(hwnd);
             }
 
@@ -231,6 +248,16 @@ unsafe extern "system" fn raw_wnd_proc(
             });
             0
         }
+        WM_RAW_PREWARM => {
+            TL_RAW_CTX.with(|cell| {
+                if let Ok(mut guard) = cell.try_borrow_mut() {
+                    if let Some(ctx) = guard.as_mut() {
+                        prewarm_device_cache(ctx);
+                    }
+                }
+            });
+            0
+        }
         WM_INPUT_DEVICE_CHANGE => {
             TL_RAW_CTX.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
@@ -240,9 +267,11 @@ unsafe extern "system" fn raw_wnd_proc(
                         ctx.consumer_tracker.clear_device(hdev);
                         if w_param == GIDC_REMOVAL {
                             ctx.state.correlator.clear_all();
+                            ctx.state.set_last_active_mouse_is_target(false);
                         }
                         if w_param == GIDC_ARRIVAL || w_param == GIDC_REMOVAL {
                             ctx.state.refresh_devices();
+                            prewarm_device_cache(ctx);
                         }
                     }
                 }
@@ -312,6 +341,19 @@ fn ensure_device_cached_parts<'a>(
     device_cache.get(&key).unwrap()
 }
 
+fn prewarm_device_cache(ctx: &mut RawContext) {
+    let raw_list = win32::get_raw_input_device_list();
+    for item in raw_list {
+        if !item.h_device.is_null() {
+            let _ = ensure_device_cached_parts(&ctx.state, &mut ctx.device_cache, item.h_device);
+        }
+    }
+    ctx.cached_generation = ctx
+        .state
+        .device_cache_generation
+        .load(Ordering::Acquire);
+}
+
 fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
     let hdr_size = std::mem::size_of::<RawInputHeader>() as u32;
     let mut size: u32 = ctx.raw_buf.len() as u32;
@@ -349,52 +391,48 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                 return;
             }
             let ms = unsafe { *(ctx.raw_buf[payload_offset..].as_ptr() as *const RawMouse) };
+            if hdr.h_device.is_null() && ms.ul_extra_information == MAGIC_EXTRA as u32 {
+                return;
+            }
             let flags = ms.us_button_flags;
             let left_down = (flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0;
             let right_down = (flags & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0;
-            // 커서 이동/휠/뗌은 HashMap 조회 전에 0ns 즉시 반환 (마우스 오버헤드 0)
-            if !left_down && !right_down {
+            let learn = ctx.state.is_learn_mode();
+            let track_mouse = learn || ctx.state.hook_mask.any_mouse();
+            // 마우스 매핑과 감지 모드가 모두 비활성일 때는 이동/휠/뗌을 0ns 즉시 반환
+            if !track_mouse && !left_down && !right_down {
                 return;
             }
 
             let is_target = !hdr.h_device.is_null()
                 && ensure_device_cached_parts(&ctx.state, &mut ctx.device_cache, hdr.h_device)
                     .is_target;
+            if ctx.cached_generation != ctx.state.device_cache_generation.load(Ordering::Acquire) {
+                ctx.state.notify_raw_prewarm();
+            }
+            if track_mouse {
+                ctx.state.set_last_active_mouse_is_target(is_target);
+            }
             let paused = ctx.state.is_paused();
             let recording = ctx.state.is_recording();
-            let learn = ctx.state.is_learn_mode();
 
-            if left_down {
-                if !paused
-                    && !recording
-                    && (learn || ctx.state.hook_mask.contains_mouse(HookMouseButton::Left))
-                {
-                    ctx.state
-                        .correlator
-                        .push_raw_event(CorrKey::MouseDown(HookMouseButton::Left), is_target);
+            if left_down && is_target {
+                if learn && !paused && !recording {
+                    ctx.state.mark_target_mouse_down(HookMouseButton::Left);
                 }
-                if is_target {
-                    handle_target_mouse_down(ctx, ButtonId::MouseLeft, "Left Down", paused, learn);
-                }
+                handle_target_mouse_down(ctx, ButtonId::MouseLeft, "Left Down", paused, learn);
             }
-            if right_down {
-                if !paused
-                    && !recording
-                    && (learn || ctx.state.hook_mask.contains_mouse(HookMouseButton::Right))
-                {
-                    ctx.state
-                        .correlator
-                        .push_raw_event(CorrKey::MouseDown(HookMouseButton::Right), is_target);
+            if right_down && is_target {
+                if learn && !paused && !recording {
+                    ctx.state.mark_target_mouse_down(HookMouseButton::Right);
                 }
-                if is_target {
-                    handle_target_mouse_down(
-                        ctx,
-                        ButtonId::MouseRight,
-                        "Right Down",
-                        paused,
-                        learn,
-                    );
-                }
+                handle_target_mouse_down(
+                    ctx,
+                    ButtonId::MouseRight,
+                    "Right Down",
+                    paused,
+                    learn,
+                );
             }
         }
         RIM_TYPEKEYBOARD => {
@@ -402,6 +440,9 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                 return;
             }
             let kb = unsafe { *(ctx.raw_buf[payload_offset..].as_ptr() as *const RawKeyboard) };
+            if hdr.h_device.is_null() && kb.extra_information == MAGIC_EXTRA as u32 {
+                return;
+            }
             let vk = kb.v_key;
             if vk == 0 || vk == 0xFF {
                 return;
@@ -417,8 +458,18 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
             let is_target = !hdr.h_device.is_null()
                 && ensure_device_cached_parts(&ctx.state, &mut ctx.device_cache, hdr.h_device)
                     .is_target;
+            if ctx.cached_generation != ctx.state.device_cache_generation.load(Ordering::Acquire) {
+                ctx.state.notify_raw_prewarm();
+            }
 
-            if !paused && !recording && (learn || ctx.state.hook_mask.contains_vk(vk)) {
+            let is_consumer_vk = vk_to_button(vk)
+                .map(|b| !matches!(b.meta().channel, ButtonChannel::Keyboard))
+                .unwrap_or(false);
+            if !paused
+                && !recording
+                && is_consumer_vk
+                && (learn || ctx.state.hook_mask.contains_vk(vk))
+            {
                 ctx.state
                     .correlator
                     .push_raw_event(CorrKey::KeyDown(vk), is_target);
@@ -430,6 +481,9 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
 
             if let Some(btn) = vk_to_button(vk) {
                 if learn && !paused && !recording {
+                    if btn.meta().channel == ButtonChannel::Keyboard {
+                        ctx.state.mark_target_key_down(vk);
+                    }
                     let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
                         button: Some(btn),
                         channel: "Keyboard",

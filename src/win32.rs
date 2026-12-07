@@ -93,6 +93,7 @@ pub const WM_LBUTTONDBLCLK: u32 = 0x0203;
 pub const WM_RBUTTONDOWN: u32 = 0x0204;
 pub const WM_RBUTTONUP: u32 = 0x0205;
 pub const WM_CONTEXTMENU: u32 = 0x007B;
+pub const PM_NOREMOVE: u32 = 0x0000;
 
 pub const WH_KEYBOARD_LL: i32 = 13;
 pub const WH_MOUSE_LL: i32 = 14;
@@ -477,6 +478,13 @@ extern "system" {
         hWnd: HWND,
         wMsgFilterMin: u32,
         wMsgFilterMax: u32,
+    ) -> BOOL;
+    pub fn PeekMessageW(
+        lpMsg: *mut Msg,
+        hWnd: HWND,
+        wMsgFilterMin: u32,
+        wMsgFilterMax: u32,
+        wRemoveMsg: u32,
     ) -> BOOL;
     pub fn TranslateMessage(lpMsg: *const Msg) -> BOOL;
     pub fn DispatchMessageW(lpMsg: *const Msg) -> LRESULT;

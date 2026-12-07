@@ -10,18 +10,19 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 
 - **Driverless Single Binary & ~0% Idle CPU**:
   - Runs from a single standalone `G10SRemapper.exe` built purely with Rust `std` and Win32 FFI (no kernel drivers, external runtimes, or dependencies).
-  - **On-Demand Low-Level Hooks**: When no buttons are mapped or remapping is paused, `WH_KEYBOARD_LL` and `WH_MOUSE_LL` hooks are completely uninstalled. `WH_MOUSE_LL` is never installed unless a mouse button is mapped or Detect Mode is active.
+  - **On-Demand Low-Level Hooks with Deferred Unhook**: When no buttons are mapped or remapping is paused, `WH_KEYBOARD_LL` and `WH_MOUSE_LL` hooks are completely uninstalled. When exiting Detect Mode or reverting a mapping while a button is still held, hooks remain installed until the trailing `WM_KEYUP` / `WM_LBUTTONUP` / `WM_RBUTTONUP` is swallowed to prevent click or context-menu leaks.
   - **Blocking HTTP + Long-Polling UI**: Keeps idle CPU usage at 0% without 50Hz timers while synchronizing state immediately between the tray icon and the Web GUI.
 - **100% Passthrough by Default**:
   - Out of the box, the default profile has **0 button mappings** — every remote button passes straight through to Windows untouched.
   - Only buttons you explicitly remap are intercepted; reverting any button (or resetting the profile) immediately restores zero-overhead passthrough.
   - Switching between Korean and English never alters, clears, or adds any button mappings.
-- **Main Keyboard & Mouse Protection**:
-  - Non-VK Consumer HID buttons (`Mic 0x00CF`, `OK Gyro OFF 0x0041`) are handled directly on a dedicated Raw Input thread with zero hooks involved.
-  - Automatically suppresses and replaces BLE Mic (`0x0221`) `VK_BROWSER_SEARCH` (`0xAA`) key leaks.
-  - Shared-VK buttons (arrows, media keys, Back, Gyro mouse Left/Right click) bypass hooks immediately when unmapped, and only intercept target remote events after ultra-short (~8ms max) Raw Input + Hook correlation (failing open to passthrough on timeout).
-- **Bilingual (KO / EN) Standalone App Window & System Tray (v0.3.0)**:
-  - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI, Windows system tray tooltip, and tray context menu live without restarting.
+- **Per-Channel Driverless Input Handling (v0.4.0)**:
+  - **Consumer (`MI_03&COL02`)**: Non-VK Consumer HID buttons (`Mic 0x00CF`, `OK Gyro OFF 0x0041`) are handled directly on the Raw Input thread with zero hooks. BLE Mic (`0x0221`) and VK-translated Consumer buttons use a pre-warmed device cache plus up to ~30ms Raw Input + Hook correlation to suppress only target remote inputs (failing open safely on timeout).
+  - **Keyboard (`MI_02` — Arrows, PgUp/PgDn, DEL, Light/Menu `VK 0x5D`)**: When explicitly mapped, intercepted at 0ms directly in `WH_KEYBOARD_LL` with consistent DOWN/UP suppression (zero context-menu leaks); unmapped `Passthrough` keys stay 0% hooked. In Detect Mode, `WM_KEYUP` is suppressed for target remote key presses.
+  - **Mouse (`MI_03&COL01` — Gyro ON Left/Right Click)**: Tracked via Raw Input `last_active_mouse_is_target` only when Detect Mode or a mouse mapping is active, enabling 0ms interception and suppression of clicks and right-click menus during Detect Mode and mapped usage.
+- **Real Product-Image Overlay UI + Bilingual (KO / EN) Tray Sync (v0.4.0)**:
+  - Styled after Apple macOS dark mode with an OpenAI-aligned typography stack, featuring an interactive top-down **G10S Pro BT** product render with aligned button hotspots, mapping badges, and a compact 3-button bar below for `Back (Long · Home)` and `Gyro ON Left/Right Click`.
+  - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI (including `2.4G 어댑터` ↔ `2.4G Adapter` and `기본` ↔ `Default` display), Windows system tray tooltip, and tray context menu live without mutating saved mappings.
   - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
 
 ---
@@ -59,11 +60,12 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 
 ### 2. Selecting a Button (Click or `Detect Button`)
 
-- Click any button on the **Remote Button Layout** diagram on the left:
-  - **Blue outline**: Button currently has an active remapping.
+- Click any physical button directly on the **G10S Pro BT Layout** product image on the left, or choose **`Back (Long · Home)`**, **`OK (Gyro ON · Left)`**, or **`Back (Gyro ON · Right)`** in the compact bar directly below it:
+  - **Blue outline + pill badge**: Button currently has an active remapping.
   - **Yellow outline**: Button currently selected in the editor.
-- Not sure which button maps to which code? Click **`Detect Button`** (turns pulsing green **`Listening...`**) and press the physical button on your G10S remote to jump directly to it.
-- Buttons marked **Unsupported** (`Power (IR)`, `Mouse Gyro`, `Backlight`) operate internally on the remote or via IR and do not transmit PC HID signals; see **Hardware-Unsupported Buttons** at the bottom left for details.
+  - Editing a Keyboard (`MI_02`) button shows a note reminding you that in driverless mode, mapping it also applies to the same key on your main keyboard while mapped (`0%` impact when `Passthrough`).
+- Not sure which button maps to which code? Click **`Detect Button`** (turns pulsing green **`Listening...`**) and press the physical button on your G10S remote to jump directly to it (clicks, right-click menus, and target `WM_KEYUP` context menus are suppressed while listening).
+- Buttons marked **Unsupported** (`Power (IR)`, `Mouse Gyro`, `Backlight`) operate internally on the remote or via IR and do not transmit PC HID signals; clicking them on the image displays the reason and highlights **Hardware-Unsupported Buttons** at the bottom left.
 
 ### 3. Configuring Actions, Shortcut Recording, Testing & Saving
 

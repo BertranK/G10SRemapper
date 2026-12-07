@@ -4,346 +4,670 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G10S Remapper — 리모컨 버튼 리매퍼</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <style>
   :root {
-    --bg: #0f172a;
-    --panel: #1e293b;
-    --panel-2: #162032;
-    --border: #334155;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --accent: #38bdf8;
-    --accent-2: #2563eb;
-    --ok: #10b981;
-    --warn: #f59e0b;
-    --danger: #ef4444;
-    --mapped-bg: rgba(56, 189, 248, 0.14);
-    --mapped-border: #38bdf8;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --font-sans: "OpenAI Sans", "Söhne", "Inter", "Pretendard", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
+    --font-mono: "Söhne Mono", "SF Mono", "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+    --bg: #0D0D0F;
+    --panel: #1C1C1E;
+    --panel-2: #242426;
+    --panel-3: #2C2C2E;
+    --stage-bg: #111113;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text: #F5F5F7;
+    --muted: #98989D;
+    --muted-2: #8E8E93;
+    --accent: #0A84FF;
+    --ok: #30D158;
+    --warn: #FF9F0A;
+    --danger: #FF453A;
+    --yellow: #FFD60A;
+    --mapped-bg: rgba(10, 132, 255, 0.15);
+    --mapped-border: #0A84FF;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: "Malgun Gothic", "맑은 고딕", "Segoe UI", sans-serif;
-    background: var(--bg);
+    font-family: var(--font-sans);
+    background: radial-gradient(circle at 50% -12%, rgba(255, 255, 255, 0.035), transparent 52%), var(--bg);
     color: var(--text);
     line-height: 1.45;
     user-select: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
-  input, select, textarea { font-family: inherit; }
+  input, select, textarea, button { font-family: inherit; }
   .app {
     max-width: 1260px;
     margin: 0 auto;
-    padding: 16px 20px 28px;
+    padding: 12px 20px 18px;
   }
+
+  /* Apple Frosted Glass Topbar */
   .topbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px 14px;
     align-items: center;
     justify-content: space-between;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px 18px;
-    box-shadow: var(--shadow);
+    background: rgba(28, 28, 30, 0.78);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 16px;
+    padding: 11px 16px;
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
   }
   .brand-logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #2292FF 0%, #0A84FF 100%);
     display: grid;
     place-items: center;
-    font-weight: 800;
+    font-weight: 600;
+    letter-spacing: -0.03em;
     color: #fff;
-    font-size: 15px;
+    font-size: 13.5px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 8px rgba(10, 132, 255, 0.3);
   }
   .brand h1 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 700;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--text);
   }
   .brand .sub {
-    font-size: 12px;
+    font-size: 11.5px;
+    font-weight: 400;
     color: var(--muted);
+    letter-spacing: -0.01em;
   }
   .top-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
   .badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 10px;
+    padding: 5px 11px;
     border-radius: 999px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     border: 1px solid var(--border);
-    background: var(--panel-2);
+    background: rgba(44, 44, 46, 0.72);
+    color: var(--text);
+    white-space: nowrap;
   }
   .dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: var(--muted);
+    background: var(--muted-2);
+    flex-shrink: 0;
   }
-  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(48, 209, 88, 0.7); }
   .dot.warn { background: var(--warn); }
-  .btn {
+
+  /* Apple Toggle Switch */
+  .switch-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
     border: 1px solid var(--border);
-    background: var(--panel-2);
+    background: rgba(44, 44, 46, 0.72);
     color: var(--text);
-    padding: 7px 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .switch-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  input.apple-switch {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: 36px;
+    height: 20px;
+    margin: 0;
+    border-radius: 999px;
+    background: rgba(120, 120, 128, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.18s ease, border-color 0.18s ease;
+    outline: none;
+  }
+  input.apple-switch::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    transition: transform 0.18s ease;
+  }
+  input.apple-switch:checked {
+    background: var(--ok);
+    border-color: rgba(48, 209, 88, 0.65);
+  }
+  input.apple-switch:checked::after {
+    transform: translateX(16px);
+  }
+  input.apple-switch:focus-visible {
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35);
+  }
+
+  /* Buttons & Inputs */
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: var(--panel-3);
+    color: var(--text);
+    padding: 6px 12px;
     border-radius: 9px;
-    font-size: 13px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+  }
+  .btn:hover { background: #38383A; border-color: rgba(255, 255, 255, 0.22); }
+  .btn:active { transform: scale(0.985); }
+  .btn.primary {
+    background: var(--accent);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
     font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .btn.primary:hover { filter: brightness(1.08); background: #1A8CFF; }
+  .btn.warn {
+    background: rgba(255, 159, 10, 0.18);
+    border-color: rgba(255, 159, 10, 0.55);
+    color: #FFB340;
+  }
+  .btn.danger {
+    background: rgba(255, 69, 58, 0.14);
+    border-color: rgba(255, 69, 58, 0.45);
+    color: #FF6961;
+  }
+  .btn.danger:hover {
+    background: rgba(255, 69, 58, 0.22);
+    border-color: rgba(255, 69, 58, 0.7);
+  }
+  .btn.active-toggle {
+    background: rgba(48, 209, 88, 0.18);
+    border-color: var(--ok);
+    color: #5CE07E;
+    font-weight: 600;
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.36); }
+    50% { box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); }
+  }
+  select, input[type="text"] {
+    background: #141416;
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  select:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.22);
+  }
+
+  /* Apple Segmented Controls (Nav Tabs + Language Switch) */
+  .tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    margin: 12px 0;
+    border-radius: 11px;
+    background: rgba(118, 118, 128, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .tab-btn {
+    padding: 6px 16px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: -0.01em;
     cursor: pointer;
     white-space: nowrap;
     transition: all 0.15s ease;
   }
-  .btn:hover { border-color: var(--accent); background: #223049; }
-  .btn.primary {
-    background: linear-gradient(135deg, #0284c7, #2563eb);
-    border-color: #38bdf8;
-    color: #fff;
-  }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .btn.warn {
-    background: rgba(245, 158, 11, 0.18);
-    border-color: var(--warn);
-    color: #fde68a;
-  }
-  .btn.danger {
-    background: rgba(239, 68, 68, 0.16);
-    border-color: var(--danger);
-    color: #fecaca;
-  }
-  .btn.active-toggle {
-    background: rgba(16, 185, 129, 0.2);
-    border-color: var(--ok);
-    color: #a7f3d0;
-    animation: pulse 1.6s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
-    50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-  }
-  select, input[type="text"] {
-    background: #0b1220;
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 7px 10px;
-    font-size: 13px;
-    outline: none;
-  }
-  select:focus, input[type="text"]:focus { border-color: var(--accent); }
-  .tabs {
-    display: flex;
-    gap: 8px;
-    margin: 14px 0;
-  }
-  .tab-btn {
-    padding: 9px 18px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--muted);
-    font-weight: 700;
-    font-size: 13.5px;
-    cursor: pointer;
-  }
+  .tab-btn:hover { color: var(--text); }
   .tab-btn.active {
-    background: #22324d;
+    background: #3A3A3C;
     color: var(--text);
-    border-color: var(--accent);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
   }
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(118, 118, 128, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .lang-btn:hover { color: var(--text); }
+  .lang-btn.active {
+    background: #3A3A3C;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
+  }
+
   .tab-pane { display: none; }
   .tab-pane.active { display: block; }
   .grid-remap {
     display: grid;
-    grid-template-columns: 450px 1fr;
+    grid-template-columns: 446px 1fr;
     gap: 16px;
     align-items: start;
   }
-  @media (max-width: 960px) {
+  @media (max-width: 980px) {
     .grid-remap { grid-template-columns: 1fr; }
   }
+
+  /* Apple Grouped Cards */
   .card {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 16px;
-    box-shadow: var(--shadow);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .card-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin: 0 0 12px;
-    font-size: 15px;
-    font-weight: 700;
+    margin: 0 0 10px;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
   }
+
+  /* Apple Hardware Showcase Stage */
   .remote-shell {
-    background: #0b1220;
-    border: 1px solid #2b3950;
-    border-radius: 26px;
-    padding: 16px 14px;
+    background:
+      radial-gradient(circle at 50% 10%, rgba(255, 255, 255, 0.04) 0%, rgba(17, 17, 19, 0) 62%),
+      var(--stage-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 10px 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
-  .remote-row {
-    display: grid;
-    gap: 8px;
-    margin-bottom: 8px;
+  .remote-visual-wrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 2px 0 4px;
   }
-  .cols-2 { grid-template-columns: 1fr 1fr; }
-  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
-  .dpad {
+  .remote-stage {
+    position: relative;
+    width: 152px;
+    margin: 0 auto;
+    line-height: 0;
+  }
+  .remote-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .remote-hotspot {
+    position: absolute;
+    padding: 0;
+    margin: 0;
+    border: 1.5px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+    z-index: 2;
+  }
+  .remote-hotspot.circle {
+    border-radius: 999px;
+  }
+  .remote-hotspot:hover {
+    border-color: rgba(10, 132, 255, 0.9);
+    background: rgba(10, 132, 255, 0.16);
+    box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.18);
+    z-index: 4;
+  }
+  .remote-hotspot.mapped {
+    border-color: var(--accent);
+    background: rgba(10, 132, 255, 0.18);
+    box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.24), 0 0 12px rgba(10, 132, 255, 0.35);
+    z-index: 3;
+  }
+  .remote-hotspot.selected {
+    border-color: var(--yellow);
+    border-width: 2px;
+    background: rgba(255, 214, 10, 0.18);
+    box-shadow: 0 0 0 4px rgba(255, 214, 10, 0.24), 0 0 14px rgba(255, 214, 10, 0.35);
+    z-index: 6;
+  }
+  .remote-hotspot.detected-flash {
+    animation: flashSpot 0.85s ease;
+  }
+  @keyframes flashSpot {
+    0% { background: rgba(48, 209, 88, 0.6); border-color: var(--ok); box-shadow: 0 0 0 6px rgba(48, 209, 88, 0.4); }
+    100% { background: rgba(255, 214, 10, 0.18); }
+  }
+  .remote-hotspot.disabled-hw {
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.12);
+    cursor: not-allowed;
+  }
+  .remote-hotspot.disabled-hw:hover {
+    border-color: rgba(255, 159, 10, 0.72);
+    background: rgba(255, 159, 10, 0.12);
+    box-shadow: 0 0 0 2px rgba(255, 159, 10, 0.16);
+  }
+  .hotspot-chip {
+    display: none;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(28, 28, 30, 0.94);
+    border: 1px solid rgba(10, 132, 255, 0.65);
+    color: #F5F5F7;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    z-index: 8;
+  }
+  .remote-hotspot.mapped .hotspot-chip {
+    display: inline-flex;
+    align-items: center;
+  }
+  .remote-hotspot.selected.mapped .hotspot-chip {
+    border-color: var(--yellow);
+    color: #FFF4B8;
+  }
+  .remote-hotspot.chip-left .hotspot-chip {
+    right: calc(100% + 10px);
+  }
+  .remote-hotspot.chip-right .hotspot-chip {
+    left: calc(100% + 10px);
+  }
+  .remote-hotspot.chip-far-left .hotspot-chip {
+    right: calc(100% + 52px);
+  }
+  .remote-hotspot.chip-far-right .hotspot-chip {
+    left: calc(100% + 50px);
+  }
+  .remote-hotspot.chip-top .hotspot-chip {
+    top: auto;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* 3-Button Secondary Variant Bar */
+  .variant-section {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .variant-section h4 {
+    margin: 0 0 7px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+  }
+  .variant-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    grid-template-rows: auto auto auto;
-    gap: 8px;
-    margin: 10px 0;
-    padding: 10px;
-    border-radius: 20px;
-    background: rgba(30, 41, 59, 0.5);
-    border: 1px solid #263449;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
   }
   .btn-card {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 8px 8px;
+    border-radius: 10px;
+    padding: 6px 5px;
     text-align: center;
     cursor: pointer;
     transition: all 0.14s ease;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 54px;
+    min-height: 44px;
   }
-  .btn-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .btn-card:hover { border-color: rgba(10, 132, 255, 0.75); background: var(--panel-2); }
   .btn-card.mapped {
     background: var(--mapped-bg);
     border-color: var(--mapped-border);
   }
   .btn-card.selected {
-    outline: 2px solid #facc15;
-    border-color: #facc15;
-    box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.18);
+    outline: 2px solid var(--yellow);
+    border-color: var(--yellow);
+    box-shadow: 0 0 0 3px rgba(255, 214, 10, 0.18);
   }
   .btn-card.detected-flash {
-    animation: flashHit 0.8s ease;
+    animation: flashCard 0.8s ease;
   }
-  @keyframes flashHit {
-    0% { background: rgba(16, 185, 129, 0.5); }
+  @keyframes flashCard {
+    0% { background: rgba(48, 209, 88, 0.45); }
     100% { background: var(--panel); }
   }
-  .btn-card.disabled-hw {
-    opacity: 0.52;
-    cursor: not-allowed;
-    border-style: dashed;
-  }
   .btn-card .b-name {
-    font-size: 12.5px;
-    font-weight: 700;
+    font-size: 10.5px;
+    font-weight: 600;
     color: var(--text);
+    line-height: 1.25;
+    word-break: keep-all;
   }
   .btn-card .b-map {
     margin-top: 3px;
-    font-size: 11px;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .btn-card.mapped .b-map {
-    color: #7dd3fc;
+    color: #64B5FF;
     font-weight: 600;
   }
+
   .section-sub {
-    margin-top: 14px;
-    padding-top: 12px;
+    margin-top: 12px;
+    padding-top: 11px;
     border-top: 1px solid var(--border);
   }
   .section-sub h4 {
-    margin: 0 0 8px;
-    font-size: 13px;
+    margin: 0 0 7px;
+    font-size: 12px;
+    font-weight: 600;
     color: var(--muted);
+    letter-spacing: -0.015em;
   }
   .unsupported-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    font-size: 12px;
+    gap: 5px;
+    font-size: 11.5px;
     color: var(--muted);
   }
   .unsupported-item {
-    background: rgba(15, 23, 42, 0.65);
-    border: 1px dashed #334155;
-    border-radius: 8px;
-    padding: 7px 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 10px;
+    transition: border-color 0.2s ease, background 0.2s ease;
   }
-  .unsupported-item strong { color: #cbd5e1; }
+  .unsupported-item.highlight {
+    border-color: var(--warn);
+    background: rgba(255, 159, 10, 0.12);
+  }
+  .unsupported-item strong { color: var(--text); font-weight: 600; }
+
+  /* Right Editor */
   .meta-box {
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    margin-bottom: 14px;
+    border-radius: 12px;
+    padding: 12px 13px;
+    margin-bottom: 12px;
   }
   .meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 7px;
     align-items: center;
     margin-bottom: 6px;
   }
-  .pill {
-    font-size: 11.5px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: #0b1220;
-    border: 1px solid var(--border);
-    color: #cbd5e1;
+  .meta-row strong {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
+  .editor-note {
+    background: rgba(10, 132, 255, 0.1);
+    border: 1px solid rgba(10, 132, 255, 0.28);
+    border-radius: 10px;
+    padding: 8px 11px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #B9DBFF;
+    line-height: 1.4;
+  }
+
+  /* Fix 1: Unclipped single-line pills */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1.2;
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #E5E5EA;
+  }
+  .pill.pill-ok {
+    background: rgba(48, 209, 88, 0.14);
+    border-color: rgba(48, 209, 88, 0.45);
+    color: var(--ok);
+  }
+  .pill.pill-accent {
+    background: rgba(10, 132, 255, 0.16);
+    border-color: rgba(10, 132, 255, 0.48);
+    color: #64B5FF;
+  }
+  .pill.pill-warn {
+    background: rgba(255, 159, 10, 0.16);
+    border-color: rgba(255, 159, 10, 0.5);
+    color: #FFB340;
+  }
+
   .action-kinds {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .kind-btn {
-    padding: 10px 8px;
+    padding: 9px 8px;
     border-radius: 10px;
     border: 1px solid var(--border);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
     text-align: center;
+    transition: all 0.14s ease;
   }
+  .kind-btn:hover { background: var(--panel-3); border-color: var(--border-strong); }
   .kind-btn.active {
-    background: rgba(56, 189, 248, 0.18);
+    background: rgba(10, 132, 255, 0.2);
     border-color: var(--accent);
-    color: #fff;
+    color: #FFFFFF;
+    font-weight: 600;
+    box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.35);
   }
   .editor-area {
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 14px;
-    min-height: 180px;
+    min-height: 175px;
   }
   .field-row {
     display: flex;
@@ -352,33 +676,35 @@
     align-items: center;
     margin-bottom: 10px;
   }
+  .field-row:last-child { margin-bottom: 0; }
   .field-label {
     font-size: 12.5px;
     color: var(--muted);
-    min-width: 90px;
-    font-weight: 600;
+    min-width: 96px;
+    font-weight: 500;
   }
   .mod-checks {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .mod-checks label {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    background: #0b1220;
-    border: 1px solid var(--border);
+    gap: 6px;
+    background: #141416;
+    border: 1px solid var(--border-strong);
     border-radius: 8px;
     padding: 5px 10px;
     font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
   }
   .record-box {
-    padding: 12px;
+    padding: 11px 12px;
     border-radius: 10px;
-    border: 1px dashed var(--accent);
-    background: rgba(56, 189, 248, 0.08);
+    border: 1px dashed rgba(10, 132, 255, 0.55);
+    background: rgba(10, 132, 255, 0.08);
     margin-bottom: 12px;
     display: flex;
     align-items: center;
@@ -387,14 +713,14 @@
   }
   .record-box.recording {
     border-color: var(--ok);
-    background: rgba(16, 185, 129, 0.14);
+    background: rgba(48, 209, 88, 0.14);
   }
   .editor-footer {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 14px;
+    margin-top: 12px;
   }
   .two-col {
     display: grid;
@@ -404,10 +730,15 @@
   @media (max-width: 860px) {
     .two-col { grid-template-columns: 1fr; }
   }
+
+  /* Apple Inset Grouped Lists */
   .list-box {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
     margin-bottom: 12px;
   }
   .list-item {
@@ -415,49 +746,75 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 9px 12px;
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 13px;
   }
-  .list-item.active { border-color: var(--accent); }
+  .list-item:last-child { border-bottom: none; }
+  .list-item.active { background: rgba(10, 132, 255, 0.12); }
+
+  /* Fix 1: Safe Table Layout */
   table {
     width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
   }
   th, td {
     text-align: left;
     padding: 8px 10px;
-    border-bottom: 1px solid #263449;
-    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
   }
   th {
     color: var(--muted);
-    font-weight: 700;
+    font-weight: 600;
     background: var(--panel-2);
     position: sticky;
     top: 0;
+    white-space: nowrap;
+    z-index: 2;
   }
   .table-wrap {
     max-height: 360px;
-    overflow-y: auto;
+    overflow: auto;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
+    background: #141416;
   }
-  .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+  .col-status { white-space: nowrap; min-width: 66px; }
+  .col-transport { white-space: nowrap; min-width: 56px; }
+  .col-type { white-space: nowrap; min-width: 82px; }
+  .col-vidpid { white-space: nowrap; min-width: 88px; }
+  .col-iface { white-space: nowrap; min-width: 112px; }
+  .col-usage { white-space: nowrap; min-width: 98px; }
+  .col-path { word-break: break-all; min-width: 260px; }
+  .col-time { white-space: nowrap; min-width: 98px; }
+  .col-channel { white-space: nowrap; min-width: 126px; }
+  .col-raw { white-space: nowrap; min-width: 115px; }
+  .col-btn { white-space: nowrap; min-width: 115px; }
+  .col-target { white-space: nowrap; min-width: 74px; }
+  .col-action { min-width: 170px; }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
   .toast {
     position: fixed;
     right: 20px;
     bottom: 20px;
-    background: #1e293b;
+    background: rgba(44, 44, 46, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border: 1px solid var(--accent);
     color: var(--text);
     padding: 10px 16px;
-    border-radius: 10px;
+    border-radius: 12px;
     box-shadow: var(--shadow);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12.5px;
+    font-weight: 500;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s ease;
@@ -465,33 +822,6 @@
   }
   .toast.show { opacity: 1; }
   .hint { font-size: 12px; color: var(--muted); }
-  .lang-switch {
-    display: inline-flex;
-    align-items: center;
-    background: #0b1220;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 2px;
-    gap: 2px;
-  }
-  .lang-btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 999px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all 0.15s ease;
-  }
-  .lang-btn:hover { color: var(--text); }
-  .lang-btn.active {
-    background: linear-gradient(135deg, #0284c7, #2563eb);
-    color: #fff;
-  }
 </style>
 </head>
 <body>
@@ -509,8 +839,8 @@
       <span class="badge" id="mappingCountBadge">매핑 0개</span>
       <select id="topProfileSelect" title="활성 프로필"></select>
       <button class="btn" id="btnPause">일시 정지</button>
-      <label class="badge" style="cursor:pointer;">
-        <input type="checkbox" id="chkAutostart" style="margin:0;">
+      <label class="switch-badge">
+        <input type="checkbox" class="apple-switch" id="chkAutostart">
         <span id="lblAutostart">Windows 시작 시 자동 실행</span>
       </label>
       <div class="lang-switch" role="group" aria-label="Language">
@@ -542,103 +872,42 @@
         </div>
 
         <div class="remote-shell">
-          <div class="remote-row cols-2">
-            <div class="btn-card disabled-hw" id="hwBtnPower" title="적외선(IR) 신호 전용">
-              <div class="b-name" id="lblBtnPower">전원 (IR)</div>
-              <div class="b-map" id="subBtnPower">미지원 (IR 전용)</div>
-            </div>
-            <div class="btn-card" data-btn="consumer_mic">
-              <div class="b-name" data-btn-name="consumer_mic">마이크</div>
-              <div class="b-map" data-summary="consumer_mic">원본 유지</div>
-            </div>
-          </div>
-
-          <div class="remote-row cols-3">
-            <div class="btn-card" data-btn="consumer_vol_down">
-              <div class="b-name" data-btn-name="consumer_vol_down">볼륨 -</div>
-              <div class="b-map" data-summary="consumer_vol_down">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="consumer_mute">
-              <div class="b-name" data-btn-name="consumer_mute">음소거</div>
-              <div class="b-map" data-summary="consumer_mute">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="consumer_vol_up">
-              <div class="b-name" data-btn-name="consumer_vol_up">볼륨 +</div>
-              <div class="b-map" data-summary="consumer_vol_up">원본 유지</div>
-            </div>
-          </div>
-
-          <div class="dpad">
-            <div></div>
-            <div class="btn-card" data-btn="key_up">
-              <div class="b-name" data-btn-name="key_up">↑</div>
-              <div class="b-map" data-summary="key_up">원본 유지</div>
-            </div>
-            <div></div>
-            <div class="btn-card" data-btn="key_left">
-              <div class="b-name" data-btn-name="key_left">←</div>
-              <div class="b-map" data-summary="key_left">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="consumer_ok">
-              <div class="b-name" data-btn-name="consumer_ok">OK (자이로 OFF)</div>
-              <div class="b-map" data-summary="consumer_ok">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="key_right">
-              <div class="b-name" data-btn-name="key_right">→</div>
-              <div class="b-map" data-summary="key_right">원본 유지</div>
-            </div>
-            <div></div>
-            <div class="btn-card" data-btn="key_down">
-              <div class="b-name" data-btn-name="key_down">↓</div>
-              <div class="b-map" data-summary="key_down">원본 유지</div>
-            </div>
-            <div></div>
-          </div>
-
-          <div class="remote-row cols-3">
-            <div class="btn-card" data-btn="consumer_back_short">
-              <div class="b-name" data-btn-name="consumer_back_short">뒤로가기 (짧게)</div>
-              <div class="b-map" data-summary="consumer_back_short">원본 유지</div>
-            </div>
-            <div class="btn-card disabled-hw" id="hwBtnMouseToggle" title="리모컨 내부 마우스 모드 전환용">
-              <div class="b-name" id="lblBtnMouseToggle">마우스 토글</div>
-              <div class="b-map" id="subBtnMouseToggle">미지원 (내부 전환)</div>
-            </div>
-            <div class="btn-card" data-btn="key_menu">
-              <div class="b-name" data-btn-name="key_menu">전구 / 메뉴</div>
-              <div class="b-map" data-summary="key_menu">원본 유지</div>
+          <div class="remote-visual-wrap">
+            <div class="remote-stage" id="remoteStage">
+              <img class="remote-img" src="/assets/g10s-pro-bt.png?t=__G10S_TOKEN__" alt="G10S Pro BT" draggable="false">
+              <!-- Row 1: Power (IR) -->
+              <button type="button" class="remote-hotspot circle disabled-hw" data-unsupported="unsupported_power" style="left:19.5%;top:7.2%;width:17.0%;height:5.6%;"></button>
+              <!-- Row 2: Play/Pause + Mouse Gyro Toggle -->
+              <button type="button" class="remote-hotspot chip-left" data-btn="consumer_play_pause" style="left:18.0%;top:16.0%;width:31.5%;height:6.6%;"><span class="hotspot-chip" data-chip="consumer_play_pause"></span></button>
+              <button type="button" class="remote-hotspot disabled-hw" data-unsupported="unsupported_mouse_toggle" style="left:50.5%;top:16.0%;width:31.5%;height:6.6%;"></button>
+              <!-- Row 3: D-Pad + Center OK -->
+              <button type="button" class="remote-hotspot chip-top" data-btn="key_up" style="left:37.5%;top:23.2%;width:25.0%;height:5.5%;"><span class="hotspot-chip" data-chip="key_up"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_left" style="left:20.0%;top:29.2%;width:17.5%;height:8.0%;"><span class="hotspot-chip" data-chip="key_left"></span></button>
+              <button type="button" class="remote-hotspot circle chip-far-right" data-btn="consumer_ok" style="left:38.0%;top:29.2%;width:24.0%;height:8.0%;"><span class="hotspot-chip" data-chip="consumer_ok"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="key_right" style="left:62.5%;top:29.2%;width:17.5%;height:8.0%;"><span class="hotspot-chip" data-chip="key_right"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_down" style="left:37.5%;top:37.7%;width:25.0%;height:5.5%;"><span class="hotspot-chip" data-chip="key_down"></span></button>
+              <!-- Row 4: Back (Short) + Light/Menu -->
+              <button type="button" class="remote-hotspot chip-left" data-btn="consumer_back_short" style="left:18.0%;top:43.4%;width:31.5%;height:6.8%;"><span class="hotspot-chip" data-chip="consumer_back_short"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="key_menu" style="left:50.5%;top:43.4%;width:31.5%;height:6.8%;"><span class="hotspot-chip" data-chip="key_menu"></span></button>
+              <!-- Row 5: PAGE +/-, Mic, VOL +/- -->
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_pgup" style="left:18.0%;top:51.6%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="key_pgup"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_pgdn" style="left:18.0%;top:58.9%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="key_pgdn"></span></button>
+              <button type="button" class="remote-hotspot circle chip-far-left" data-btn="consumer_mic" style="left:41.0%;top:55.6%;width:18.0%;height:6.2%;"><span class="hotspot-chip" data-chip="consumer_mic"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_vol_up" style="left:64.0%;top:51.6%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="consumer_vol_up"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_vol_down" style="left:64.0%;top:58.9%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="consumer_vol_down"></span></button>
+              <!-- Row 6: DEL + Mute -->
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_del" style="left:18.0%;top:67.0%;width:31.5%;height:5.8%;"><span class="hotspot-chip" data-chip="key_del"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_mute" style="left:50.5%;top:67.0%;width:31.5%;height:5.8%;"><span class="hotspot-chip" data-chip="consumer_mute"></span></button>
             </div>
           </div>
 
-          <div class="remote-row cols-3">
-            <div class="btn-card" data-btn="key_pgup">
-              <div class="b-name" data-btn-name="key_pgup">PgUp</div>
-              <div class="b-map" data-summary="key_pgup">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="consumer_play_pause">
-              <div class="b-name" data-btn-name="consumer_play_pause">재생 / 일시정지</div>
-              <div class="b-map" data-summary="consumer_play_pause">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="key_pgdn">
-              <div class="b-name" data-btn-name="key_pgdn">PgDn</div>
-              <div class="b-map" data-summary="key_pgdn">원본 유지</div>
-            </div>
-          </div>
-
-          <div class="remote-row cols-2">
-            <div class="btn-card" data-btn="consumer_back_long">
-              <div class="b-name" data-btn-name="consumer_back_long">뒤로가기 (길게 · Home)</div>
-              <div class="b-map" data-summary="consumer_back_long">원본 유지</div>
-            </div>
-            <div class="btn-card" data-btn="key_del">
-              <div class="b-name" data-btn-name="key_del">DEL / Backspace</div>
-              <div class="b-map" data-summary="key_del">원본 유지</div>
-            </div>
-          </div>
-
-          <div class="section-sub">
-            <h4 id="gyroSectionTitle">자이로 마우스 ON 모드 버튼 (MI_03&amp;COL01)</h4>
-            <div class="remote-row cols-2" style="margin-bottom:0;">
+          <div class="variant-section">
+            <h4 id="variantSectionTitle">길게 누르기 / 자이로 ON 모드 버튼</h4>
+            <div class="variant-grid">
+              <div class="btn-card" data-btn="consumer_back_long">
+                <div class="b-name" data-btn-name="consumer_back_long">뒤로가기 (길게 · Home)</div>
+                <div class="b-map" data-summary="consumer_back_long">원본 유지</div>
+              </div>
               <div class="btn-card" data-btn="mouse_left">
                 <div class="b-name" data-btn-name="mouse_left">OK (자이로 ON 좌클릭)</div>
                 <div class="b-map" data-summary="mouse_left">원본 유지</div>
@@ -662,7 +931,7 @@
         <div class="card-title">
           <span id="editorTitle">버튼 액션 설정</span>
           <div style="display:flex;gap:6px;align-items:center;">
-            <span class="pill" id="editorDirtyBadge" style="display:none;border-color:#f59e0b;color:#fde68a;">미저장 변경</span>
+            <span class="pill pill-warn" id="editorDirtyBadge" style="display:none;">미저장 변경</span>
             <span class="pill" id="editorCurrentBadge">원본 유지</span>
           </div>
         </div>
@@ -676,6 +945,8 @@
           </div>
           <div class="hint" id="metaDesc">왼쪽에서 설정할 리모컨 버튼을 선택하세요.</div>
         </div>
+
+        <div class="editor-note" id="editorKeyboardNote" style="display:none;"></div>
 
         <div class="action-kinds" id="kindGrid">
           <button class="kind-btn" data-kind="passthrough">원본 유지</button>
@@ -754,25 +1025,25 @@
     <div class="card" style="margin-bottom:16px;">
       <div class="card-title">
         <span id="devicesStatusTitle">연결된 입력 장치 현황</span>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <label class="hint" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;">
-            <input type="checkbox" id="chkOnlyTargetDevs" checked>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label class="switch-inline">
+            <input type="checkbox" class="apple-switch" id="chkOnlyTargetDevs" checked>
             <span id="lblOnlyTargetDevs">대상 장치만 보기</span>
           </label>
           <button class="btn" id="btnRefreshDevices">새로고침</button>
         </div>
       </div>
-      <div class="table-wrap" style="max-height:220px;">
+      <div class="table-wrap" style="max-height:230px;">
         <table>
           <thead>
             <tr>
-              <th id="thDevStatus">상태</th>
-              <th id="thDevTransport">전송</th>
-              <th id="thDevType">유형</th>
-              <th id="thDevVidPid">VID:PID</th>
-              <th id="thDevInterface">인터페이스</th>
-              <th id="thDevUsage">Usage</th>
-              <th id="thDevPath">디바이스 경로</th>
+              <th id="thDevStatus" class="col-status">상태</th>
+              <th id="thDevTransport" class="col-transport">전송</th>
+              <th id="thDevType" class="col-type">유형</th>
+              <th id="thDevVidPid" class="col-vidpid">VID:PID</th>
+              <th id="thDevInterface" class="col-iface">인터페이스</th>
+              <th id="thDevUsage" class="col-usage">Usage</th>
+              <th id="thDevPath" class="col-path">디바이스 경로</th>
             </tr>
           </thead>
           <tbody id="deviceTableBody"></tbody>
@@ -783,9 +1054,9 @@
     <div class="card">
       <div class="card-title">
         <span id="eventLogTitle">실시간 HID / 입력 이벤트 로그</span>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <label class="hint" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;">
-            <input type="checkbox" id="chkAutoScrollEvents" checked>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label class="switch-inline">
+            <input type="checkbox" class="apple-switch" id="chkAutoScrollEvents" checked>
             <span id="lblAutoScrollEvents">최신 상단 표시</span>
           </label>
           <button class="btn" id="btnClearEvents">로그 지우기</button>
@@ -795,12 +1066,12 @@
         <table>
           <thead>
             <tr>
-              <th id="thEvTime">시각</th>
-              <th id="thEvChannel">채널</th>
-              <th id="thEvRaw">Raw / VK</th>
-              <th id="thEvButton">버튼</th>
-              <th id="thEvTarget">대상 여부</th>
-              <th id="thEvAction">적용된 액션</th>
+              <th id="thEvTime" class="col-time">시각</th>
+              <th id="thEvChannel" class="col-channel">채널</th>
+              <th id="thEvRaw" class="col-raw">Raw / VK</th>
+              <th id="thEvButton" class="col-btn">버튼</th>
+              <th id="thEvTarget" class="col-target">대상 여부</th>
+              <th id="thEvAction" class="col-action">적용된 액션</th>
             </tr>
           </thead>
           <tbody id="eventTableBody"></tbody>
@@ -882,11 +1153,11 @@ const REMOTE_BUTTON_LABELS = {
     consumer_vol_down: "볼륨 -",
     consumer_mute: "음소거",
     consumer_vol_up: "볼륨 +",
-    key_up: "↑",
-    key_left: "←",
+    key_up: "방향키 ↑",
+    key_left: "방향키 ←",
     consumer_ok: "OK (자이로 OFF)",
-    key_right: "→",
-    key_down: "↓",
+    key_right: "방향키 →",
+    key_down: "방향키 ↓",
     consumer_back_short: "뒤로가기 (짧게)",
     key_menu: "전구 / 메뉴",
     key_pgup: "PgUp",
@@ -902,11 +1173,11 @@ const REMOTE_BUTTON_LABELS = {
     consumer_vol_down: "Vol -",
     consumer_mute: "Mute",
     consumer_vol_up: "Vol +",
-    key_up: "↑",
-    key_left: "←",
+    key_up: "Up Arrow ↑",
+    key_left: "Left Arrow ←",
     consumer_ok: "OK (Gyro OFF)",
-    key_right: "→",
-    key_down: "↓",
+    key_right: "Right Arrow →",
+    key_down: "Down Arrow ↓",
     consumer_back_short: "Back (Short)",
     key_menu: "Light / Menu",
     key_pgup: "PgUp",
@@ -935,25 +1206,21 @@ const I18N = {
     tabRemap: "버튼 리매핑",
     tabProfiles: "프로필 및 설정",
     tabMonitor: "실시간 신호 모니터",
-    remotePanelTitle: "리모컨 버튼 배치",
+    remotePanelTitle: "G10S Pro BT 버튼 배치",
     learnBtnIdle: "리모컨 버튼 감지",
     learnBtnActive: "감지 중...",
     learnBtnTitle: "켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다",
     resetAllBtn: "전체 원본 복구",
     resetAllTitle: "현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구",
-    remotePassthroughHint: "초기 상태는 모든 키가 <strong>원본 유지</strong>입니다. 버튼을 눌러 원하는 동작을 지정한 항목만 가로챕니다.",
-    hwPowerName: "전원 (IR)",
-    hwPowerSub: "미지원 (IR 전용)",
-    hwPowerTitle: "적외선(IR) 신호 전용",
-    hwMouseToggleName: "마우스 토글",
-    hwMouseToggleSub: "미지원 (내부 전환)",
-    hwMouseToggleTitle: "리모컨 내부 마우스 모드 전환용",
-    gyroSectionTitle: "자이로 마우스 ON 모드 버튼 (MI_03&COL01)",
+    remotePassthroughHint: "초기 상태는 모든 키가 <strong>원본 유지</strong>입니다. 제품 이미지 위 버튼을 눌러 원하는 동작을 지정하세요.",
+    variantSectionTitle: "길게 누르기 / 자이로 ON 모드 버튼",
     unsupportedSectionTitle: "하드웨어 미지원 버튼 안내",
+    unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
     editorTitle: "버튼 액션 설정",
     editorDirty: "미저장 변경",
     editorCurrentFmt: (s) => `현재 적용: ${s}`,
-    metaDescPlaceholder: "왼쪽에서 설정할 리모컨 버튼을 선택하세요.",
+    metaDescPlaceholder: "왼쪽 리모컨 이미지에서 설정할 버튼을 선택하세요.",
+    keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 버튼을 매핑하면 일반 키보드의 같은 키에도 함께 적용됩니다. (원본 유지 시 영향 0%)",
     kindPassthrough: "원본 유지",
     kindShortcut: "키보드 단축키",
     kindMouse: "마우스 동작",
@@ -971,7 +1238,7 @@ const I18N = {
     passthroughTitle: "원본 유지 (기본값)",
     passthroughDescHtml: "이 버튼은 리모컨의 원래 하드웨어 입력을 수정하지 않고 그대로 Windows에 전달합니다.<br>일반 키보드/마우스와 동일하게 0ms 즉시 통과됩니다.",
     blockTitle: "입력 차단 (무시)",
-    blockDescHtml: "대상 리모컨에서 이 버튼을 눌렀을 때만 입력을 삼켜 아무 동작도 실행되지 않게 합니다.<br>일반 키보드·마우스의 동일 키에는 영향을 주지 않습니다.",
+    blockDescHtml: "리모컨에서 이 버튼을 눌렀을 때 입력을 삼켜 아무 동작도 실행되지 않게 합니다.<br>필요 시 '이 버튼 원본 유지로 복구'로 언제든 원래대로 되돌릴 수 있습니다.",
     recTitleActive: "키보드 단축키 녹화 중... 원하는 키 조합을 누르세요 (Esc 취소)",
     recTitleIdle: "실시간 키 조합 녹화",
     recHintActive: "녹화 중에는 리매핑이 일시 중단됩니다.",
@@ -1050,7 +1317,7 @@ const I18N = {
     toastTestExecuted: "테스트 실행됨",
     toastRevertedOne: "원본 유지로 복구했습니다",
     toastResetAll: "현재 프로필의 모든 버튼을 원본 유지로 복구했습니다",
-    toastLearnStarted: "리모컨 버튼을 누르면 자동으로 선택됩니다",
+    toastLearnStarted: "리모컨 버튼을 누르면 자동으로 선택됩니다 (클릭/우클릭 메뉴 차단됨)",
     toastPaused: "리매핑 일시 정지 (100% 원본 통과)",
     toastResumed: "리매핑 재개됨",
     toastAutostartOn: "Windows 시작 시 자동 실행 등록됨",
@@ -1084,25 +1351,21 @@ const I18N = {
     tabRemap: "Button Remapping",
     tabProfiles: "Profiles & Settings",
     tabMonitor: "Live Input Monitor",
-    remotePanelTitle: "Remote Button Layout",
+    remotePanelTitle: "G10S Pro BT Layout",
     learnBtnIdle: "Detect Button",
     learnBtnActive: "Listening...",
     learnBtnTitle: "Turn on and press any remote button to select it automatically",
     resetAllBtn: "Reset All",
     resetAllTitle: "Clear all mappings in the active profile and revert to passthrough",
-    remotePassthroughHint: "All buttons stay <strong>Passthrough</strong> by default. Only buttons you explicitly remap are intercepted.",
-    hwPowerName: "Power (IR)",
-    hwPowerSub: "Unsupported (IR Only)",
-    hwPowerTitle: "Infrared (IR) signal only",
-    hwMouseToggleName: "Mouse Gyro",
-    hwMouseToggleSub: "Unsupported (Internal)",
-    hwMouseToggleTitle: "Toggles air-mouse mode internally on the remote",
-    gyroSectionTitle: "Gyro Mouse ON Mode Buttons (MI_03&COL01)",
+    remotePassthroughHint: "All buttons stay <strong>Passthrough</strong> by default. Click a physical button on the remote to remap it.",
+    variantSectionTitle: "Long-Press & Gyro ON Mode Buttons",
     unsupportedSectionTitle: "Hardware-Unsupported Buttons",
+    unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
     editorTitle: "Button Action Editor",
     editorDirty: "Unsaved Changes",
     editorCurrentFmt: (s) => `Active: ${s}`,
-    metaDescPlaceholder: "Select a remote button on the left to configure its action.",
+    metaDescPlaceholder: "Select a button on the remote layout on the left to configure its action.",
+    keyboardSharedNote: "Note: In driverless mode, mapping a Keyboard (MI_02) button also applies to the same key on your main keyboard while mapped (0% impact when Passthrough).",
     kindPassthrough: "Passthrough",
     kindShortcut: "Key Shortcut",
     kindMouse: "Mouse Action",
@@ -1120,7 +1383,7 @@ const I18N = {
     passthroughTitle: "Passthrough (Default)",
     passthroughDescHtml: "Passes the remote's native hardware input directly to Windows without modification.<br>Zero-latency 0ms bypass identical to a standard keyboard or mouse.",
     blockTitle: "Block Input (Ignore)",
-    blockDescHtml: "Swallows this button press only when sent by the target remote so nothing happens.<br>Does not affect the same key on your regular keyboard or mouse.",
+    blockDescHtml: "Swallows this button press so nothing happens.<br>You can restore native behavior anytime via Revert to Passthrough.",
     recTitleActive: "Recording keyboard shortcut... Press desired keys (Esc to cancel)",
     recTitleIdle: "Live Shortcut Recorder",
     recHintActive: "Remapping is temporarily paused while recording.",
@@ -1199,7 +1462,7 @@ const I18N = {
     toastTestExecuted: "Test action executed",
     toastRevertedOne: "Reverted button to Passthrough",
     toastResetAll: "Reset all buttons in active profile to Passthrough",
-    toastLearnStarted: "Press any remote button to select it automatically",
+    toastLearnStarted: "Press any remote button to select it automatically (clicks suppressed)",
     toastPaused: "Remapping paused (100% passthrough)",
     toastResumed: "Remapping resumed",
     toastAutostartOn: "Enabled Start with Windows",
@@ -1240,6 +1503,21 @@ function t() {
   return I18N[currentLang] || I18N.ko;
 }
 
+function localizeProfileName(name) {
+  if (currentLang === "en" && name === "기본") return "Default";
+  return name;
+}
+
+function localizeDeviceLabel(label) {
+  const raw = String(label ?? "");
+  if (currentLang === "en") {
+    if (raw.trim() === "사용자 지정 장치") return "Custom Device";
+    return raw.replace(/2\.4G\s*어댑터/g, "2.4G Adapter");
+  }
+  if (raw.trim() === "Custom Device") return "사용자 지정 장치";
+  return raw.replace(/2\.4G\s*Adapter/gi, "2.4G 어댑터");
+}
+
 function getButtonLabel(meta) {
   if (!meta) return "-";
   return currentLang === "en" ? (meta.label_en || meta.label) : meta.label;
@@ -1266,6 +1544,11 @@ function translateEventChannel(ch) {
   return map[ch] || ch;
 }
 
+function translateRawCode(raw) {
+  if (currentLang !== "en" || !raw) return raw;
+  return String(raw).replace("(미등록 키)", "(Unmapped Key)");
+}
+
 function translateEventAction(actStr) {
   if (currentLang !== "en" || !actStr) return actStr;
   if (actStr.startsWith("[테스트] ")) return "[Test] " + translateEventAction(actStr.slice(6));
@@ -1280,6 +1563,8 @@ function translateEventAction(actStr) {
     "일시 정지 (원본 통과)": "Paused (Passthrough)",
     "일시 정지 (무시)": "Paused (Ignored)",
     "단축키 녹화 중 (무시)": "Recording Shortcut (Ignored)",
+    "상관 타임아웃 (원본 통과)": "Correlation Timeout (Passthrough)",
+    "훅 설치 실패": "Hook Install Failed",
     "마우스 좌클릭": "Left Click",
     "마우스 우클릭": "Right Click",
     "마우스 중클릭": "Middle Click",
@@ -1317,13 +1602,7 @@ function applyStaticTranslations() {
   document.getElementById("btnResetProfile").title = s.resetAllTitle;
   document.getElementById("remotePassthroughHint").innerHTML = s.remotePassthroughHint;
 
-  document.getElementById("hwBtnPower").title = s.hwPowerTitle;
-  document.getElementById("lblBtnPower").textContent = s.hwPowerName;
-  document.getElementById("subBtnPower").textContent = s.hwPowerSub;
-  document.getElementById("hwBtnMouseToggle").title = s.hwMouseToggleTitle;
-  document.getElementById("lblBtnMouseToggle").textContent = s.hwMouseToggleName;
-  document.getElementById("subBtnMouseToggle").textContent = s.hwMouseToggleSub;
-  document.getElementById("gyroSectionTitle").textContent = s.gyroSectionTitle;
+  document.getElementById("variantSectionTitle").textContent = s.variantSectionTitle;
   document.getElementById("unsupportedSectionTitle").textContent = s.unsupportedSectionTitle;
 
   const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
@@ -1334,6 +1613,7 @@ function applyStaticTranslations() {
 
   document.getElementById("editorTitle").textContent = s.editorTitle;
   document.getElementById("editorDirtyBadge").textContent = s.editorDirty;
+  document.getElementById("editorKeyboardNote").textContent = s.keyboardSharedNote;
   const kindMap = {
     passthrough: s.kindPassthrough,
     shortcut: s.kindShortcut,
@@ -1450,7 +1730,7 @@ async function api(method, path, bodyObj) {
 function showToast(msg, isError) {
   const el = document.getElementById("toast");
   el.textContent = msg;
-  el.style.borderColor = isError ? "#ef4444" : "#38bdf8";
+  el.style.borderColor = isError ? "var(--danger)" : "var(--accent)";
   el.classList.add("show");
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
@@ -1508,7 +1788,7 @@ function renderTopBar() {
   for (const p of config.profiles) {
     const opt = document.createElement("option");
     opt.value = p.name;
-    opt.textContent = s.profileOptionFmt(p.name);
+    opt.textContent = s.profileOptionFmt(localizeProfileName(p.name));
     if (p.name === config.active_profile) opt.selected = true;
     sel.appendChild(opt);
   }
@@ -1533,28 +1813,54 @@ function renderTopBar() {
 function renderUnsupportedList() {
   const box = document.getElementById("unsupportedList");
   box.innerHTML = "";
-  for (const u of (appStatus?.unsupported_buttons || [])) {
+  const list = appStatus?.unsupported_buttons || [];
+  for (const u of list) {
     const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
     const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
     const div = document.createElement("div");
     div.className = "unsupported-item";
+    div.setAttribute("data-unsupported-note", u.key);
     div.innerHTML = "<strong>" + escapeHtml(lbl) + "</strong> — " + escapeHtml(reason);
     box.appendChild(div);
   }
+
+  document.querySelectorAll("[data-unsupported]").forEach(el => {
+    const key = el.getAttribute("data-unsupported");
+    const u = list.find(x => x.key === key);
+    if (u) {
+      const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
+      const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
+      el.title = `${lbl} — ${reason}`;
+      el.setAttribute("aria-label", lbl);
+    }
+  });
 }
 
 function renderRemoteGrid() {
   const prof = getActiveProfileObj();
   const mappings = prof ? (prof.mappings || {}) : {};
-  document.querySelectorAll(".btn-card[data-btn]").forEach(el => {
+  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
+
+  document.querySelectorAll("[data-btn]").forEach(el => {
     const key = el.getAttribute("data-btn");
     const act = mappings[key] || { type: "passthrough" };
-    const isMapped = act.type && act.type !== "passthrough";
+    const isMapped = !!(act.type && act.type !== "passthrough");
+    const shortAct = formatActionShort(act);
+    const meta = buttonsMeta.find(b => b.key === key);
+    const btnLbl = meta ? getButtonLabel(meta) : (btnNames[key] || key);
+
     el.classList.toggle("mapped", isMapped);
     el.classList.toggle("selected", key === selectedButtonKey);
+    el.title = `${btnLbl} — ${shortAct}`;
+    el.setAttribute("aria-label", `${btnLbl} (${shortAct})`);
+
     const sumEl = el.querySelector("[data-summary]");
     if (sumEl) {
-      sumEl.textContent = formatActionShort(act);
+      sumEl.textContent = shortAct;
+    }
+    const chipEl = el.querySelector("[data-chip]");
+    if (chipEl) {
+      chipEl.textContent = isMapped ? shortAct : "";
     }
   });
 }
@@ -1568,12 +1874,11 @@ function selectButton(key, flash) {
   renderRemoteGrid();
   renderEditor();
   if (flash) {
-    const card = document.querySelector(`.btn-card[data-btn="${key}"]`);
-    if (card) {
-      card.classList.remove("detected-flash");
-      void card.offsetWidth;
-      card.classList.add("detected-flash");
-    }
+    document.querySelectorAll(`[data-btn="${key}"]`).forEach(el => {
+      el.classList.remove("detected-flash");
+      void el.offsetWidth;
+      el.classList.add("detected-flash");
+    });
   }
 }
 
@@ -1608,7 +1913,7 @@ function isEditorDirty() {
 function updateDirtyIndicator() {
   const badge = document.getElementById("editorDirtyBadge");
   if (badge) {
-    badge.style.display = isEditorDirty() ? "inline-block" : "none";
+    badge.style.display = isEditorDirty() ? "inline-flex" : "none";
   }
 }
 
@@ -1618,14 +1923,20 @@ function renderEditor() {
   const prof = getActiveProfileObj();
   const savedAct = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
 
+  const noteEl = document.getElementById("editorKeyboardNote");
   if (meta) {
     document.getElementById("metaLabel").textContent = getButtonLabel(meta);
     document.getElementById("metaChannel").textContent = getButtonChannel(meta);
     document.getElementById("metaCode").textContent = meta.code_hint;
     document.getElementById("metaIface").textContent = meta.interface_hint;
     document.getElementById("metaDesc").textContent = getButtonDesc(meta);
+    if (noteEl) {
+      noteEl.style.display = meta.interface_hint === "MI_02" ? "block" : "none";
+      noteEl.textContent = s.keyboardSharedNote;
+    }
   } else {
     document.getElementById("metaDesc").textContent = s.metaDescPlaceholder;
+    if (noteEl) noteEl.style.display = "none";
   }
   document.getElementById("editorCurrentBadge").textContent = s.editorCurrentFmt(formatActionShort(savedAct));
   updateDirtyIndicator();
@@ -1841,6 +2152,31 @@ function browserKeyToName(e) {
   return null;
 }
 
+/* Learn Mode DOM capture-phase guards so mouse clicks/contextmenu/VK_APPS cannot leak */
+window.addEventListener("contextmenu", (e) => {
+  if (!learnMode) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, { capture: true });
+
+for (const evtName of ["mousedown", "mouseup", "click", "auxclick"]) {
+  window.addEventListener(evtName, (e) => {
+    if (!learnMode) return;
+    const onLearnBtn = e.target && e.target.closest && e.target.closest("#btnLearnMode");
+    if (onLearnBtn && e.button === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, { capture: true });
+}
+
+for (const keyEvt of ["keydown", "keyup", "keypress"]) {
+  window.addEventListener(keyEvt, (e) => {
+    if (!learnMode || recordingShortcut) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, { capture: true });
+}
+
 window.addEventListener("keydown", async (e) => {
   if (!recordingShortcut) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyS") {
@@ -1903,13 +2239,14 @@ function renderProfilesTab() {
   for (const p of config.profiles) {
     const isAct = p.name === config.active_profile;
     const count = Object.keys(p.mappings || {}).length;
+    const dispName = localizeProfileName(p.name);
     const row = document.createElement("div");
     row.className = "list-item" + (isAct ? " active" : "");
     row.innerHTML = `
-      <div>
-        <strong>${escapeHtml(p.name)}</strong>
-        <span class="hint" style="margin-left:8px;">${escapeHtml(s.mappingCountFmt(count))}</span>
-        ${isAct ? `<span class="pill" style="margin-left:6px;border-color:#38bdf8;color:#7dd3fc;">${escapeHtml(s.profileActivePill)}</span>` : ''}
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong>${escapeHtml(dispName)}</strong>
+        <span class="hint">${escapeHtml(s.mappingCountFmt(count))}</span>
+        ${isAct ? `<span class="pill pill-accent">${escapeHtml(s.profileActivePill)}</span>` : ''}
       </div>
       <div style="display:flex;gap:6px;">
         ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">${escapeHtml(s.profileSwitchBtn)}</button>`}
@@ -1943,12 +2280,13 @@ function renderProfilesTab() {
   const tList = document.getElementById("targetList");
   tList.innerHTML = "";
   for (const td of config.target_devices) {
+    const dispLabel = localizeDeviceLabel(td.label);
     const row = document.createElement("div");
     row.className = "list-item";
     row.innerHTML = `
-      <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <strong class="mono">${escapeHtml(td.vid_pid)}</strong>
-        <span class="hint" style="margin-left:8px;">${escapeHtml(td.label)}</span>
+        <span class="hint">${escapeHtml(dispLabel)}</span>
       </div>
       ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">${escapeHtml(s.profileDeleteBtn)}</button>` : `<span class="pill">${escapeHtml(s.defaultPill)}</span>`}
     `;
@@ -1981,13 +2319,13 @@ function renderDevicesFromCache() {
   for (const d of filtered) {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${d.is_target ? `<span class="pill" style="border-color:#10b981;color:#6ee7b7;">${escapeHtml(s.badgeMatch)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
-      <td>${escapeHtml(d.transport)}</td>
-      <td>${escapeHtml(d.device_type)}</td>
-      <td class="mono">${escapeHtml(d.vid_pid || "-")}</td>
-      <td class="mono">${escapeHtml(d.interface_hint || "-")}</td>
-      <td class="mono">${escapeHtml((d.usage_page || "-") + " / " + (d.usage || "-"))}</td>
-      <td class="mono" style="word-break:break-all;">${escapeHtml(d.path)}</td>
+      <td class="col-status">${d.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeMatch)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
+      <td class="col-transport">${escapeHtml(d.transport)}</td>
+      <td class="col-type">${escapeHtml(d.device_type)}</td>
+      <td class="col-vidpid mono">${escapeHtml(d.vid_pid || "-")}</td>
+      <td class="col-iface mono">${escapeHtml(d.interface_hint || "-")}</td>
+      <td class="col-usage mono">${escapeHtml((d.usage_page || "-") + " / " + (d.usage || "-"))}</td>
+      <td class="col-path mono">${escapeHtml(d.path)}</td>
     `;
     tbody.appendChild(tr);
   }
@@ -2019,12 +2357,12 @@ function renderEvents() {
     const btnLbl = bMeta ? getButtonLabel(bMeta) : (ev.button_label || "-");
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td class="mono">${escapeHtml(ev.timestamp)}</td>
-      <td>${escapeHtml(translateEventChannel(ev.channel))}</td>
-      <td class="mono">${escapeHtml(ev.raw_code)}</td>
-      <td>${escapeHtml(btnLbl)}</td>
-      <td>${ev.is_target ? `<span class="pill" style="border-color:#10b981;color:#6ee7b7;">${escapeHtml(s.badgeTarget)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
-      <td>${escapeHtml(translateEventAction(ev.applied_action))}</td>
+      <td class="col-time mono">${escapeHtml(ev.timestamp)}</td>
+      <td class="col-channel">${escapeHtml(translateEventChannel(ev.channel))}</td>
+      <td class="col-raw mono">${escapeHtml(translateRawCode(ev.raw_code))}</td>
+      <td class="col-btn">${escapeHtml(btnLbl)}</td>
+      <td class="col-target">${ev.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeTarget)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
+      <td class="col-action">${escapeHtml(translateEventAction(ev.applied_action))}</td>
     `;
     tbody.appendChild(tr);
   }
@@ -2169,8 +2507,25 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   };
 });
 
-document.querySelectorAll(".btn-card[data-btn]").forEach(card => {
-  card.onclick = () => selectButton(card.getAttribute("data-btn"), false);
+document.querySelectorAll("[data-btn]").forEach(el => {
+  el.onclick = () => selectButton(el.getAttribute("data-btn"), false);
+});
+
+document.querySelectorAll("[data-unsupported]").forEach(el => {
+  el.onclick = () => {
+    const key = el.getAttribute("data-unsupported");
+    const u = (appStatus?.unsupported_buttons || []).find(x => x.key === key);
+    if (u) {
+      const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
+      const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
+      showToast(t().unsupportedToastFmt(lbl, reason));
+    }
+    const noteEl = document.querySelector(`[data-unsupported-note="${key}"]`);
+    if (noteEl) {
+      noteEl.classList.add("highlight");
+      setTimeout(() => noteEl.classList.remove("highlight"), 1400);
+    }
+  };
 });
 
 document.querySelectorAll(".kind-btn").forEach(btn => {
@@ -2269,7 +2624,7 @@ document.getElementById("topProfileSelect").onchange = async (e) => {
   try {
     await api("POST", "/api/profile/switch", { name: e.target.value });
     await loadStatus();
-    showToast(t().toastProfileSwitchedNameFmt(e.target.value));
+    showToast(t().toastProfileSwitchedNameFmt(localizeProfileName(e.target.value)));
   } catch (err) { showToast(err.message, true); }
 };
 
@@ -2329,7 +2684,7 @@ document.getElementById("btnRenameProfile").onclick = async () => {
 document.getElementById("btnDuplicateProfile").onclick = async () => {
   const s = t();
   const newName = document.getElementById("renameProfileInput").value.trim()
-    || (config.active_profile + s.duplicateSuffix);
+    || (localizeProfileName(config.active_profile) + s.duplicateSuffix);
   const next = JSON.parse(JSON.stringify(config));
   if (next.profiles.some(p => p.name === newName)) return showToast(s.toastDuplicateProfile, true);
   const cur = next.profiles.find(p => p.name === next.active_profile);

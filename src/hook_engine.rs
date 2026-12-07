@@ -3,8 +3,10 @@
 //! - 매핑이 없고 감지 모드가 꺼져 있으면 훅을 아예 설치하지 않아 유휴 CPU/지연 0%를 유지한다.
 //! - 마우스 버튼 매핑 및 감지 모드가 없으면 `WH_MOUSE_LL`을 설치하지 않는다.
 //! - 자체 주입 입력(`MAGIC_EXTRA`), 일시 정지, 단축키 녹화 모드, 미매핑 버튼은 즉시 통과시킨다.
-//! - 매핑/감지 중인 버튼만 `Correlator`와 초단기 상관 매칭(최대 8ms, 타임아웃 시 fail-open 통과) 후
-//!   대상 장치(`1915:1025` 등)로 확인된 경우에만 차단(`return 1`)하고 Action Worker로 위임한다.
+//! - 채널별 무드라이버 처리:
+//!   - Consumer(VK 번역): `RIM_TYPEHID`와 `Correlator`(최대 30ms, 타임아웃 시 fail-open)로 대상 장치만 차단·실행
+//!   - Keyboard(`MI_02`): 매핑 시 0ms 즉시 차단·실행(DOWN/UP 일관 억제), 감지 모드에서는 WM_KEYDOWN 통과 후 대상 WM_KEYUP 억제
+//!   - Mouse(`MI_03&COL01`): Raw Input `last_active_mouse_is_target` 기반 0ms 즉시 차단·실행 및 감지 모드 클릭/우클릭 억제(UP 후 지연 언훅)
 
 use std::cell::RefCell;
 use std::ptr;
@@ -14,19 +16,21 @@ use std::thread;
 use std::time::Duration;
 
 use crate::actions::{RawCodeLabel, WorkerMsg, MAGIC_EXTRA};
-use crate::buttons::{vk_to_button, ButtonId};
+use crate::buttons::{vk_to_button, ButtonChannel, ButtonId};
 use crate::correlator::{CorrKey, HookMouseButton, MatchOutcome, SuppressionState};
 use crate::state::AppState;
 use crate::win32::{
-    self, CallNextHookEx, DispatchMessageW, GetMessageW, GetModuleHandleW, PostThreadMessageW,
-    SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, KbdLlHookStruct, MsLlHookStruct, Msg,
-    HC_ACTION, HHOOK, HMODULE, LPARAM, LRESULT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_KEYDOWN,
-    WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN,
-    WM_SYSKEYUP, WPARAM,
+    self, CallNextHookEx, DispatchMessageW, GetMessageW, GetModuleHandleW, PeekMessageW,
+    PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, KbdLlHookStruct,
+    MsLlHookStruct, Msg, HC_ACTION, HHOOK, HMODULE, LPARAM, LRESULT, PM_NOREMOVE, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_QUIT,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WPARAM,
 };
 
 pub const WM_HOOK_SYNC: u32 = WM_APP + 10;
-const CORRELATE_TIMEOUT: Duration = Duration::from_millis(8);
+const CORRELATE_TIMEOUT: Duration = Duration::from_millis(30);
+const SUPPRESSION_MAX_AGE: Duration = Duration::from_millis(1500);
+const SUPPRESSION_MAX_AGE_MS: u64 = 1500;
 
 static HOOK_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
 
@@ -53,12 +57,30 @@ impl HookThreadHandle {
     }
 }
 
+fn wants_kbd_hook(state: &AppState) -> bool {
+    !state.is_paused()
+        && !state.is_recording()
+        && (state.hook_mask.any_vk() || state.is_learn_mode())
+}
+
+fn wants_mouse_hook(state: &AppState) -> bool {
+    !state.is_paused()
+        && !state.is_recording()
+        && (state.hook_mask.any_mouse() || state.is_learn_mode())
+}
+
+#[inline]
+pub(crate) fn is_direct_keyboard_button(btn: ButtonId) -> bool {
+    btn.meta().channel == ButtonChannel::Keyboard
+}
+
 fn sync_hooks(state: &AppState, hmod: HMODULE) -> Result<(), String> {
-    let paused = state.is_paused();
-    let recording = state.is_recording();
-    let learn = state.is_learn_mode();
-    let want_kbd = !paused && !recording && (state.hook_mask.any_vk() || learn);
-    let want_mouse = !paused && !recording && (state.hook_mask.any_mouse() || learn);
+    let want_kbd = wants_kbd_hook(state)
+        || TL_SUPPRESSION.with(|s| s.borrow_mut().has_suppressed_keys(SUPPRESSION_MAX_AGE))
+        || state.has_recent_target_key_down(SUPPRESSION_MAX_AGE_MS);
+    let want_mouse = wants_mouse_hook(state)
+        || TL_SUPPRESSION.with(|s| s.borrow_mut().has_suppressed_mouse(SUPPRESSION_MAX_AGE))
+        || state.has_recent_target_mouse_down(SUPPRESSION_MAX_AGE_MS);
 
     TL_HOOKS.with(|cell| {
         let (mut kbd_hook, mut mouse_hook) = *cell.borrow();
@@ -110,6 +132,10 @@ pub fn spawn_hook_thread(state: Arc<AppState>) -> Result<HookThreadHandle, Strin
         .name("g10s-ll-hook".to_string())
         .spawn(move || {
             let tid = unsafe { win32::GetCurrentThreadId() };
+            unsafe {
+                let mut init_msg = Msg::default();
+                PeekMessageW(&mut init_msg, ptr::null_mut(), 0, 0, PM_NOREMOVE);
+            }
             let hmod = unsafe { GetModuleHandleW(ptr::null()) };
             state.hook_thread_id.store(tid, Ordering::Release);
 
@@ -137,7 +163,15 @@ pub fn spawn_hook_thread(state: Arc<AppState>) -> Result<HookThreadHandle, Strin
             unsafe {
                 while GetMessageW(&mut msg, ptr::null_mut(), 0, 0) > 0 {
                     if msg.message == WM_HOOK_SYNC {
-                        let _ = sync_hooks(&state, hmod);
+                        if let Err(err_msg) = sync_hooks(&state, hmod) {
+                            let _ = state.worker_tx.send(WorkerMsg::LogOnlyOwned {
+                                button: None,
+                                channel: "Hook",
+                                raw_code: err_msg,
+                                is_target: false,
+                                applied_action: "훅 설치 실패",
+                            });
+                        }
                         continue;
                     }
                     TranslateMessage(&msg);
@@ -195,10 +229,14 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
         return CallNextHookEx(kbd_hook, code, w_param, l_param);
     }
 
-    // 이전에 눌림을 삼킨 VK의 key-up은 설정 변경/일시 정지와 무관하게 일관 차단해 키 고착 방지
+    // 이전에 눌림을 삼킨 VK(또는 Learn Mode 대상 키)의 key-up은 설정 변경/감지 종료와 무관하게 일관 차단해 키 고착/컨텍스트 메뉴 노출 방지
     if is_up {
         let was_suppressed = TL_SUPPRESSION.with(|s| s.borrow_mut().take_key_up_suppressed(vk));
-        if was_suppressed {
+        let was_learn_target = state.take_target_key_down(vk, SUPPRESSION_MAX_AGE_MS);
+        if was_suppressed || was_learn_target {
+            if !wants_kbd_hook(state) {
+                PostThreadMessageW(win32::GetCurrentThreadId(), WM_HOOK_SYNC, 0, 0);
+            }
             return 1;
         }
         return CallNextHookEx(kbd_hook, code, w_param, l_param);
@@ -217,14 +255,45 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
         return CallNextHookEx(kbd_hook, code, w_param, l_param);
     };
 
+    if is_direct_keyboard_button(btn) {
+        if learn {
+            // Learn Mode에서는 WM_KEYDOWN을 통과시켜 Raw Input(WM_INPUT)이 hDevice와 함께 도착하도록 두고
+            // 대상 장치 입력인 경우 raw_input.rs가 mark_target_key_down(vk)를 설정해 WM_KEYUP을 차단한다.
+            return CallNextHookEx(kbd_hook, code, w_param, l_param);
+        }
+        let Some(action) = state.get_mapped_action(btn) else {
+            return CallNextHookEx(kbd_hook, code, w_param, l_param);
+        };
+        TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
+        let _ = state.worker_tx.send(WorkerMsg::ExecuteAndLog {
+            button: btn,
+            channel: btn.meta().channel.label_ko(),
+            raw_code: RawCodeLabel::Vk(vk),
+            action,
+        });
+        return 1;
+    }
+
     if learn {
-        // 버튼 감지 중에는 기존 매핑을 실행하지 않고 리모컨 입력만 삼켜 GUI 창 이탈 방지
-        if let MatchOutcome::Target = state
+        // Consumer(VK 번역) 버튼 감지 중에는 기존 매핑을 실행하지 않고 리모컨 입력만 삼켜 GUI 창 이탈 방지
+        match state
             .correlator
             .match_event(CorrKey::KeyDown(vk), CORRELATE_TIMEOUT)
         {
-            TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
-            return 1;
+            MatchOutcome::Target => {
+                TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
+                return 1;
+            }
+            MatchOutcome::TimeoutFailOpen => {
+                let _ = state.worker_tx.send(WorkerMsg::LogOnly {
+                    button: Some(btn),
+                    channel: btn.meta().channel.label_ko(),
+                    raw_code: RawCodeLabel::Vk(vk),
+                    is_target: false,
+                    applied_action: "상관 타임아웃 (원본 통과)",
+                });
+            }
+            MatchOutcome::NonTarget => {}
         }
         return CallNextHookEx(kbd_hook, code, w_param, l_param);
     }
@@ -247,9 +316,17 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
             });
             1
         }
-        MatchOutcome::NonTarget | MatchOutcome::TimeoutFailOpen => {
+        MatchOutcome::TimeoutFailOpen => {
+            let _ = state.worker_tx.send(WorkerMsg::LogOnly {
+                button: Some(btn),
+                channel: btn.meta().channel.label_ko(),
+                raw_code: RawCodeLabel::Vk(vk),
+                is_target: false,
+                applied_action: "상관 타임아웃 (원본 통과)",
+            });
             CallNextHookEx(kbd_hook, code, w_param, l_param)
         }
+        MatchOutcome::NonTarget => CallNextHookEx(kbd_hook, code, w_param, l_param),
     }
 }
 
@@ -277,11 +354,15 @@ unsafe extern "system" fn mouse_ll_proc(code: i32, w_param: WPARAM, l_param: LPA
         return CallNextHookEx(mouse_hook, code, w_param, l_param);
     };
 
-    // 눌림을 삼킨 좌/우 버튼의 뗌(특히 WM_RBUTTONUP)까지 일관 차단해 컨텍스트 메뉴 노출 방지
+    // 눌림을 삼킨 좌/우 버튼의 뗌(특히 WM_RBUTTONUP)까지 일관 차단해 컨텍스트 메뉴 노출 방지 후 즉시 언훅 동기화
     if !is_down {
         let was_suppressed =
             TL_SUPPRESSION.with(|s| s.borrow_mut().take_mouse_up_suppressed(hook_btn));
-        if was_suppressed {
+        let was_learn_target = state.take_target_mouse_down(hook_btn, SUPPRESSION_MAX_AGE_MS);
+        if was_suppressed || was_learn_target {
+            if !wants_mouse_hook(state) {
+                PostThreadMessageW(win32::GetCurrentThreadId(), WM_HOOK_SYNC, 0, 0);
+            }
             return 1;
         }
         return CallNextHookEx(mouse_hook, code, w_param, l_param);
@@ -296,14 +377,7 @@ unsafe extern "system" fn mouse_ll_proc(code: i32, w_param: WPARAM, l_param: LPA
         return CallNextHookEx(mouse_hook, code, w_param, l_param);
     }
 
-    if learn {
-        if let MatchOutcome::Target = state
-            .correlator
-            .match_event(CorrKey::MouseDown(hook_btn), CORRELATE_TIMEOUT)
-        {
-            TL_SUPPRESSION.with(|s| s.borrow_mut().record_mouse_down_suppressed(hook_btn));
-            return 1;
-        }
+    if !state.last_active_mouse_is_target() {
         return CallNextHookEx(mouse_hook, code, w_param, l_param);
     }
 
@@ -311,29 +385,53 @@ unsafe extern "system" fn mouse_ll_proc(code: i32, w_param: WPARAM, l_param: LPA
         HookMouseButton::Left => ButtonId::MouseLeft,
         HookMouseButton::Right => ButtonId::MouseRight,
     };
+    let raw_code = match hook_btn {
+        HookMouseButton::Left => RawCodeLabel::Static("Left Click"),
+        HookMouseButton::Right => RawCodeLabel::Static("Right Click"),
+    };
+
+    if learn {
+        TL_SUPPRESSION.with(|s| s.borrow_mut().record_mouse_down_suppressed(hook_btn));
+        let _ = state.worker_tx.send(WorkerMsg::LogOnly {
+            button: Some(btn),
+            channel: "Mouse",
+            raw_code,
+            is_target: true,
+            applied_action: "버튼 감지됨",
+        });
+        return 1;
+    }
+
     let Some(action) = state.get_mapped_action(btn) else {
         return CallNextHookEx(mouse_hook, code, w_param, l_param);
     };
 
-    match state
-        .correlator
-        .match_event(CorrKey::MouseDown(hook_btn), CORRELATE_TIMEOUT)
-    {
-        MatchOutcome::Target => {
-            TL_SUPPRESSION.with(|s| s.borrow_mut().record_mouse_down_suppressed(hook_btn));
-            let _ = state.worker_tx.send(WorkerMsg::ExecuteAndLog {
-                button: btn,
-                channel: "Mouse",
-                raw_code: match hook_btn {
-                    HookMouseButton::Left => RawCodeLabel::Static("Left Click"),
-                    HookMouseButton::Right => RawCodeLabel::Static("Right Click"),
-                },
-                action,
-            });
-            1
-        }
-        MatchOutcome::NonTarget | MatchOutcome::TimeoutFailOpen => {
-            CallNextHookEx(mouse_hook, code, w_param, l_param)
-        }
+    TL_SUPPRESSION.with(|s| s.borrow_mut().record_mouse_down_suppressed(hook_btn));
+    let _ = state.worker_tx.send(WorkerMsg::ExecuteAndLog {
+        button: btn,
+        channel: "Mouse",
+        raw_code,
+        action,
+    });
+    1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_keyboard_channel_intercepts_mi02_buttons_only() {
+        assert!(is_direct_keyboard_button(ButtonId::KeyMenu));
+        assert!(is_direct_keyboard_button(ButtonId::KeyDel));
+        assert!(is_direct_keyboard_button(ButtonId::KeyUp));
+        assert!(is_direct_keyboard_button(ButtonId::KeyPgUp));
+        assert!(is_direct_keyboard_button(ButtonId::KeyPgDn));
+
+        assert!(!is_direct_keyboard_button(ButtonId::ConsumerBackShort));
+        assert!(!is_direct_keyboard_button(ButtonId::ConsumerBackLong));
+        assert!(!is_direct_keyboard_button(ButtonId::ConsumerMic));
+        assert!(!is_direct_keyboard_button(ButtonId::MouseLeft));
+        assert!(!is_direct_keyboard_button(ButtonId::MouseRight));
     }
 }

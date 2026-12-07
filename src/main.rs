@@ -215,6 +215,37 @@ fn run_self_test() -> ExitCode {
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
+    let (img_unauth, _) =
+        match loopback_http_call(port, "GET", "/assets/g10s-pro-bt.png", None, None) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] 미인증 이미지 에셋 호출 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    let (img_ok, _) = match loopback_http_call(
+        port,
+        "GET",
+        &format!("/assets/g10s-pro-bt.png?t={}", token),
+        None,
+        None,
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[실패] 인증 이미지 에셋 호출 실패: {}", e);
+            cleanup_self_test(&state, srv, worker_handle);
+            return ExitCode::FAILURE;
+        }
+    };
+    if img_unauth != 401 || img_ok != 200 {
+        eprintln!(
+            "[실패] /assets/g10s-pro-bt.png 인증 검증 오류 (unauth={}, auth={})",
+            img_unauth, img_ok
+        );
+        cleanup_self_test(&state, srv, worker_handle);
+        return ExitCode::FAILURE;
+    }
     let (dev_code, _) = match loopback_http_call(port, "GET", "/api/devices", Some(&token), None) {
         Ok(v) => v,
         Err(e) => {

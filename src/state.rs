@@ -176,6 +176,10 @@ pub struct AppState {
     pub device_cache_generation: AtomicU64,
     pub state_version: AtomicU64,
     pub hook_thread_id: AtomicU32,
+    pub raw_hwnd: AtomicU64,
+    pub last_active_mouse_is_target: AtomicBool,
+    target_key_down_ms: Box<[AtomicU64; 256]>,
+    target_mouse_down_ms: [AtomicU64; 2],
     pub correlator: Correlator,
     pub worker_tx: Sender<WorkerMsg>,
     pub events: Mutex<EventRingBuffer>,
@@ -215,6 +219,10 @@ impl AppState {
             device_cache_generation: AtomicU64::new(1),
             state_version: AtomicU64::new(1),
             hook_thread_id: AtomicU32::new(0),
+            raw_hwnd: AtomicU64::new(0),
+            last_active_mouse_is_target: AtomicBool::new(false),
+            target_key_down_ms: Box::new(std::array::from_fn(|_| AtomicU64::new(0))),
+            target_mouse_down_ms: [AtomicU64::new(0), AtomicU64::new(0)],
             correlator: Correlator::new(),
             worker_tx,
             events: Mutex::new(EventRingBuffer {
@@ -248,6 +256,121 @@ impl AppState {
         }
     }
 
+    pub fn notify_raw_prewarm(&self) {
+        let hwnd = self.raw_hwnd.load(Ordering::Acquire);
+        if hwnd != 0 {
+            unsafe {
+                crate::win32::PostMessageW(
+                    hwnd as crate::win32::HWND,
+                    crate::raw_input::WM_RAW_PREWARM,
+                    0,
+                    0,
+                );
+            }
+        }
+    }
+
+    #[inline]
+    pub fn set_last_active_mouse_is_target(&self, is_target: bool) {
+        self.last_active_mouse_is_target
+            .store(is_target, Ordering::Release);
+    }
+
+    #[inline]
+    pub fn last_active_mouse_is_target(&self) -> bool {
+        self.last_active_mouse_is_target.load(Ordering::Acquire)
+    }
+
+    pub fn mark_target_key_down(&self, vk: u16) {
+        self.mark_target_key_down_at(vk, monotonic_ms());
+    }
+
+    pub fn mark_target_key_down_at(&self, vk: u16, now_ms: u64) {
+        let idx = vk as usize;
+        if idx < self.target_key_down_ms.len() {
+            self.target_key_down_ms[idx].store(now_ms.max(1), Ordering::Release);
+        }
+    }
+
+    pub fn take_target_key_down(&self, vk: u16, max_age_ms: u64) -> bool {
+        self.take_target_key_down_at(vk, max_age_ms, monotonic_ms())
+    }
+
+    pub fn take_target_key_down_at(&self, vk: u16, max_age_ms: u64, now_ms: u64) -> bool {
+        let idx = vk as usize;
+        if idx >= self.target_key_down_ms.len() {
+            return false;
+        }
+        let ts = self.target_key_down_ms[idx].swap(0, Ordering::AcqRel);
+        ts != 0 && now_ms.saturating_sub(ts) <= max_age_ms
+    }
+
+    pub fn has_recent_target_key_down(&self, max_age_ms: u64) -> bool {
+        self.has_recent_target_key_down_at(max_age_ms, monotonic_ms())
+    }
+
+    pub fn has_recent_target_key_down_at(&self, max_age_ms: u64, now_ms: u64) -> bool {
+        for slot in self.target_key_down_ms.iter() {
+            let ts = slot.load(Ordering::Acquire);
+            if ts != 0 {
+                if now_ms.saturating_sub(ts) <= max_age_ms {
+                    return true;
+                }
+                let _ = slot.compare_exchange(ts, 0, Ordering::AcqRel, Ordering::Acquire);
+            }
+        }
+        false
+    }
+
+    #[inline]
+    fn mouse_btn_idx(btn: HookMouseButton) -> usize {
+        match btn {
+            HookMouseButton::Left => 0,
+            HookMouseButton::Right => 1,
+        }
+    }
+
+    pub fn mark_target_mouse_down(&self, btn: HookMouseButton) {
+        self.mark_target_mouse_down_at(btn, monotonic_ms());
+    }
+
+    pub fn mark_target_mouse_down_at(&self, btn: HookMouseButton, now_ms: u64) {
+        self.target_mouse_down_ms[Self::mouse_btn_idx(btn)]
+            .store(now_ms.max(1), Ordering::Release);
+    }
+
+    pub fn take_target_mouse_down(&self, btn: HookMouseButton, max_age_ms: u64) -> bool {
+        self.take_target_mouse_down_at(btn, max_age_ms, monotonic_ms())
+    }
+
+    pub fn take_target_mouse_down_at(
+        &self,
+        btn: HookMouseButton,
+        max_age_ms: u64,
+        now_ms: u64,
+    ) -> bool {
+        let ts =
+            self.target_mouse_down_ms[Self::mouse_btn_idx(btn)].swap(0, Ordering::AcqRel);
+        ts != 0 && now_ms.saturating_sub(ts) <= max_age_ms
+    }
+
+    pub fn has_recent_target_mouse_down(&self, max_age_ms: u64) -> bool {
+        self.has_recent_target_mouse_down_at(max_age_ms, monotonic_ms())
+    }
+
+    pub fn has_recent_target_mouse_down_at(&self, max_age_ms: u64, now_ms: u64) -> bool {
+        for slot in &self.target_mouse_down_ms {
+            let ts = slot.load(Ordering::Acquire);
+            if ts != 0 {
+                if now_ms.saturating_sub(ts) <= max_age_ms {
+                    return true;
+                }
+                let _ = slot.compare_exchange(ts, 0, Ordering::AcqRel, Ordering::Acquire);
+            }
+        }
+        false
+    }
+
     pub fn apply_config(&self, mut new_cfg: Config, persist: bool) -> Result<(), String> {
         new_cfg.validate_and_migrate()?;
         if persist {
@@ -265,6 +388,7 @@ impl AppState {
         *self.devices.write().unwrap() = devices;
         self.hook_mask.update_from_mappings(&mappings);
         self.device_cache_generation.fetch_add(1, Ordering::Release);
+        self.notify_raw_prewarm();
         self.bump_state_version();
         self.notify_hook_sync();
         self.notify_tray_refresh();
@@ -276,6 +400,7 @@ impl AppState {
         let list = enumerate_raw_input_devices(&targets);
         *self.devices.write().unwrap() = list;
         self.device_cache_generation.fetch_add(1, Ordering::Release);
+        self.notify_raw_prewarm();
         self.bump_state_version();
     }
 
@@ -569,5 +694,39 @@ mod tests {
         // 30초 경과: recording 만료
         state.check_watchdogs_at(t_rec + 30_000);
         assert!(!state.recording_shortcut.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn last_active_mouse_is_target_updates_and_resets() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+
+        assert!(!state.last_active_mouse_is_target());
+        state.set_last_active_mouse_is_target(true);
+        assert!(state.last_active_mouse_is_target());
+        state.set_last_active_mouse_is_target(false);
+        assert!(!state.last_active_mouse_is_target());
+    }
+
+    #[test]
+    fn target_key_and_mouse_down_track_and_consume_once() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+
+        state.mark_target_key_down_at(0x5D, 1_000);
+        assert!(state.has_recent_target_key_down_at(1500, 1_400));
+        assert!(state.take_target_key_down_at(0x5D, 1500, 1_400));
+        assert!(!state.take_target_key_down_at(0x5D, 1500, 1_410));
+        assert!(!state.has_recent_target_key_down_at(1500, 1_420));
+
+        // 1500ms 안전 상한 만료 시 자동 정리
+        state.mark_target_key_down_at(0x5D, 2_000);
+        assert!(!state.has_recent_target_key_down_at(1500, 3_501));
+        assert!(!state.take_target_key_down_at(0x5D, 1500, 3_501));
+
+        state.mark_target_mouse_down_at(HookMouseButton::Right, 5_000);
+        assert!(state.has_recent_target_mouse_down_at(1500, 5_300));
+        assert!(state.take_target_mouse_down_at(HookMouseButton::Right, 1500, 5_300));
+        assert!(!state.has_recent_target_mouse_down_at(1500, 5_310));
     }
 }

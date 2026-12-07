@@ -198,16 +198,17 @@ fn tray_labels(is_english: bool, paused: bool) -> TrayLabels {
 }
 
 fn format_tray_tooltip(is_english: bool, paused: bool, active_profile: &str) -> String {
+    let display_profile = crate::config::localized_profile_name(active_profile, is_english);
     if is_english {
         if paused {
-            format!("G10S Remapper (Paused) [{}]", active_profile)
+            format!("G10S Remapper (Paused) [{}]", display_profile)
         } else {
-            format!("G10S Remapper (Active) [{}]", active_profile)
+            format!("G10S Remapper (Active) [{}]", display_profile)
         }
     } else if paused {
-        format!("G10S Remapper (일시 정지) [{}]", active_profile)
+        format!("G10S Remapper (일시 정지) [{}]", display_profile)
     } else {
-        format!("G10S Remapper (활성) [{}]", active_profile)
+        format!("G10S Remapper (활성) [{}]", display_profile)
     }
 }
 
@@ -293,7 +294,8 @@ fn show_tray_context_menu(hwnd: HWND) {
 
         if !sub_profiles.is_null() {
             for (idx, pname) in profiles.iter().enumerate() {
-                let w = win32::to_wide(pname);
+                let display_name = crate::config::localized_profile_name(pname, is_en);
+                let w = win32::to_wide(display_name);
                 let flag = if *pname == active_profile {
                     MF_STRING | MF_CHECKED
                 } else {
@@ -446,7 +448,15 @@ mod tests {
             "G10S Remapper (Active) [Default]"
         );
         assert_eq!(
+            format_tray_tooltip(true, false, "기본"),
+            "G10S Remapper (Active) [Default]"
+        );
+        assert_eq!(
             format_tray_tooltip(true, true, "Default"),
+            "G10S Remapper (Paused) [Default]"
+        );
+        assert_eq!(
+            format_tray_tooltip(true, true, "기본"),
             "G10S Remapper (Paused) [Default]"
         );
 
