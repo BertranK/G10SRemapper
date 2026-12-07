@@ -1,4 +1,4 @@
-//! Windows 시스템 트레이 아이콘 및 한국어 우클릭 메뉴 루프.
+//! Windows 시스템 트레이 아이콘 및 한/영 우클릭 메뉴 루프.
 
 use std::ptr;
 use std::sync::atomic::Ordering;
@@ -164,6 +164,53 @@ pub fn run_tray_loop(state: Arc<AppState>, open_on_start: bool) -> Result<(), St
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TrayLabels {
+    open_settings: &'static str,
+    switch_profile: &'static str,
+    pause_toggle: &'static str,
+    autostart: &'static str,
+    exit: &'static str,
+}
+
+fn tray_labels(is_english: bool, paused: bool) -> TrayLabels {
+    if is_english {
+        TrayLabels {
+            open_settings: "Open Settings",
+            switch_profile: "Switch Profile",
+            pause_toggle: if paused {
+                "Resume Remapping"
+            } else {
+                "Pause Remapping"
+            },
+            autostart: "Start with Windows",
+            exit: "Exit",
+        }
+    } else {
+        TrayLabels {
+            open_settings: "설정 열기",
+            switch_profile: "프로필 전환",
+            pause_toggle: "일시 정지",
+            autostart: "Windows 시작 시 자동 실행",
+            exit: "종료",
+        }
+    }
+}
+
+fn format_tray_tooltip(is_english: bool, paused: bool, active_profile: &str) -> String {
+    if is_english {
+        if paused {
+            format!("G10S Remapper (Paused) [{}]", active_profile)
+        } else {
+            format!("G10S Remapper (Active) [{}]", active_profile)
+        }
+    } else if paused {
+        format!("G10S Remapper (일시 정지) [{}]", active_profile)
+    } else {
+        format!("G10S Remapper (활성) [{}]", active_profile)
+    }
+}
+
 fn build_notify_icon_data(rt: &TrayRuntime) -> NotifyIconDataW {
     let mut nid: NotifyIconDataW = unsafe { std::mem::zeroed() };
     nid.cb_size = std::mem::size_of::<NotifyIconDataW>() as u32;
@@ -178,12 +225,11 @@ fn build_notify_icon_data(rt: &TrayRuntime) -> NotifyIconDataW {
         rt.icon_active as HICON
     };
 
-    let active_profile = rt.state.config.read().unwrap().active_profile.clone();
-    let tip_text = if paused {
-        format!("G10S Remapper (일시 정지) [{}]", active_profile)
-    } else {
-        format!("G10S Remapper (활성) [{}]", active_profile)
+    let (is_en, active_profile) = {
+        let cfg = rt.state.config.read().unwrap();
+        (cfg.is_english(), cfg.active_profile.clone())
     };
+    let tip_text = format_tray_tooltip(is_en, paused, &active_profile);
     let wide = win32::to_wide(&tip_text);
     let max_copy = wide.len().min(nid.sz_tip.len() - 1);
     nid.sz_tip[..max_copy].copy_from_slice(&wide[..max_copy]);
@@ -217,15 +263,22 @@ fn delete_tray_icon() {
 }
 
 fn show_tray_context_menu(hwnd: HWND) {
-    let (state, profiles, active_profile) = {
+    let (state, profiles, active_profile, is_en) = {
         let guard = tray_slot().lock().unwrap();
         let Some(rt) = guard.as_ref() else {
             return;
         };
         let cfg = rt.state.config.read().unwrap();
         let names: Vec<String> = cfg.profiles.iter().map(|p| p.name.clone()).collect();
-        (Arc::clone(&rt.state), names, cfg.active_profile.clone())
+        (
+            Arc::clone(&rt.state),
+            names,
+            cfg.active_profile.clone(),
+            cfg.is_english(),
+        )
     };
+    let paused = state.is_paused();
+    let labels = tray_labels(is_en, paused);
 
     unsafe {
         let menu = CreatePopupMenu();
@@ -234,7 +287,7 @@ fn show_tray_context_menu(hwnd: HWND) {
         }
         let sub_profiles = CreatePopupMenu();
 
-        let s_open = win32::to_wide("설정 열기");
+        let s_open = win32::to_wide(labels.open_settings);
         AppendMenuW(menu, MF_STRING, CMD_OPEN_SETTINGS, s_open.as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
 
@@ -248,19 +301,19 @@ fn show_tray_context_menu(hwnd: HWND) {
                 };
                 AppendMenuW(sub_profiles, flag, CMD_PROFILE_BASE + idx, w.as_ptr());
             }
-            let s_prof = win32::to_wide("프로필 전환");
+            let s_prof = win32::to_wide(labels.switch_profile);
             AppendMenuW(menu, MF_POPUP, sub_profiles as usize, s_prof.as_ptr());
         }
 
-        let s_pause = win32::to_wide("일시 정지");
-        let pause_flag = if state.is_paused() {
+        let s_pause = win32::to_wide(labels.pause_toggle);
+        let pause_flag = if paused {
             MF_STRING | MF_CHECKED
         } else {
             MF_STRING | MF_UNCHECKED
         };
         AppendMenuW(menu, pause_flag, CMD_TOGGLE_PAUSE, s_pause.as_ptr());
 
-        let s_auto = win32::to_wide("Windows 시작 시 자동 실행");
+        let s_auto = win32::to_wide(labels.autostart);
         let auto_flag = if win32::get_autostart_enabled() {
             MF_STRING | MF_CHECKED
         } else {
@@ -269,7 +322,7 @@ fn show_tray_context_menu(hwnd: HWND) {
         AppendMenuW(menu, auto_flag, CMD_TOGGLE_AUTOSTART, s_auto.as_ptr());
 
         AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
-        let s_exit = win32::to_wide("종료");
+        let s_exit = win32::to_wide(labels.exit);
         AppendMenuW(menu, MF_STRING, CMD_EXIT, s_exit.as_ptr());
 
         let mut pt = Point::default();
@@ -371,5 +424,47 @@ unsafe extern "system" fn tray_wnd_proc(
             0
         }
         _ => DefWindowProcW(hwnd, msg, w_param, l_param),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tray_tooltip_and_labels_follow_language_and_pause_state() {
+        assert_eq!(
+            format_tray_tooltip(false, false, "기본"),
+            "G10S Remapper (활성) [기본]"
+        );
+        assert_eq!(
+            format_tray_tooltip(false, true, "기본"),
+            "G10S Remapper (일시 정지) [기본]"
+        );
+        assert_eq!(
+            format_tray_tooltip(true, false, "Default"),
+            "G10S Remapper (Active) [Default]"
+        );
+        assert_eq!(
+            format_tray_tooltip(true, true, "Default"),
+            "G10S Remapper (Paused) [Default]"
+        );
+
+        let ko_active = tray_labels(false, false);
+        assert_eq!(ko_active.open_settings, "설정 열기");
+        assert_eq!(ko_active.switch_profile, "프로필 전환");
+        assert_eq!(ko_active.pause_toggle, "일시 정지");
+        assert_eq!(ko_active.autostart, "Windows 시작 시 자동 실행");
+        assert_eq!(ko_active.exit, "종료");
+
+        let en_active = tray_labels(true, false);
+        assert_eq!(en_active.open_settings, "Open Settings");
+        assert_eq!(en_active.switch_profile, "Switch Profile");
+        assert_eq!(en_active.pause_toggle, "Pause Remapping");
+        assert_eq!(en_active.autostart, "Start with Windows");
+        assert_eq!(en_active.exit, "Exit");
+
+        let en_paused = tray_labels(true, true);
+        assert_eq!(en_paused.pause_toggle, "Resume Remapping");
     }
 }

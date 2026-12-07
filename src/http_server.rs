@@ -408,7 +408,10 @@ fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
     let (events, det_seq, det_btn, cur_ver) =
         state.wait_for_updates(since, det_since, expected_ver, wait_ms);
 
-    let active_profile = state.config.read().unwrap().active_profile.clone();
+    let (active_profile, language) = {
+        let cfg = state.config.read().unwrap();
+        (cfg.active_profile.clone(), cfg.language.clone())
+    };
     let (target_cnt, total_cnt) = {
         let devs = state.devices.read().unwrap();
         (devs.iter().filter(|d| d.is_target).count(), devs.len())
@@ -433,6 +436,7 @@ fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
             ("paused", JsonValue::Bool(state.is_paused())),
             ("recording_shortcut", JsonValue::Bool(state.is_recording())),
             ("learn_mode", JsonValue::Bool(state.is_learn_mode())),
+            ("language", JsonValue::String(language)),
             ("active_profile", JsonValue::String(active_profile)),
             ("target_device_count", JsonValue::Number(target_cnt as f64)),
             ("total_device_count", JsonValue::Number(total_cnt as f64)),
@@ -453,27 +457,39 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
         Ok(a) => a,
         Err(e) => return HttpResponse::json_err(400, &e),
     };
+    let is_en = state.config.read().unwrap().is_english();
     if action.is_passthrough() || matches!(action, Action::Block) {
+        let msg = if is_en {
+            "Passthrough / Block actions have no input to inject"
+        } else {
+            "원본 유지/차단 동작은 별도 주입할 입력이 없습니다"
+        };
         return HttpResponse::json(
             200,
             &JsonValue::object(vec![
                 ("ok", JsonValue::Bool(true)),
                 ("executed", JsonValue::Bool(false)),
-                (
-                    "message",
-                    JsonValue::String("원본 유지/차단 동작은 별도 주입할 입력이 없습니다".to_string()),
-                ),
+                ("message", JsonValue::String(msg.to_string())),
             ]),
         );
     }
-    let desc = action.describe_ko();
+    let desc = if is_en {
+        action.describe_en()
+    } else {
+        action.describe_ko()
+    };
+    let msg = if is_en {
+        format!("Test action executed: {}", desc)
+    } else {
+        format!("동작 테스트 실행: {}", desc)
+    };
     let _ = state.worker_tx.send(WorkerMsg::TestAction(action));
     HttpResponse::json(
         200,
         &JsonValue::object(vec![
             ("ok", JsonValue::Bool(true)),
             ("executed", JsonValue::Bool(true)),
-            ("message", JsonValue::String(format!("동작 테스트 실행: {}", desc))),
+            ("message", JsonValue::String(msg)),
         ]),
     )
 }
@@ -490,13 +506,16 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             JsonValue::object(vec![
                 ("key", JsonValue::String(b.key.to_string())),
                 ("label", JsonValue::String(b.label.to_string())),
+                ("label_en", JsonValue::String(b.label_en.to_string())),
                 ("channel", JsonValue::String(b.channel.label_ko().to_string())),
+                ("channel_en", JsonValue::String(b.channel.label_en().to_string())),
                 ("code_hint", JsonValue::String(b.code_hint.to_string())),
                 (
                     "interface_hint",
                     JsonValue::String(b.interface_hint.to_string()),
                 ),
                 ("description", JsonValue::String(b.description.to_string())),
+                ("description_en", JsonValue::String(b.description_en.to_string())),
             ])
         })
         .collect();
@@ -507,7 +526,9 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             JsonValue::object(vec![
                 ("key", JsonValue::String(u.key.to_string())),
                 ("label", JsonValue::String(u.label.to_string())),
+                ("label_en", JsonValue::String(u.label_en.to_string())),
                 ("reason", JsonValue::String(u.reason.to_string())),
+                ("reason_en", JsonValue::String(u.reason_en.to_string())),
             ])
         })
         .collect();
@@ -523,6 +544,7 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             ("recording_shortcut", JsonValue::Bool(state.is_recording())),
             ("learn_mode", JsonValue::Bool(state.is_learn_mode())),
             ("autostart", JsonValue::Bool(autostart)),
+            ("language", JsonValue::String(cfg.language.clone())),
             (
                 "active_profile",
                 JsonValue::String(cfg.active_profile.clone()),
@@ -988,6 +1010,114 @@ mod tests {
             elapsed
         );
         assert!(body.contains("consumer_mic"));
+        srv.stop();
+    }
+
+    #[test]
+    fn http_api_language_switch_and_validation() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "lang_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        // 1. 초기 language는 "ko"
+        let (code, body) =
+            loopback_http_call(port, "GET", "/api/status", Some("lang_tok"), None).unwrap();
+        assert_eq!(code, 200);
+        let st = parse_json(&body).unwrap();
+        assert_eq!(st.get("language").and_then(|v| v.as_str()), Some("ko"));
+        let ver_before = state.state_version.load(Ordering::Acquire);
+
+        let (cfg_code, cfg_body) =
+            loopback_http_call(port, "GET", "/api/config", Some("lang_tok"), None).unwrap();
+        assert_eq!(cfg_code, 200);
+        assert_eq!(
+            parse_json(&cfg_body)
+                .unwrap()
+                .get("language")
+                .and_then(|v| v.as_str()),
+            Some("ko")
+        );
+
+        // 2. 매핑 포함 상태로 POST /api/config -> "en" 전환, 매핑 보존 + state_version 증가 확인
+        let en_payload = r#"{
+            "version": 1,
+            "language": "en",
+            "active_profile": "기본",
+            "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
+            "profiles": [{
+                "name": "기본",
+                "mappings": {
+                    "consumer_mic": { "type": "shortcut", "modifiers": ["ctrl", "shift"], "key": "M" }
+                }
+            }]
+        }"#;
+        let (post_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("lang_tok"),
+            Some(en_payload),
+        )
+        .unwrap();
+        assert_eq!(post_code, 200);
+        assert!(state.state_version.load(Ordering::Acquire) > ver_before);
+        assert_eq!(state.config.read().unwrap().language, "en");
+        assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
+
+        let (st2_code, st2_body) =
+            loopback_http_call(port, "GET", "/api/status", Some("lang_tok"), None).unwrap();
+        assert_eq!(st2_code, 200);
+        assert_eq!(
+            parse_json(&st2_body)
+                .unwrap()
+                .get("language")
+                .and_then(|v| v.as_str()),
+            Some("en")
+        );
+
+        let (ev_code, ev_body) = loopback_http_call(
+            port,
+            "GET",
+            "/api/events?since=0&det_since=0&wait=0",
+            Some("lang_tok"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(ev_code, 200);
+        assert_eq!(
+            parse_json(&ev_body)
+                .unwrap()
+                .get("language")
+                .and_then(|v| v.as_str()),
+            Some("en")
+        );
+
+        // 3. 잘못된 language 값은 400 거부 & 기존 상태("en") 보존
+        let bad_payload = r#"{
+            "version": 1,
+            "language": "invalid",
+            "active_profile": "기본",
+            "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
+            "profiles": [{"name": "기본", "mappings": {}}]
+        }"#;
+        let (bad_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("lang_tok"),
+            Some(bad_payload),
+        )
+        .unwrap();
+        assert_eq!(bad_code, 400);
+        assert_eq!(state.config.read().unwrap().language, "en");
+        assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
+
         srv.stop();
     }
 }

@@ -100,6 +100,18 @@ impl MouseAction {
         }
     }
 
+    pub fn label_en(self) -> &'static str {
+        match self {
+            MouseAction::LeftClick => "Left Click",
+            MouseAction::RightClick => "Right Click",
+            MouseAction::MiddleClick => "Middle Click",
+            MouseAction::XButton1 => "Back (XButton1)",
+            MouseAction::XButton2 => "Forward (XButton2)",
+            MouseAction::WheelUp => "Scroll Wheel Up",
+            MouseAction::WheelDown => "Scroll Wheel Down",
+        }
+    }
+
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "left_click" | "left" => Some(MouseAction::LeftClick),
@@ -147,6 +159,18 @@ impl MediaAction {
             MediaAction::VolumeUp => "볼륨 +",
             MediaAction::VolumeDown => "볼륨 -",
             MediaAction::Mute => "음소거",
+        }
+    }
+
+    pub fn label_en(self) -> &'static str {
+        match self {
+            MediaAction::PlayPause => "Play / Pause",
+            MediaAction::PrevTrack => "Previous Track",
+            MediaAction::NextTrack => "Next Track",
+            MediaAction::Stop => "Stop",
+            MediaAction::VolumeUp => "Volume +",
+            MediaAction::VolumeDown => "Volume -",
+            MediaAction::Mute => "Mute",
         }
     }
 
@@ -221,6 +245,25 @@ impl Action {
                     format!("실행: {}", program)
                 } else {
                     format!("실행: {} {}", program, args)
+                }
+            }
+        }
+    }
+
+    pub fn describe_en(&self) -> String {
+        match self {
+            Action::Passthrough => "Passthrough".to_string(),
+            Action::Block => "Block Input (Ignore)".to_string(),
+            Action::Shortcut { modifiers, key } => {
+                format!("Shortcut: {}", format_shortcut(modifiers, key))
+            }
+            Action::Mouse { action } => action.label_en().to_string(),
+            Action::Media { action } => action.label_en().to_string(),
+            Action::Launch { program, args } => {
+                if args.trim().is_empty() {
+                    format!("Launch: {}", program)
+                } else {
+                    format!("Launch: {} {}", program, args)
                 }
             }
         }

@@ -32,7 +32,7 @@
   }
   input, select, textarea { font-family: inherit; }
   .app {
-    max-width: 1220px;
+    max-width: 1260px;
     margin: 0 auto;
     padding: 16px 20px 28px;
   }
@@ -107,6 +107,7 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    white-space: nowrap;
     transition: all 0.15s ease;
   }
   .btn:hover { border-color: var(--accent); background: #223049; }
@@ -464,6 +465,33 @@
   }
   .toast.show { opacity: 1; }
   .hint { font-size: 12px; color: var(--muted); }
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .lang-btn:hover { color: var(--text); }
+  .lang-btn.active {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    color: #fff;
+  }
 </style>
 </head>
 <body>
@@ -473,7 +501,7 @@
       <div class="brand-logo">G10</div>
       <div>
         <h1>G10S Remapper</h1>
-        <div class="sub">G10S Pro BT 2.4G 무드라이버 버튼 리매퍼 · 기본 전 키 100% 원본 유지</div>
+        <div class="sub" id="brandSub">G10S Pro BT 2.4G 무드라이버 버튼 리매퍼 · 기본 전 키 100% 원본 유지</div>
       </div>
     </div>
     <div class="top-controls">
@@ -483,15 +511,19 @@
       <button class="btn" id="btnPause">일시 정지</button>
       <label class="badge" style="cursor:pointer;">
         <input type="checkbox" id="chkAutostart" style="margin:0;">
-        <span>Windows 시작 시 자동 실행</span>
+        <span id="lblAutostart">Windows 시작 시 자동 실행</span>
       </label>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" id="btnLangKo" data-lang="ko">한국어</button>
+        <button type="button" class="lang-btn" id="btnLangEn" data-lang="en">EN</button>
+      </div>
     </div>
   </header>
 
   <nav class="tabs">
-    <button class="tab-btn active" data-tab="remap">버튼 리매핑</button>
-    <button class="tab-btn" data-tab="profiles">프로필 및 설정</button>
-    <button class="tab-btn" data-tab="monitor">실시간 신호 모니터</button>
+    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap">버튼 리매핑</button>
+    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles">프로필 및 설정</button>
+    <button class="tab-btn" id="tabBtnMonitor" data-tab="monitor">실시간 신호 모니터</button>
   </nav>
 
   <!-- 탭 1: 버튼 리매핑 -->
@@ -499,39 +531,39 @@
     <div class="grid-remap">
       <div class="card">
         <div class="card-title">
-          <span>리모컨 버튼 배치</span>
+          <span id="remotePanelTitle">리모컨 버튼 배치</span>
           <div style="display:flex;gap:6px;">
             <button class="btn" id="btnLearnMode">리모컨 버튼 감지</button>
             <button class="btn" id="btnResetProfile" title="현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구">전체 원본 복구</button>
           </div>
         </div>
-        <div class="hint" style="margin-bottom:10px;">
+        <div class="hint" id="remotePassthroughHint" style="margin-bottom:10px;">
           초기 상태는 모든 키가 <strong>원본 유지</strong>입니다. 버튼을 눌러 원하는 동작을 지정한 항목만 가로챕니다.
         </div>
 
         <div class="remote-shell">
           <div class="remote-row cols-2">
-            <div class="btn-card disabled-hw" title="적외선(IR) 신호 전용">
-              <div class="b-name">전원 (IR)</div>
-              <div class="b-map">미지원 (IR 전용)</div>
+            <div class="btn-card disabled-hw" id="hwBtnPower" title="적외선(IR) 신호 전용">
+              <div class="b-name" id="lblBtnPower">전원 (IR)</div>
+              <div class="b-map" id="subBtnPower">미지원 (IR 전용)</div>
             </div>
             <div class="btn-card" data-btn="consumer_mic">
-              <div class="b-name">마이크</div>
+              <div class="b-name" data-btn-name="consumer_mic">마이크</div>
               <div class="b-map" data-summary="consumer_mic">원본 유지</div>
             </div>
           </div>
 
           <div class="remote-row cols-3">
             <div class="btn-card" data-btn="consumer_vol_down">
-              <div class="b-name">볼륨 -</div>
+              <div class="b-name" data-btn-name="consumer_vol_down">볼륨 -</div>
               <div class="b-map" data-summary="consumer_vol_down">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="consumer_mute">
-              <div class="b-name">음소거</div>
+              <div class="b-name" data-btn-name="consumer_mute">음소거</div>
               <div class="b-map" data-summary="consumer_mute">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="consumer_vol_up">
-              <div class="b-name">볼륨 +</div>
+              <div class="b-name" data-btn-name="consumer_vol_up">볼륨 +</div>
               <div class="b-map" data-summary="consumer_vol_up">원본 유지</div>
             </div>
           </div>
@@ -539,25 +571,25 @@
           <div class="dpad">
             <div></div>
             <div class="btn-card" data-btn="key_up">
-              <div class="b-name">↑</div>
+              <div class="b-name" data-btn-name="key_up">↑</div>
               <div class="b-map" data-summary="key_up">원본 유지</div>
             </div>
             <div></div>
             <div class="btn-card" data-btn="key_left">
-              <div class="b-name">←</div>
+              <div class="b-name" data-btn-name="key_left">←</div>
               <div class="b-map" data-summary="key_left">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="consumer_ok">
-              <div class="b-name">OK (자이로 OFF)</div>
+              <div class="b-name" data-btn-name="consumer_ok">OK (자이로 OFF)</div>
               <div class="b-map" data-summary="consumer_ok">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="key_right">
-              <div class="b-name">→</div>
+              <div class="b-name" data-btn-name="key_right">→</div>
               <div class="b-map" data-summary="key_right">원본 유지</div>
             </div>
             <div></div>
             <div class="btn-card" data-btn="key_down">
-              <div class="b-name">↓</div>
+              <div class="b-name" data-btn-name="key_down">↓</div>
               <div class="b-map" data-summary="key_down">원본 유지</div>
             </div>
             <div></div>
@@ -565,54 +597,54 @@
 
           <div class="remote-row cols-3">
             <div class="btn-card" data-btn="consumer_back_short">
-              <div class="b-name">뒤로가기 (짧게)</div>
+              <div class="b-name" data-btn-name="consumer_back_short">뒤로가기 (짧게)</div>
               <div class="b-map" data-summary="consumer_back_short">원본 유지</div>
             </div>
-            <div class="btn-card disabled-hw" title="리모컨 내부 마우스 모드 전환용">
-              <div class="b-name">마우스 토글</div>
-              <div class="b-map">미지원 (내부 전환)</div>
+            <div class="btn-card disabled-hw" id="hwBtnMouseToggle" title="리모컨 내부 마우스 모드 전환용">
+              <div class="b-name" id="lblBtnMouseToggle">마우스 토글</div>
+              <div class="b-map" id="subBtnMouseToggle">미지원 (내부 전환)</div>
             </div>
             <div class="btn-card" data-btn="key_menu">
-              <div class="b-name">전구 / 메뉴</div>
+              <div class="b-name" data-btn-name="key_menu">전구 / 메뉴</div>
               <div class="b-map" data-summary="key_menu">원본 유지</div>
             </div>
           </div>
 
           <div class="remote-row cols-3">
             <div class="btn-card" data-btn="key_pgup">
-              <div class="b-name">PgUp</div>
+              <div class="b-name" data-btn-name="key_pgup">PgUp</div>
               <div class="b-map" data-summary="key_pgup">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="consumer_play_pause">
-              <div class="b-name">재생 / 일시정지</div>
+              <div class="b-name" data-btn-name="consumer_play_pause">재생 / 일시정지</div>
               <div class="b-map" data-summary="consumer_play_pause">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="key_pgdn">
-              <div class="b-name">PgDn</div>
+              <div class="b-name" data-btn-name="key_pgdn">PgDn</div>
               <div class="b-map" data-summary="key_pgdn">원본 유지</div>
             </div>
           </div>
 
           <div class="remote-row cols-2">
             <div class="btn-card" data-btn="consumer_back_long">
-              <div class="b-name">뒤로가기 (길게 · Home)</div>
+              <div class="b-name" data-btn-name="consumer_back_long">뒤로가기 (길게 · Home)</div>
               <div class="b-map" data-summary="consumer_back_long">원본 유지</div>
             </div>
             <div class="btn-card" data-btn="key_del">
-              <div class="b-name">DEL / Backspace</div>
+              <div class="b-name" data-btn-name="key_del">DEL / Backspace</div>
               <div class="b-map" data-summary="key_del">원본 유지</div>
             </div>
           </div>
 
           <div class="section-sub">
-            <h4>자이로 마우스 ON 모드 버튼 (MI_03&amp;COL01)</h4>
+            <h4 id="gyroSectionTitle">자이로 마우스 ON 모드 버튼 (MI_03&amp;COL01)</h4>
             <div class="remote-row cols-2" style="margin-bottom:0;">
               <div class="btn-card" data-btn="mouse_left">
-                <div class="b-name">OK (자이로 ON 좌클릭)</div>
+                <div class="b-name" data-btn-name="mouse_left">OK (자이로 ON 좌클릭)</div>
                 <div class="b-map" data-summary="mouse_left">원본 유지</div>
               </div>
               <div class="btn-card" data-btn="mouse_right">
-                <div class="b-name">뒤로가기 (자이로 ON 우클릭)</div>
+                <div class="b-name" data-btn-name="mouse_right">뒤로가기 (자이로 ON 우클릭)</div>
                 <div class="b-map" data-summary="mouse_right">원본 유지</div>
               </div>
             </div>
@@ -620,7 +652,7 @@
         </div>
 
         <div class="section-sub">
-          <h4>하드웨어 미지원 버튼 안내</h4>
+          <h4 id="unsupportedSectionTitle">하드웨어 미지원 버튼 안내</h4>
           <div class="unsupported-list" id="unsupportedList"></div>
         </div>
       </div>
@@ -671,7 +703,7 @@
   <section class="tab-pane" id="tab-profiles">
     <div class="two-col">
       <div class="card">
-        <div class="card-title"><span>프로필 관리</span></div>
+        <div class="card-title"><span id="profileMgmtTitle">프로필 관리</span></div>
         <div class="list-box" id="profileList"></div>
         <div class="field-row">
           <input type="text" id="newProfileName" placeholder="새 프로필 이름 (예: 유튜브, OTT)" style="flex:1;">
@@ -683,11 +715,11 @@
           <button class="btn" id="btnDuplicateProfile">복제</button>
         </div>
         <div class="section-sub">
-          <h4>설정 내보내기 / 가져오기 (JSON)</h4>
+          <h4 id="exportImportTitle">설정 내보내기 / 가져오기 (JSON)</h4>
           <div class="field-row">
             <button class="btn" id="btnExportJson">JSON 파일 내보내기</button>
             <label class="btn" style="display:inline-block;">
-              JSON 파일 가져오기
+              <span id="lblImportJson">JSON 파일 가져오기</span>
               <input type="file" id="fileImportJson" accept=".json,application/json" style="display:none;">
             </label>
           </div>
@@ -696,8 +728,8 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>대상 장치 VID/PID 목록</span></div>
-        <div class="hint" style="margin-bottom:10px;">
+        <div class="card-title"><span id="targetDevicesTitle">대상 장치 VID/PID 목록</span></div>
+        <div class="hint" id="targetDevicesHint" style="margin-bottom:10px;">
           USB(<span class="mono">vid_1915&amp;pid_1025</span>) 및 BLE(<span class="mono">vid&amp;01620a_pid&amp;0407</span> 등 prefix 포함 시 하위 16비트 자동 추출) 형식을 모두 지원합니다.
         </div>
         <div class="list-box" id="targetList"></div>
@@ -707,8 +739,8 @@
           <button class="btn primary" id="btnAddTarget">장치 추가</button>
         </div>
         <div class="section-sub">
-          <h4>기타 안내</h4>
-          <div class="hint">
+          <h4 id="notesTitle">기타 안내</h4>
+          <div class="hint" id="notesBody">
             • 관리자 권한으로 실행 중인 앱(예: 작업 관리자, 일부 게임)은 Windows UIPI 정책에 의해 일반 권한 앱의 키 주입이 제한될 수 있습니다.<br>
             • 일시 정지 중에는 모든 입력이 리매핑 없이 100% 원본 통과됩니다.
           </div>
@@ -721,11 +753,11 @@
   <section class="tab-pane" id="tab-monitor">
     <div class="card" style="margin-bottom:16px;">
       <div class="card-title">
-        <span>연결된 입력 장치 현황</span>
+        <span id="devicesStatusTitle">연결된 입력 장치 현황</span>
         <div style="display:flex;gap:8px;align-items:center;">
           <label class="hint" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;">
             <input type="checkbox" id="chkOnlyTargetDevs" checked>
-            <span>대상 장치만 보기</span>
+            <span id="lblOnlyTargetDevs">대상 장치만 보기</span>
           </label>
           <button class="btn" id="btnRefreshDevices">새로고침</button>
         </div>
@@ -734,13 +766,13 @@
         <table>
           <thead>
             <tr>
-              <th>상태</th>
-              <th>전송</th>
-              <th>유형</th>
-              <th>VID:PID</th>
-              <th>인터페이스</th>
-              <th>Usage</th>
-              <th>디바이스 경로</th>
+              <th id="thDevStatus">상태</th>
+              <th id="thDevTransport">전송</th>
+              <th id="thDevType">유형</th>
+              <th id="thDevVidPid">VID:PID</th>
+              <th id="thDevInterface">인터페이스</th>
+              <th id="thDevUsage">Usage</th>
+              <th id="thDevPath">디바이스 경로</th>
             </tr>
           </thead>
           <tbody id="deviceTableBody"></tbody>
@@ -750,11 +782,11 @@
 
     <div class="card">
       <div class="card-title">
-        <span>실시간 HID / 입력 이벤트 로그</span>
+        <span id="eventLogTitle">실시간 HID / 입력 이벤트 로그</span>
         <div style="display:flex;gap:8px;align-items:center;">
           <label class="hint" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;">
             <input type="checkbox" id="chkAutoScrollEvents" checked>
-            <span>최신 상단 표시</span>
+            <span id="lblAutoScrollEvents">최신 상단 표시</span>
           </label>
           <button class="btn" id="btnClearEvents">로그 지우기</button>
         </div>
@@ -763,12 +795,12 @@
         <table>
           <thead>
             <tr>
-              <th>시각</th>
-              <th>채널</th>
-              <th>Raw / VK</th>
-              <th>버튼</th>
-              <th>대상 여부</th>
-              <th>적용된 액션</th>
+              <th id="thEvTime">시각</th>
+              <th id="thEvChannel">채널</th>
+              <th id="thEvRaw">Raw / VK</th>
+              <th id="thEvButton">버튼</th>
+              <th id="thEvTarget">대상 여부</th>
+              <th id="thEvAction">적용된 액션</th>
             </tr>
           </thead>
           <tbody id="eventTableBody"></tbody>
@@ -798,30 +830,397 @@ const SPECIAL_KEYS = [
 ];
 
 const KEY_OPTION_LABELS = {
-  "Hangul": "Hangul (한/영)",
-  "Hanja": "Hanja (한자)"
+  ko: { "Hangul": "Hangul (한/영)", "Hanja": "Hanja (한자)" },
+  en: { "Hangul": "Hangul (KOR/ENG)", "Hanja": "Hanja (Chinese)" }
 };
 
-const MOUSE_OPTIONS = [
-  ["left_click", "마우스 좌클릭"],
-  ["right_click", "마우스 우클릭"],
-  ["middle_click", "마우스 중클릭"],
-  ["xbutton1", "마우스 뒤로 (X1)"],
-  ["xbutton2", "마우스 앞으로 (X2)"],
-  ["wheel_up", "마우스 휠 위"],
-  ["wheel_down", "마우스 휠 아래"]
-];
+const MOUSE_OPTIONS = {
+  ko: [
+    ["left_click", "마우스 좌클릭"],
+    ["right_click", "마우스 우클릭"],
+    ["middle_click", "마우스 중클릭"],
+    ["xbutton1", "마우스 뒤로 (X1)"],
+    ["xbutton2", "마우스 앞으로 (X2)"],
+    ["wheel_up", "마우스 휠 위"],
+    ["wheel_down", "마우스 휠 아래"]
+  ],
+  en: [
+    ["left_click", "Left Click"],
+    ["right_click", "Right Click"],
+    ["middle_click", "Middle Click"],
+    ["xbutton1", "Back (XButton1)"],
+    ["xbutton2", "Forward (XButton2)"],
+    ["wheel_up", "Scroll Wheel Up"],
+    ["wheel_down", "Scroll Wheel Down"]
+  ]
+};
 
-const MEDIA_OPTIONS = [
-  ["play_pause", "재생 / 일시정지"],
-  ["prev_track", "이전 트랙"],
-  ["next_track", "다음 트랙"],
-  ["stop", "정지"],
-  ["volume_up", "볼륨 +"],
-  ["volume_down", "볼륨 -"],
-  ["mute", "음소거"]
-];
+const MEDIA_OPTIONS = {
+  ko: [
+    ["play_pause", "재생 / 일시정지"],
+    ["prev_track", "이전 트랙"],
+    ["next_track", "다음 트랙"],
+    ["stop", "정지"],
+    ["volume_up", "볼륨 +"],
+    ["volume_down", "볼륨 -"],
+    ["mute", "음소거"]
+  ],
+  en: [
+    ["play_pause", "Play / Pause"],
+    ["prev_track", "Previous Track"],
+    ["next_track", "Next Track"],
+    ["stop", "Stop"],
+    ["volume_up", "Volume +"],
+    ["volume_down", "Volume -"],
+    ["mute", "Mute"]
+  ]
+};
 
+const REMOTE_BUTTON_LABELS = {
+  ko: {
+    consumer_mic: "마이크",
+    consumer_vol_down: "볼륨 -",
+    consumer_mute: "음소거",
+    consumer_vol_up: "볼륨 +",
+    key_up: "↑",
+    key_left: "←",
+    consumer_ok: "OK (자이로 OFF)",
+    key_right: "→",
+    key_down: "↓",
+    consumer_back_short: "뒤로가기 (짧게)",
+    key_menu: "전구 / 메뉴",
+    key_pgup: "PgUp",
+    consumer_play_pause: "재생 / 일시정지",
+    key_pgdn: "PgDn",
+    consumer_back_long: "뒤로가기 (길게 · Home)",
+    key_del: "DEL / Backspace",
+    mouse_left: "OK (자이로 ON 좌클릭)",
+    mouse_right: "뒤로가기 (자이로 ON 우클릭)"
+  },
+  en: {
+    consumer_mic: "Mic (2.4G / BLE)",
+    consumer_vol_down: "Vol -",
+    consumer_mute: "Mute",
+    consumer_vol_up: "Vol +",
+    key_up: "↑",
+    key_left: "←",
+    consumer_ok: "OK (Gyro OFF)",
+    key_right: "→",
+    key_down: "↓",
+    consumer_back_short: "Back (Short)",
+    key_menu: "Light / Menu",
+    key_pgup: "PgUp",
+    consumer_play_pause: "Play / Pause",
+    key_pgdn: "PgDn",
+    consumer_back_long: "Back (Long · Home)",
+    key_del: "DEL / Backspace",
+    mouse_left: "OK (Gyro ON · Left)",
+    mouse_right: "Back (Gyro ON · Right)"
+  }
+};
+
+const I18N = {
+  ko: {
+    pageTitle: "G10S Remapper — 리모컨 버튼 리매퍼",
+    brandSub: "G10S Pro BT 2.4G 무드라이버 버튼 리매퍼 · 기본 전 키 100% 원본 유지",
+    checkingDevices: "장치 확인 중...",
+    connectedFmt: (n) => `어댑터 연결됨 (${n}개 인터페이스)`,
+    noTargetDevice: "대상 장치 미감지",
+    mappingCountFmt: (n) => `매핑 ${n}개`,
+    profileOptionFmt: (name) => `프로필: ${name}`,
+    profileSelectTitle: "활성 프로필",
+    pauseBtn: "일시 정지",
+    resumeBtn: "일시 정지 해제",
+    autostartLabel: "Windows 시작 시 자동 실행",
+    tabRemap: "버튼 리매핑",
+    tabProfiles: "프로필 및 설정",
+    tabMonitor: "실시간 신호 모니터",
+    remotePanelTitle: "리모컨 버튼 배치",
+    learnBtnIdle: "리모컨 버튼 감지",
+    learnBtnActive: "감지 중...",
+    learnBtnTitle: "켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다",
+    resetAllBtn: "전체 원본 복구",
+    resetAllTitle: "현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구",
+    remotePassthroughHint: "초기 상태는 모든 키가 <strong>원본 유지</strong>입니다. 버튼을 눌러 원하는 동작을 지정한 항목만 가로챕니다.",
+    hwPowerName: "전원 (IR)",
+    hwPowerSub: "미지원 (IR 전용)",
+    hwPowerTitle: "적외선(IR) 신호 전용",
+    hwMouseToggleName: "마우스 토글",
+    hwMouseToggleSub: "미지원 (내부 전환)",
+    hwMouseToggleTitle: "리모컨 내부 마우스 모드 전환용",
+    gyroSectionTitle: "자이로 마우스 ON 모드 버튼 (MI_03&COL01)",
+    unsupportedSectionTitle: "하드웨어 미지원 버튼 안내",
+    editorTitle: "버튼 액션 설정",
+    editorDirty: "미저장 변경",
+    editorCurrentFmt: (s) => `현재 적용: ${s}`,
+    metaDescPlaceholder: "왼쪽에서 설정할 리모컨 버튼을 선택하세요.",
+    kindPassthrough: "원본 유지",
+    kindShortcut: "키보드 단축키",
+    kindMouse: "마우스 동작",
+    kindMedia: "미디어 키",
+    kindLaunch: "프로그램/명령 실행",
+    kindBlock: "입력 차단 (무시)",
+    btnRevertOne: "이 버튼 원본 유지로 복구",
+    btnTestAction: "동작 테스트",
+    btnTestActionTitle: "현재 편집 중인 동작을 즉시 한 번 시험 실행합니다",
+    btnSaveAction: "저장 및 즉시 적용 (Ctrl+S)",
+    btnSaveActionTitle: "단축키 Ctrl+S",
+    passthroughShort: "원본 유지",
+    blockShort: "입력 차단",
+    launchPrefix: "실행: ",
+    passthroughTitle: "원본 유지 (기본값)",
+    passthroughDescHtml: "이 버튼은 리모컨의 원래 하드웨어 입력을 수정하지 않고 그대로 Windows에 전달합니다.<br>일반 키보드/마우스와 동일하게 0ms 즉시 통과됩니다.",
+    blockTitle: "입력 차단 (무시)",
+    blockDescHtml: "대상 리모컨에서 이 버튼을 눌렀을 때만 입력을 삼켜 아무 동작도 실행되지 않게 합니다.<br>일반 키보드·마우스의 동일 키에는 영향을 주지 않습니다.",
+    recTitleActive: "키보드 단축키 녹화 중... 원하는 키 조합을 누르세요 (Esc 취소)",
+    recTitleIdle: "실시간 키 조합 녹화",
+    recHintActive: "녹화 중에는 리매핑이 일시 중단됩니다.",
+    recHintIdle: "버튼을 누른 뒤 한/영·한자·문장부호 포함 원하는 단축키를 직접 누르면 자동 입력됩니다.",
+    recBtnStop: "녹화 중지",
+    recBtnStart: "단축키 녹화",
+    lblModifiers: "보조키",
+    lblMainKey: "주 키 (수동 선택)",
+    placeholderCustomKey: "직접 입력 (예: F15, A, VK_0x7C)",
+    lblMouseAction: "마우스 동작",
+    lblMediaKey: "미디어 키",
+    lblLaunchPath: "실행 경로",
+    placeholderLaunchPath: "예: C:\\Windows\\notepad.exe 또는 wt.exe",
+    lblLaunchArgs: "인자 (선택)",
+    placeholderLaunchArgs: "예: --incognito",
+    lblQuickPresets: "빠른 예시",
+    presetNotepad: "메모장",
+    presetCalc: "계산기",
+    presetTaskmgr: "작업 관리자",
+    profileMgmtTitle: "프로필 관리",
+    profileActivePill: "활성",
+    profileSwitchBtn: "전환",
+    profileDeleteBtn: "삭제",
+    newProfilePlaceholder: "새 프로필 이름 (예: 유튜브, OTT)",
+    addProfileBtn: "프로필 추가",
+    renameProfilePlaceholder: "선택/현재 프로필 새 이름",
+    renameProfileBtn: "이름 변경",
+    duplicateProfileBtn: "복제",
+    duplicateSuffix: " 복사본",
+    exportImportTitle: "설정 내보내기 / 가져오기 (JSON)",
+    exportJsonBtn: "JSON 파일 내보내기",
+    importJsonBtn: "JSON 파일 가져오기",
+    configPathFmt: (p) => `저장 위치: ${p} (저장 즉시 엔진에 핫리로드됩니다)`,
+    inMemoryPath: "(메모리 모드)",
+    targetDevicesTitle: "대상 장치 VID/PID 목록",
+    targetDevicesHintHtml: 'USB(<span class="mono">vid_1915&amp;pid_1025</span>) 및 BLE(<span class="mono">vid&amp;01620a_pid&amp;0407</span> 등 prefix 포함 시 하위 16비트 자동 추출) 형식을 모두 지원합니다.',
+    defaultPill: "기본",
+    newVidPidPlaceholder: "VID:PID (예: 1915:1025)",
+    newVidLabelPlaceholder: "별칭 (예: G10S Pro BLE)",
+    addTargetBtn: "장치 추가",
+    defaultCustomLabel: "사용자 지정 장치",
+    notesTitle: "기타 안내",
+    notesBodyHtml: "• 관리자 권한으로 실행 중인 앱(예: 작업 관리자, 일부 게임)은 Windows UIPI 정책에 의해 일반 권한 앱의 키 주입이 제한될 수 있습니다.<br>• 일시 정지 중에는 모든 입력이 리매핑 없이 100% 원본 통과됩니다.",
+    devicesStatusTitle: "연결된 입력 장치 현황",
+    onlyTargetDevs: "대상 장치만 보기",
+    refreshBtn: "새로고침",
+    thDevStatus: "상태",
+    thDevTransport: "전송",
+    thDevType: "유형",
+    thDevVidPid: "VID:PID",
+    thDevInterface: "인터페이스",
+    thDevUsage: "Usage",
+    thDevPath: "디바이스 경로",
+    noDevicesMsg: "표시할 장치가 없습니다.",
+    badgeMatch: "일치",
+    badgeTarget: "대상",
+    badgeOther: "기타",
+    eventLogTitle: "실시간 HID / 입력 이벤트 로그",
+    autoScrollEvents: "최신 상단 표시",
+    clearEventsBtn: "로그 지우기",
+    thEvTime: "시각",
+    thEvChannel: "채널",
+    thEvRaw: "Raw / VK",
+    thEvButton: "버튼",
+    thEvTarget: "대상 여부",
+    thEvAction: "적용된 액션",
+    toastReqFailFmt: (s) => `요청 실패 (${s})`,
+    toastRecCancelled: "단축키 녹화를 취소했습니다",
+    toastRecDoneFmt: (s) => `녹화 완료: ${s}`,
+    toastProfileSwitched: "프로필을 전환했습니다",
+    toastProfileSwitchedNameFmt: (n) => `프로필 전환: ${n}`,
+    toastProfileDeleted: "프로필을 삭제했습니다",
+    toastTargetRemoved: "대상 장치를 제거했습니다",
+    toastDetectedFmt: (lbl) => `감지됨: ${lbl}`,
+    toastSaved: "저장 및 즉시 적용했습니다",
+    toastTestExecuted: "테스트 실행됨",
+    toastRevertedOne: "원본 유지로 복구했습니다",
+    toastResetAll: "현재 프로필의 모든 버튼을 원본 유지로 복구했습니다",
+    toastLearnStarted: "리모컨 버튼을 누르면 자동으로 선택됩니다",
+    toastPaused: "리매핑 일시 정지 (100% 원본 통과)",
+    toastResumed: "리매핑 재개됨",
+    toastAutostartOn: "Windows 시작 시 자동 실행 등록됨",
+    toastAutostartOff: "자동 실행 해제됨",
+    toastEnterProfileName: "프로필 이름을 입력하세요",
+    toastDuplicateProfile: "이미 있는 프로필 이름입니다",
+    toastProfileAddedFmt: (n) => `새 프로필 추가: ${n}`,
+    toastEnterNewName: "새 이름을 입력하세요",
+    toastProfileRenamed: "프로필 이름 변경 완료",
+    toastProfileDuplicatedFmt: (n) => `프로필 복제: ${n}`,
+    toastExported: "JSON 설정을 내보냈습니다",
+    toastImported: "설정을 가져와 즉시 적용했습니다",
+    toastImportFailedFmt: (m) => `가져오기 실패: ${m}`,
+    toastEnterVidPid: "VID:PID를 입력하세요 (예: 1915:1025)",
+    toastTargetAdded: "대상 장치 추가됨",
+    toastInitFailFmt: (m) => `초기 로드 실패: ${m}`,
+    toastLangSwitched: "언어를 한국어로 전환했습니다"
+  },
+  en: {
+    pageTitle: "G10S Remapper — Remote Button Remapper",
+    brandSub: "Driverless G10S Pro BT 2.4G/BLE Remapper · 100% Passthrough by Default",
+    checkingDevices: "Checking devices...",
+    connectedFmt: (n) => `Adapter Connected (${n} interfaces)`,
+    noTargetDevice: "No Target Device",
+    mappingCountFmt: (n) => n === 1 ? "1 Mapping" : `${n} Mappings`,
+    profileOptionFmt: (name) => `Profile: ${name}`,
+    profileSelectTitle: "Active Profile",
+    pauseBtn: "Pause",
+    resumeBtn: "Resume",
+    autostartLabel: "Start with Windows",
+    tabRemap: "Button Remapping",
+    tabProfiles: "Profiles & Settings",
+    tabMonitor: "Live Input Monitor",
+    remotePanelTitle: "Remote Button Layout",
+    learnBtnIdle: "Detect Button",
+    learnBtnActive: "Listening...",
+    learnBtnTitle: "Turn on and press any remote button to select it automatically",
+    resetAllBtn: "Reset All",
+    resetAllTitle: "Clear all mappings in the active profile and revert to passthrough",
+    remotePassthroughHint: "All buttons stay <strong>Passthrough</strong> by default. Only buttons you explicitly remap are intercepted.",
+    hwPowerName: "Power (IR)",
+    hwPowerSub: "Unsupported (IR Only)",
+    hwPowerTitle: "Infrared (IR) signal only",
+    hwMouseToggleName: "Mouse Gyro",
+    hwMouseToggleSub: "Unsupported (Internal)",
+    hwMouseToggleTitle: "Toggles air-mouse mode internally on the remote",
+    gyroSectionTitle: "Gyro Mouse ON Mode Buttons (MI_03&COL01)",
+    unsupportedSectionTitle: "Hardware-Unsupported Buttons",
+    editorTitle: "Button Action Editor",
+    editorDirty: "Unsaved Changes",
+    editorCurrentFmt: (s) => `Active: ${s}`,
+    metaDescPlaceholder: "Select a remote button on the left to configure its action.",
+    kindPassthrough: "Passthrough",
+    kindShortcut: "Key Shortcut",
+    kindMouse: "Mouse Action",
+    kindMedia: "Media Key",
+    kindLaunch: "Launch App",
+    kindBlock: "Block (Ignore)",
+    btnRevertOne: "Revert to Passthrough",
+    btnTestAction: "Test Action",
+    btnTestActionTitle: "Execute the current draft action once for testing",
+    btnSaveAction: "Save & Apply (Ctrl+S)",
+    btnSaveActionTitle: "Shortcut: Ctrl+S",
+    passthroughShort: "Passthrough",
+    blockShort: "Blocked",
+    launchPrefix: "Launch: ",
+    passthroughTitle: "Passthrough (Default)",
+    passthroughDescHtml: "Passes the remote's native hardware input directly to Windows without modification.<br>Zero-latency 0ms bypass identical to a standard keyboard or mouse.",
+    blockTitle: "Block Input (Ignore)",
+    blockDescHtml: "Swallows this button press only when sent by the target remote so nothing happens.<br>Does not affect the same key on your regular keyboard or mouse.",
+    recTitleActive: "Recording keyboard shortcut... Press desired keys (Esc to cancel)",
+    recTitleIdle: "Live Shortcut Recorder",
+    recHintActive: "Remapping is temporarily paused while recording.",
+    recHintIdle: "Click Record and press any key combo (including Hangul/Hanja & punctuation) to capture it automatically.",
+    recBtnStop: "Stop Recording",
+    recBtnStart: "Record Shortcut",
+    lblModifiers: "Modifiers",
+    lblMainKey: "Main Key (Manual)",
+    placeholderCustomKey: "Custom key (e.g. F15, A, VK_0x7C)",
+    lblMouseAction: "Mouse Action",
+    lblMediaKey: "Media Key",
+    lblLaunchPath: "Program Path",
+    placeholderLaunchPath: "e.g. C:\\Windows\\notepad.exe or wt.exe",
+    lblLaunchArgs: "Arguments (Optional)",
+    placeholderLaunchArgs: "e.g. --incognito",
+    lblQuickPresets: "Quick Presets",
+    presetNotepad: "Notepad",
+    presetCalc: "Calculator",
+    presetTaskmgr: "Task Manager",
+    profileMgmtTitle: "Profile Management",
+    profileActivePill: "Active",
+    profileSwitchBtn: "Switch",
+    profileDeleteBtn: "Delete",
+    newProfilePlaceholder: "New profile name (e.g. YouTube, HTPC)",
+    addProfileBtn: "Add Profile",
+    renameProfilePlaceholder: "New name for active profile",
+    renameProfileBtn: "Rename",
+    duplicateProfileBtn: "Duplicate",
+    duplicateSuffix: " Copy",
+    exportImportTitle: "Export / Import Settings (JSON)",
+    exportJsonBtn: "Export JSON File",
+    importJsonBtn: "Import JSON File",
+    configPathFmt: (p) => `Config file: ${p} (Hot-reloads immediately on save)`,
+    inMemoryPath: "(In-memory mode)",
+    targetDevicesTitle: "Target Device VID/PID List",
+    targetDevicesHintHtml: 'Supports both USB (<span class="mono">vid_1915&amp;pid_1025</span>) and BLE (<span class="mono">vid&amp;01620a_pid&amp;0407</span> — extracts lower 16-bit hex automatically).',
+    defaultPill: "Default",
+    newVidPidPlaceholder: "VID:PID (e.g. 1915:1025)",
+    newVidLabelPlaceholder: "Label (e.g. G10S Pro BLE)",
+    addTargetBtn: "Add Device",
+    defaultCustomLabel: "Custom Device",
+    notesTitle: "Notes",
+    notesBodyHtml: "• Elevated windows (e.g. Task Manager, some games) may ignore keystrokes injected by a non-elevated process due to Windows UIPI.<br>• While paused, 100% of remote inputs pass through untouched.",
+    devicesStatusTitle: "Connected Raw Input Devices",
+    onlyTargetDevs: "Target devices only",
+    refreshBtn: "Refresh",
+    thDevStatus: "Status",
+    thDevTransport: "Transport",
+    thDevType: "Type",
+    thDevVidPid: "VID:PID",
+    thDevInterface: "Interface",
+    thDevUsage: "Usage",
+    thDevPath: "Device Path",
+    noDevicesMsg: "No matching devices to display.",
+    badgeMatch: "Match",
+    badgeTarget: "Target",
+    badgeOther: "Other",
+    eventLogTitle: "Live HID / Raw Input Event Log",
+    autoScrollEvents: "Newest on top",
+    clearEventsBtn: "Clear Log",
+    thEvTime: "Timestamp",
+    thEvChannel: "Channel",
+    thEvRaw: "Raw / VK",
+    thEvButton: "Button",
+    thEvTarget: "Target",
+    thEvAction: "Applied Action",
+    toastReqFailFmt: (s) => `Request failed (${s})`,
+    toastRecCancelled: "Shortcut recording cancelled",
+    toastRecDoneFmt: (s) => `Recorded: ${s}`,
+    toastProfileSwitched: "Switched profile",
+    toastProfileSwitchedNameFmt: (n) => `Profile switched: ${n}`,
+    toastProfileDeleted: "Deleted profile",
+    toastTargetRemoved: "Removed target device",
+    toastDetectedFmt: (lbl) => `Detected: ${lbl}`,
+    toastSaved: "Saved and applied immediately",
+    toastTestExecuted: "Test action executed",
+    toastRevertedOne: "Reverted button to Passthrough",
+    toastResetAll: "Reset all buttons in active profile to Passthrough",
+    toastLearnStarted: "Press any remote button to select it automatically",
+    toastPaused: "Remapping paused (100% passthrough)",
+    toastResumed: "Remapping resumed",
+    toastAutostartOn: "Enabled Start with Windows",
+    toastAutostartOff: "Disabled Start with Windows",
+    toastEnterProfileName: "Please enter a profile name",
+    toastDuplicateProfile: "Profile name already exists",
+    toastProfileAddedFmt: (n) => `Added profile: ${n}`,
+    toastEnterNewName: "Please enter a new name",
+    toastProfileRenamed: "Renamed profile",
+    toastProfileDuplicatedFmt: (n) => `Duplicated profile: ${n}`,
+    toastExported: "Exported config JSON",
+    toastImported: "Imported config and applied immediately",
+    toastImportFailedFmt: (m) => `Import failed: ${m}`,
+    toastEnterVidPid: "Please enter VID:PID (e.g. 1915:1025)",
+    toastTargetAdded: "Added target device",
+    toastInitFailFmt: (m) => `Initial load failed: ${m}`,
+    toastLangSwitched: "Switched language to English"
+  }
+};
+
+let currentLang = "ko";
 let appStatus = null;
 let config = null;
 let buttonsMeta = [];
@@ -834,7 +1233,202 @@ let lastDetectedSeq = 0;
 let stateVersion = 0;
 let longPollRunning = false;
 let longPollController = null;
+let lastDevicesRes = null;
 const recentEvents = [];
+
+function t() {
+  return I18N[currentLang] || I18N.ko;
+}
+
+function getButtonLabel(meta) {
+  if (!meta) return "-";
+  return currentLang === "en" ? (meta.label_en || meta.label) : meta.label;
+}
+
+function getButtonChannel(meta) {
+  if (!meta) return "-";
+  return currentLang === "en" ? (meta.channel_en || meta.channel) : meta.channel;
+}
+
+function getButtonDesc(meta) {
+  if (!meta) return "";
+  return currentLang === "en" ? (meta.description_en || meta.description) : meta.description;
+}
+
+function translateEventChannel(ch) {
+  if (currentLang !== "en") return ch;
+  const map = {
+    "Consumer (미번역)": "Consumer (Raw HID)",
+    "Consumer (VK 번역)": "Consumer (VK)",
+    "Consumer (VK)": "Consumer (VK)",
+    "GUI 테스트": "GUI Test"
+  };
+  return map[ch] || ch;
+}
+
+function translateEventAction(actStr) {
+  if (currentLang !== "en" || !actStr) return actStr;
+  if (actStr.startsWith("[테스트] ")) return "[Test] " + translateEventAction(actStr.slice(6));
+  if (actStr.startsWith("[테스트 오류] ")) return "[Test Error] " + actStr.slice(9);
+  if (actStr.startsWith("단축키: ")) return "Shortcut: " + actStr.slice(5);
+  if (actStr.startsWith("실행: ")) return "Launch: " + actStr.slice(4);
+  if (actStr.startsWith("실행 오류: ")) return "Launch Error: " + actStr.slice(7);
+  const exactMap = {
+    "원본 유지": "Passthrough",
+    "입력 차단 (무시)": "Block Input (Ignore)",
+    "버튼 감지됨": "Button Detected",
+    "일시 정지 (원본 통과)": "Paused (Passthrough)",
+    "일시 정지 (무시)": "Paused (Ignored)",
+    "단축키 녹화 중 (무시)": "Recording Shortcut (Ignored)",
+    "마우스 좌클릭": "Left Click",
+    "마우스 우클릭": "Right Click",
+    "마우스 중클릭": "Middle Click",
+    "마우스 뒤로 (X1)": "Back (XButton1)",
+    "마우스 앞으로 (X2)": "Forward (XButton2)",
+    "마우스 휠 위": "Scroll Wheel Up",
+    "마우스 휠 아래": "Scroll Wheel Down",
+    "미디어 재생/일시정지": "Play / Pause",
+    "이전 트랙": "Previous Track",
+    "다음 트랙": "Next Track",
+    "미디어 정지": "Stop",
+    "볼륨 +": "Volume +",
+    "볼륨 -": "Volume -",
+    "음소거": "Mute"
+  };
+  return exactMap[actStr] || actStr;
+}
+
+function applyStaticTranslations() {
+  const s = t();
+  document.documentElement.lang = currentLang;
+  document.title = s.pageTitle;
+  document.getElementById("brandSub").textContent = s.brandSub;
+  document.getElementById("topProfileSelect").title = s.profileSelectTitle;
+  document.getElementById("lblAutostart").textContent = s.autostartLabel;
+  document.getElementById("btnLangKo").classList.toggle("active", currentLang === "ko");
+  document.getElementById("btnLangEn").classList.toggle("active", currentLang === "en");
+
+  document.getElementById("tabBtnRemap").textContent = s.tabRemap;
+  document.getElementById("tabBtnProfiles").textContent = s.tabProfiles;
+  document.getElementById("tabBtnMonitor").textContent = s.tabMonitor;
+
+  document.getElementById("remotePanelTitle").textContent = s.remotePanelTitle;
+  document.getElementById("btnResetProfile").textContent = s.resetAllBtn;
+  document.getElementById("btnResetProfile").title = s.resetAllTitle;
+  document.getElementById("remotePassthroughHint").innerHTML = s.remotePassthroughHint;
+
+  document.getElementById("hwBtnPower").title = s.hwPowerTitle;
+  document.getElementById("lblBtnPower").textContent = s.hwPowerName;
+  document.getElementById("subBtnPower").textContent = s.hwPowerSub;
+  document.getElementById("hwBtnMouseToggle").title = s.hwMouseToggleTitle;
+  document.getElementById("lblBtnMouseToggle").textContent = s.hwMouseToggleName;
+  document.getElementById("subBtnMouseToggle").textContent = s.hwMouseToggleSub;
+  document.getElementById("gyroSectionTitle").textContent = s.gyroSectionTitle;
+  document.getElementById("unsupportedSectionTitle").textContent = s.unsupportedSectionTitle;
+
+  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
+  document.querySelectorAll("[data-btn-name]").forEach(el => {
+    const key = el.getAttribute("data-btn-name");
+    if (btnNames[key]) el.textContent = btnNames[key];
+  });
+
+  document.getElementById("editorTitle").textContent = s.editorTitle;
+  document.getElementById("editorDirtyBadge").textContent = s.editorDirty;
+  const kindMap = {
+    passthrough: s.kindPassthrough,
+    shortcut: s.kindShortcut,
+    mouse: s.kindMouse,
+    media: s.kindMedia,
+    launch: s.kindLaunch,
+    block: s.kindBlock
+  };
+  document.querySelectorAll(".kind-btn").forEach(btn => {
+    const k = btn.getAttribute("data-kind");
+    if (kindMap[k]) btn.textContent = kindMap[k];
+  });
+  document.getElementById("btnRevertOne").textContent = s.btnRevertOne;
+  document.getElementById("btnTestAction").textContent = s.btnTestAction;
+  document.getElementById("btnTestAction").title = s.btnTestActionTitle;
+  document.getElementById("btnSaveAction").textContent = s.btnSaveAction;
+  document.getElementById("btnSaveAction").title = s.btnSaveActionTitle;
+
+  document.getElementById("profileMgmtTitle").textContent = s.profileMgmtTitle;
+  document.getElementById("newProfileName").placeholder = s.newProfilePlaceholder;
+  document.getElementById("btnAddProfile").textContent = s.addProfileBtn;
+  document.getElementById("renameProfileInput").placeholder = s.renameProfilePlaceholder;
+  document.getElementById("btnRenameProfile").textContent = s.renameProfileBtn;
+  document.getElementById("btnDuplicateProfile").textContent = s.duplicateProfileBtn;
+  document.getElementById("exportImportTitle").textContent = s.exportImportTitle;
+  document.getElementById("btnExportJson").textContent = s.exportJsonBtn;
+  document.getElementById("lblImportJson").textContent = s.importJsonBtn;
+
+  document.getElementById("targetDevicesTitle").textContent = s.targetDevicesTitle;
+  document.getElementById("targetDevicesHint").innerHTML = s.targetDevicesHintHtml;
+  document.getElementById("newVidPid").placeholder = s.newVidPidPlaceholder;
+  document.getElementById("newVidLabel").placeholder = s.newVidLabelPlaceholder;
+  document.getElementById("btnAddTarget").textContent = s.addTargetBtn;
+  document.getElementById("notesTitle").textContent = s.notesTitle;
+  document.getElementById("notesBody").innerHTML = s.notesBodyHtml;
+
+  document.getElementById("devicesStatusTitle").textContent = s.devicesStatusTitle;
+  document.getElementById("lblOnlyTargetDevs").textContent = s.onlyTargetDevs;
+  document.getElementById("btnRefreshDevices").textContent = s.refreshBtn;
+  document.getElementById("thDevStatus").textContent = s.thDevStatus;
+  document.getElementById("thDevTransport").textContent = s.thDevTransport;
+  document.getElementById("thDevType").textContent = s.thDevType;
+  document.getElementById("thDevVidPid").textContent = s.thDevVidPid;
+  document.getElementById("thDevInterface").textContent = s.thDevInterface;
+  document.getElementById("thDevUsage").textContent = s.thDevUsage;
+  document.getElementById("thDevPath").textContent = s.thDevPath;
+
+  document.getElementById("eventLogTitle").textContent = s.eventLogTitle;
+  document.getElementById("lblAutoScrollEvents").textContent = s.autoScrollEvents;
+  document.getElementById("btnClearEvents").textContent = s.clearEventsBtn;
+  document.getElementById("thEvTime").textContent = s.thEvTime;
+  document.getElementById("thEvChannel").textContent = s.thEvChannel;
+  document.getElementById("thEvRaw").textContent = s.thEvRaw;
+  document.getElementById("thEvButton").textContent = s.thEvButton;
+  document.getElementById("thEvTarget").textContent = s.thEvTarget;
+  document.getElementById("thEvAction").textContent = s.thEvAction;
+  updateLearnBtn();
+}
+
+async function switchLanguage(nextLang) {
+  if (!config || (nextLang !== "ko" && nextLang !== "en")) return;
+  if (nextLang === currentLang && config.language === nextLang) return;
+  const prevLang = currentLang;
+  const prevDraft = cloneAction(draftAction);
+  currentLang = nextLang;
+  applyStaticTranslations();
+  renderAll();
+  renderDevicesFromCache();
+  renderEvents();
+
+  const next = JSON.parse(JSON.stringify(config));
+  next.language = nextLang;
+  try {
+    const res = await api("POST", "/api/config", next);
+    config = res.config;
+    appStatus.config = config;
+    appStatus.language = config.language;
+    appStatus.active_profile = config.active_profile;
+    currentLang = config.language === "en" ? "en" : "ko";
+    draftAction = prevDraft;
+    applyStaticTranslations();
+    renderAll();
+    renderDevicesFromCache();
+    renderEvents();
+    showToast(t().toastLangSwitched);
+  } catch (e) {
+    currentLang = prevLang;
+    draftAction = prevDraft;
+    applyStaticTranslations();
+    renderAll();
+    renderDevicesFromCache();
+    renderEvents();
+    showToast(e.message, true);
+  }
+}
 
 async function api(method, path, bodyObj) {
   const opts = {
@@ -848,7 +1442,7 @@ async function api(method, path, bodyObj) {
   const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || ("요청 실패 (" + res.status + ")"));
+    throw new Error(data.error || t().toastReqFailFmt(res.status));
   }
   return data;
 }
@@ -868,26 +1462,27 @@ function getActiveProfileObj() {
 }
 
 function formatActionShort(act) {
-  if (!act || act.type === "passthrough") return "원본 유지";
-  if (act.type === "block") return "입력 차단";
+  const s = t();
+  if (!act || act.type === "passthrough") return s.passthroughShort;
+  if (act.type === "block") return s.blockShort;
   if (act.type === "shortcut") {
     const mods = (act.modifiers || []).map(m => m.charAt(0).toUpperCase() + m.slice(1));
     return [...mods, act.key].join(" + ");
   }
   if (act.type === "mouse") {
-    const f = MOUSE_OPTIONS.find(x => x[0] === act.action);
+    const f = (MOUSE_OPTIONS[currentLang] || MOUSE_OPTIONS.ko).find(x => x[0] === act.action);
     return f ? f[1] : act.action;
   }
   if (act.type === "media") {
-    const f = MEDIA_OPTIONS.find(x => x[0] === act.action);
+    const f = (MEDIA_OPTIONS[currentLang] || MEDIA_OPTIONS.ko).find(x => x[0] === act.action);
     return f ? f[1] : act.action;
   }
   if (act.type === "launch") {
     const p = act.program || "";
     const parts = p.split(/[\\/]/);
-    return "실행: " + (parts[parts.length - 1] || p);
+    return s.launchPrefix + (parts[parts.length - 1] || p);
   }
-  return "원본 유지";
+  return s.passthroughShort;
 }
 
 function cloneAction(act) {
@@ -897,14 +1492,15 @@ function cloneAction(act) {
 
 function renderTopBar() {
   if (!appStatus || !config) return;
+  const s = t();
   const dot = document.getElementById("connDot");
   const ctxt = document.getElementById("connText");
   if (appStatus.target_device_count > 0) {
     dot.className = "dot ok";
-    ctxt.textContent = "어댑터 연결됨 (" + appStatus.target_device_count + "개 인터페이스)";
+    ctxt.textContent = s.connectedFmt(appStatus.target_device_count);
   } else {
     dot.className = "dot warn";
-    ctxt.textContent = "대상 장치 미감지";
+    ctxt.textContent = s.noTargetDevice;
   }
 
   const sel = document.getElementById("topProfileSelect");
@@ -912,23 +1508,25 @@ function renderTopBar() {
   for (const p of config.profiles) {
     const opt = document.createElement("option");
     opt.value = p.name;
-    opt.textContent = "프로필: " + p.name;
+    opt.textContent = s.profileOptionFmt(p.name);
     if (p.name === config.active_profile) opt.selected = true;
     sel.appendChild(opt);
   }
 
   const btnPause = document.getElementById("btnPause");
-  btnPause.textContent = appStatus.paused ? "일시 정지 해제" : "일시 정지";
+  btnPause.textContent = appStatus.paused ? s.resumeBtn : s.pauseBtn;
   btnPause.className = appStatus.paused ? "btn warn" : "btn";
 
   const prof = getActiveProfileObj();
   const mapCount = Object.keys((prof && prof.mappings) || {}).length;
-  document.getElementById("mappingCountBadge").textContent = "매핑 " + mapCount + "개";
+  document.getElementById("mappingCountBadge").textContent = s.mappingCountFmt(mapCount);
 
   document.getElementById("chkAutostart").checked = !!appStatus.autostart;
   if (appStatus.config_path) {
-    document.getElementById("configPathHint").textContent =
-      "저장 위치: " + appStatus.config_path + " (저장 즉시 엔진에 핫리로드됩니다)";
+    const shownPath = (currentLang === "en" && appStatus.config_path === "(메모리 모드)")
+      ? s.inMemoryPath
+      : appStatus.config_path;
+    document.getElementById("configPathHint").textContent = s.configPathFmt(shownPath);
   }
 }
 
@@ -936,9 +1534,11 @@ function renderUnsupportedList() {
   const box = document.getElementById("unsupportedList");
   box.innerHTML = "";
   for (const u of (appStatus?.unsupported_buttons || [])) {
+    const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
+    const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
     const div = document.createElement("div");
     div.className = "unsupported-item";
-    div.innerHTML = "<strong>" + escapeHtml(u.label) + "</strong> — " + escapeHtml(u.reason);
+    div.innerHTML = "<strong>" + escapeHtml(lbl) + "</strong> — " + escapeHtml(reason);
     box.appendChild(div);
   }
 }
@@ -1013,18 +1613,21 @@ function updateDirtyIndicator() {
 }
 
 function renderEditor() {
+  const s = t();
   const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
   const prof = getActiveProfileObj();
   const savedAct = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
 
   if (meta) {
-    document.getElementById("metaLabel").textContent = meta.label;
-    document.getElementById("metaChannel").textContent = meta.channel;
+    document.getElementById("metaLabel").textContent = getButtonLabel(meta);
+    document.getElementById("metaChannel").textContent = getButtonChannel(meta);
     document.getElementById("metaCode").textContent = meta.code_hint;
     document.getElementById("metaIface").textContent = meta.interface_hint;
-    document.getElementById("metaDesc").textContent = meta.description;
+    document.getElementById("metaDesc").textContent = getButtonDesc(meta);
+  } else {
+    document.getElementById("metaDesc").textContent = s.metaDescPlaceholder;
   }
-  document.getElementById("editorCurrentBadge").textContent = "현재 적용: " + formatActionShort(savedAct);
+  document.getElementById("editorCurrentBadge").textContent = s.editorCurrentFmt(formatActionShort(savedAct));
   updateDirtyIndicator();
 
   document.querySelectorAll(".kind-btn").forEach(btn => {
@@ -1037,20 +1640,14 @@ function renderEditor() {
   if (draftAction.type === "passthrough") {
     area.innerHTML = `
       <div style="padding:8px 2px;">
-        <strong>원본 유지 (기본값)</strong>
-        <p class="hint" style="margin-top:6px;">
-          이 버튼은 리모컨의 원래 하드웨어 입력을 수정하지 않고 그대로 Windows에 전달합니다.<br>
-          일반 키보드/마우스와 동일하게 0ms 즉시 통과됩니다.
-        </p>
+        <strong>${escapeHtml(s.passthroughTitle)}</strong>
+        <p class="hint" style="margin-top:6px;">${s.passthroughDescHtml}</p>
       </div>`;
   } else if (draftAction.type === "block") {
     area.innerHTML = `
       <div style="padding:8px 2px;">
-        <strong>입력 차단 (무시)</strong>
-        <p class="hint" style="margin-top:6px;">
-          대상 리모컨에서 이 버튼을 눌렀을 때만 입력을 삼켜 아무 동작도 실행되지 않게 합니다.<br>
-          일반 키보드·마우스의 동일 키에는 영향을 주지 않습니다.
-        </p>
+        <strong>${escapeHtml(s.blockTitle)}</strong>
+        <p class="hint" style="margin-top:6px;">${s.blockDescHtml}</p>
       </div>`;
   } else if (draftAction.type === "shortcut") {
     const mods = new Set(draftAction.modifiers || []);
@@ -1058,18 +1655,18 @@ function renderEditor() {
     recBox.className = "record-box" + (recordingShortcut ? " recording" : "");
     recBox.innerHTML = `
       <div>
-        <strong>${recordingShortcut ? "키보드 단축키 녹화 중... 원하는 키 조합을 누르세요 (Esc 취소)" : "실시간 키 조합 녹화"}</strong>
-        <div class="hint">${recordingShortcut ? "녹화 중에는 리매핑이 일시 중단됩니다." : "버튼을 누른 뒤 원하는 단축키를 직접 누르면 자동 입력됩니다."}</div>
+        <strong>${escapeHtml(recordingShortcut ? s.recTitleActive : s.recTitleIdle)}</strong>
+        <div class="hint">${escapeHtml(recordingShortcut ? s.recHintActive : s.recHintIdle)}</div>
       </div>
       <button class="btn ${recordingShortcut ? "active-toggle" : "primary"}" id="btnToggleRecord">
-        ${recordingShortcut ? "녹화 중지" : "단축키 녹화"}
+        ${escapeHtml(recordingShortcut ? s.recBtnStop : s.recBtnStart)}
       </button>
     `;
     area.appendChild(recBox);
 
     const modRow = document.createElement("div");
     modRow.className = "field-row";
-    modRow.innerHTML = `<span class="field-label">보조키</span>`;
+    modRow.innerHTML = `<span class="field-label">${escapeHtml(s.lblModifiers)}</span>`;
     const checks = document.createElement("div");
     checks.className = "mod-checks";
     for (const [mKey, mLabel] of [["ctrl","Ctrl"],["shift","Shift"],["alt","Alt"],["win","Win"]]) {
@@ -1092,14 +1689,15 @@ function renderEditor() {
 
     const keyRow = document.createElement("div");
     keyRow.className = "field-row";
-    keyRow.innerHTML = `<span class="field-label">주 키 (수동 선택)</span>`;
+    keyRow.innerHTML = `<span class="field-label">${escapeHtml(s.lblMainKey)}</span>`;
     const sel = document.createElement("select");
     const curKey = draftAction.key || "F13";
+    const keyLabels = KEY_OPTION_LABELS[currentLang] || KEY_OPTION_LABELS.ko;
     let matchedInList = false;
     for (const k of SPECIAL_KEYS) {
       const opt = document.createElement("option");
       opt.value = k;
-      opt.textContent = KEY_OPTION_LABELS[k] || k;
+      opt.textContent = keyLabels[k] || k;
       if (k.toUpperCase() === curKey.toUpperCase()) {
         opt.selected = true;
         matchedInList = true;
@@ -1121,8 +1719,8 @@ function renderEditor() {
     const txtKey = document.createElement("input");
     txtKey.type = "text";
     txtKey.value = curKey;
-    txtKey.placeholder = "직접 입력 (예: F15, A, VK_0x7C)";
-    txtKey.style.width = "160px";
+    txtKey.placeholder = s.placeholderCustomKey;
+    txtKey.style.width = "190px";
     txtKey.oninput = () => {
       draftAction.key = txtKey.value;
       updateDirtyIndicator();
@@ -1138,9 +1736,9 @@ function renderEditor() {
   } else if (draftAction.type === "mouse") {
     const row = document.createElement("div");
     row.className = "field-row";
-    row.innerHTML = `<span class="field-label">마우스 동작</span>`;
+    row.innerHTML = `<span class="field-label">${escapeHtml(s.lblMouseAction)}</span>`;
     const sel = document.createElement("select");
-    for (const [val, lbl] of MOUSE_OPTIONS) {
+    for (const [val, lbl] of (MOUSE_OPTIONS[currentLang] || MOUSE_OPTIONS.ko)) {
       const opt = document.createElement("option");
       opt.value = val;
       opt.textContent = lbl;
@@ -1153,9 +1751,9 @@ function renderEditor() {
   } else if (draftAction.type === "media") {
     const row = document.createElement("div");
     row.className = "field-row";
-    row.innerHTML = `<span class="field-label">미디어 키</span>`;
+    row.innerHTML = `<span class="field-label">${escapeHtml(s.lblMediaKey)}</span>`;
     const sel = document.createElement("select");
-    for (const [val, lbl] of MEDIA_OPTIONS) {
+    for (const [val, lbl] of (MEDIA_OPTIONS[currentLang] || MEDIA_OPTIONS.ko)) {
       const opt = document.createElement("option");
       opt.value = val;
       opt.textContent = lbl;
@@ -1168,18 +1766,18 @@ function renderEditor() {
   } else if (draftAction.type === "launch") {
     area.innerHTML = `
       <div class="field-row">
-        <span class="field-label">실행 경로</span>
-        <input type="text" id="launchProg" style="flex:1;" placeholder="예: C:\\Windows\\notepad.exe 또는 wt.exe">
+        <span class="field-label">${escapeHtml(s.lblLaunchPath)}</span>
+        <input type="text" id="launchProg" style="flex:1;" placeholder="${escapeHtml(s.placeholderLaunchPath)}">
       </div>
       <div class="field-row">
-        <span class="field-label">인자 (선택)</span>
-        <input type="text" id="launchArgs" style="flex:1;" placeholder="예: --incognito">
+        <span class="field-label">${escapeHtml(s.lblLaunchArgs)}</span>
+        <input type="text" id="launchArgs" style="flex:1;" placeholder="${escapeHtml(s.placeholderLaunchArgs)}">
       </div>
       <div class="field-row">
-        <span class="field-label">빠른 예시</span>
-        <button class="btn" type="button" data-preset="notepad.exe">메모장</button>
-        <button class="btn" type="button" data-preset="calc.exe">계산기</button>
-        <button class="btn" type="button" data-preset="taskmgr.exe">작업 관리자</button>
+        <span class="field-label">${escapeHtml(s.lblQuickPresets)}</span>
+        <button class="btn" type="button" data-preset="notepad.exe">${escapeHtml(s.presetNotepad)}</button>
+        <button class="btn" type="button" data-preset="calc.exe">${escapeHtml(s.presetCalc)}</button>
+        <button class="btn" type="button" data-preset="taskmgr.exe">${escapeHtml(s.presetTaskmgr)}</button>
       </div>
     `;
     const pIn = document.getElementById("launchProg");
@@ -1255,7 +1853,7 @@ window.addEventListener("keydown", async (e) => {
   e.stopPropagation();
   if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
     await stopShortcutRecording();
-    showToast("단축키 녹화를 취소했습니다");
+    showToast(t().toastRecCancelled);
     return;
   }
   const keyName = browserKeyToName(e);
@@ -1267,7 +1865,7 @@ window.addEventListener("keydown", async (e) => {
   if (e.metaKey) mods.push("win");
   draftAction = { type: "shortcut", modifiers: mods, key: keyName };
   await stopShortcutRecording();
-  showToast("녹화 완료: " + formatActionShort(draftAction));
+  showToast(t().toastRecDoneFmt(formatActionShort(draftAction)));
 });
 
 window.addEventListener("blur", () => { if (recordingShortcut) stopShortcutRecording(); });
@@ -1289,13 +1887,17 @@ async function saveConfigToServer(nextCfg, toastMsg) {
   const res = await api("POST", "/api/config", nextCfg);
   config = res.config;
   appStatus.config = config;
+  appStatus.language = config.language;
   appStatus.active_profile = config.active_profile;
+  currentLang = config.language === "en" ? "en" : "ko";
+  applyStaticTranslations();
   renderAll();
   if (toastMsg) showToast(toastMsg);
 }
 
 function renderProfilesTab() {
   if (!config) return;
+  const s = t();
   const list = document.getElementById("profileList");
   list.innerHTML = "";
   for (const p of config.profiles) {
@@ -1306,12 +1908,12 @@ function renderProfilesTab() {
     row.innerHTML = `
       <div>
         <strong>${escapeHtml(p.name)}</strong>
-        <span class="hint" style="margin-left:8px;">매핑 ${count}개</span>
-        ${isAct ? '<span class="pill" style="margin-left:6px;border-color:#38bdf8;color:#7dd3fc;">활성</span>' : ''}
+        <span class="hint" style="margin-left:8px;">${escapeHtml(s.mappingCountFmt(count))}</span>
+        ${isAct ? `<span class="pill" style="margin-left:6px;border-color:#38bdf8;color:#7dd3fc;">${escapeHtml(s.profileActivePill)}</span>` : ''}
       </div>
       <div style="display:flex;gap:6px;">
-        ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">전환</button>`}
-        ${config.profiles.length > 1 ? `<button class="btn danger" data-del="${escapeHtml(p.name)}">삭제</button>` : ''}
+        ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">${escapeHtml(s.profileSwitchBtn)}</button>`}
+        ${config.profiles.length > 1 ? `<button class="btn danger" data-del="${escapeHtml(p.name)}">${escapeHtml(s.profileDeleteBtn)}</button>` : ''}
       </div>
     `;
     list.appendChild(row);
@@ -1321,7 +1923,7 @@ function renderProfilesTab() {
       try {
         await api("POST", "/api/profile/switch", { name: b.getAttribute("data-sw") });
         await loadStatus();
-        showToast("프로필을 전환했습니다");
+        showToast(t().toastProfileSwitched);
       } catch (e) { showToast(e.message, true); }
     };
   });
@@ -1333,7 +1935,7 @@ function renderProfilesTab() {
       if (next.active_profile === targetName && next.profiles.length > 0) {
         next.active_profile = next.profiles[0].name;
       }
-      try { await saveConfigToServer(next, "프로필을 삭제했습니다"); }
+      try { await saveConfigToServer(next, t().toastProfileDeleted); }
       catch (e) { showToast(e.message, true); }
     };
   });
@@ -1348,7 +1950,7 @@ function renderProfilesTab() {
         <strong class="mono">${escapeHtml(td.vid_pid)}</strong>
         <span class="hint" style="margin-left:8px;">${escapeHtml(td.label)}</span>
       </div>
-      ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">삭제</button>` : '<span class="pill">기본</span>'}
+      ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">${escapeHtml(s.profileDeleteBtn)}</button>` : `<span class="pill">${escapeHtml(s.defaultPill)}</span>`}
     `;
     tList.appendChild(row);
   }
@@ -1358,61 +1960,71 @@ function renderProfilesTab() {
       const next = JSON.parse(JSON.stringify(config));
       next.target_devices = next.target_devices.filter(x => x.vid_pid !== vp);
       try {
-        await saveConfigToServer(next, "대상 장치를 제거했습니다");
+        await saveConfigToServer(next, t().toastTargetRemoved);
         await refreshDevices();
       } catch (e) { showToast(e.message, true); }
     };
   });
 }
 
+function renderDevicesFromCache() {
+  if (!lastDevicesRes) return;
+  const s = t();
+  const onlyTargets = document.getElementById("chkOnlyTargetDevs").checked;
+  const tbody = document.getElementById("deviceTableBody");
+  tbody.innerHTML = "";
+  const filtered = (lastDevicesRes.devices || []).filter(d => !onlyTargets || d.is_target);
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="hint" style="text-align:center;padding:16px;">${escapeHtml(s.noDevicesMsg)}</td></tr>`;
+    return;
+  }
+  for (const d of filtered) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${d.is_target ? `<span class="pill" style="border-color:#10b981;color:#6ee7b7;">${escapeHtml(s.badgeMatch)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
+      <td>${escapeHtml(d.transport)}</td>
+      <td>${escapeHtml(d.device_type)}</td>
+      <td class="mono">${escapeHtml(d.vid_pid || "-")}</td>
+      <td class="mono">${escapeHtml(d.interface_hint || "-")}</td>
+      <td class="mono">${escapeHtml((d.usage_page || "-") + " / " + (d.usage || "-"))}</td>
+      <td class="mono" style="word-break:break-all;">${escapeHtml(d.path)}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
 async function refreshDevices() {
   try {
     const res = await api("GET", "/api/devices");
+    lastDevicesRes = res;
     if (appStatus) {
       appStatus.target_device_count = res.target_count;
       appStatus.total_device_count = res.total_count;
       renderTopBar();
     }
-    const onlyTargets = document.getElementById("chkOnlyTargetDevs").checked;
-    const tbody = document.getElementById("deviceTableBody");
-    tbody.innerHTML = "";
-    const filtered = (res.devices || []).filter(d => !onlyTargets || d.is_target);
-    if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="hint" style="text-align:center;padding:16px;">표시할 장치가 없습니다.</td></tr>`;
-      return;
-    }
-    for (const d of filtered) {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td>${d.is_target ? '<span class="pill" style="border-color:#10b981;color:#6ee7b7;">일치</span>' : '<span class="pill">기타</span>'}</td>
-        <td>${escapeHtml(d.transport)}</td>
-        <td>${escapeHtml(d.device_type)}</td>
-        <td class="mono">${escapeHtml(d.vid_pid || "-")}</td>
-        <td class="mono">${escapeHtml(d.interface_hint || "-")}</td>
-        <td class="mono">${escapeHtml((d.usage_page || "-") + " / " + (d.usage || "-"))}</td>
-        <td class="mono" style="word-break:break-all;">${escapeHtml(d.path)}</td>
-      `;
-      tbody.appendChild(tr);
-    }
+    renderDevicesFromCache();
   } catch (e) {
     showToast(e.message, true);
   }
 }
 
 function renderEvents() {
+  const s = t();
   const tbody = document.getElementById("eventTableBody");
   tbody.innerHTML = "";
   const topFirst = document.getElementById("chkAutoScrollEvents").checked;
   const list = topFirst ? [...recentEvents].reverse() : recentEvents;
   for (const ev of list) {
+    const bMeta = ev.button_key ? buttonsMeta.find(b => b.key === ev.button_key) : null;
+    const btnLbl = bMeta ? getButtonLabel(bMeta) : (ev.button_label || "-");
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="mono">${escapeHtml(ev.timestamp)}</td>
-      <td>${escapeHtml(ev.channel)}</td>
+      <td>${escapeHtml(translateEventChannel(ev.channel))}</td>
       <td class="mono">${escapeHtml(ev.raw_code)}</td>
-      <td>${escapeHtml(ev.button_label || "-")}</td>
-      <td>${ev.is_target ? '<span class="pill" style="border-color:#10b981;color:#6ee7b7;">대상</span>' : '<span class="pill">기타</span>'}</td>
-      <td>${escapeHtml(ev.applied_action)}</td>
+      <td>${escapeHtml(btnLbl)}</td>
+      <td>${ev.is_target ? `<span class="pill" style="border-color:#10b981;color:#6ee7b7;">${escapeHtml(s.badgeTarget)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
+      <td>${escapeHtml(translateEventAction(ev.applied_action))}</td>
     `;
     tbody.appendChild(tr);
   }
@@ -1442,7 +2054,7 @@ async function pollOnce(waitMs) {
     if (learnMode && data.last_detected_button) {
       selectButton(data.last_detected_button, true);
       const bMeta = buttonsMeta.find(b => b.key === data.last_detected_button);
-      showToast("감지됨: " + (bMeta ? bMeta.label : data.last_detected_button));
+      showToast(t().toastDetectedFmt(bMeta ? getButtonLabel(bMeta) : data.last_detected_button));
     }
   }
   if (typeof data.state_version === "number" && data.state_version !== stateVersion) {
@@ -1451,6 +2063,7 @@ async function pollOnce(waitMs) {
     stateVersion = data.state_version;
 
     const profChanged = config && data.active_profile && data.active_profile !== config.active_profile;
+    const langChanged = data.language && data.language !== currentLang;
     if (appStatus) {
       appStatus.paused = !!data.paused;
       appStatus.learn_mode = !!data.learn_mode;
@@ -1461,7 +2074,7 @@ async function pollOnce(waitMs) {
       updateLearnBtn();
       renderTopBar();
     }
-    if (profChanged) {
+    if (profChanged || langChanged) {
       await loadStatus(prevDraft);
     }
   }
@@ -1512,21 +2125,26 @@ function renderAll() {
 async function loadStatus(preserveDraft) {
   appStatus = await api("GET", "/api/status");
   config = appStatus.config;
+  const lang = (config && config.language) || appStatus.language || "ko";
+  currentLang = lang === "en" ? "en" : "ko";
   buttonsMeta = appStatus.buttons || [];
   learnMode = !!appStatus.learn_mode;
   if (typeof appStatus.state_version === "number") {
     stateVersion = appStatus.state_version;
   }
-  updateLearnBtn();
+  applyStaticTranslations();
   const prof = getActiveProfileObj();
   const current = (prof && prof.mappings && prof.mappings[selectedButtonKey]) || { type: "passthrough" };
   draftAction = preserveDraft ? preserveDraft : cloneAction(current);
   renderAll();
+  renderEvents();
 }
 
 function updateLearnBtn() {
   const btn = document.getElementById("btnLearnMode");
-  btn.textContent = learnMode ? "감지 중 (리모컨 버튼 누르기)..." : "리모컨 버튼 감지";
+  const s = t();
+  btn.textContent = learnMode ? s.learnBtnActive : s.learnBtnIdle;
+  btn.title = s.learnBtnTitle;
   btn.className = learnMode ? "btn active-toggle" : "btn";
 }
 
@@ -1539,12 +2157,15 @@ function escapeHtml(s) {
 }
 
 // 이벤트 바인딩
+document.getElementById("btnLangKo").onclick = () => switchLanguage("ko");
+document.getElementById("btnLangEn").onclick = () => switchLanguage("en");
+
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.onclick = () => {
-    const t = btn.getAttribute("data-tab");
+    const tName = btn.getAttribute("data-tab");
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + t));
-    if (t === "monitor") refreshDevices();
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + tName));
+    if (tName === "monitor") refreshDevices();
   };
 });
 
@@ -1590,7 +2211,7 @@ document.getElementById("btnSaveAction").onclick = async () => {
     prof.mappings[selectedButtonKey] = draftAction;
   }
   try {
-    await saveConfigToServer(next, "저장 및 즉시 적용했습니다");
+    await saveConfigToServer(next, t().toastSaved);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -1599,7 +2220,7 @@ document.getElementById("btnSaveAction").onclick = async () => {
 document.getElementById("btnTestAction").onclick = async () => {
   try {
     const res = await api("POST", "/api/test_action", draftAction);
-    showToast(res.message || "테스트 실행됨", !res.executed);
+    showToast(res.message || t().toastTestExecuted, !res.executed);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -1612,7 +2233,7 @@ document.getElementById("btnRevertOne").onclick = async () => {
   const prof = next.profiles.find(p => p.name === next.active_profile);
   if (prof && prof.mappings) delete prof.mappings[selectedButtonKey];
   try {
-    await saveConfigToServer(next, "원본 유지로 복구했습니다");
+    await saveConfigToServer(next, t().toastRevertedOne);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -1625,7 +2246,7 @@ document.getElementById("btnResetProfile").onclick = async () => {
   if (prof) prof.mappings = {};
   draftAction = { type: "passthrough" };
   try {
-    await saveConfigToServer(next, "현재 프로필의 모든 버튼을 원본 유지로 복구했습니다");
+    await saveConfigToServer(next, t().toastResetAll);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -1639,7 +2260,7 @@ document.getElementById("btnLearnMode").onclick = async () => {
     if (learnMode) {
       const evRes = await api("GET", "/api/events?since=" + lastEventSeq);
       lastDetectedSeq = evRes.last_detected_seq || 0;
-      showToast("리모컨 버튼을 누르면 자동으로 선택됩니다");
+      showToast(t().toastLearnStarted);
     }
   } catch (e) { showToast(e.message, true); }
 };
@@ -1648,7 +2269,7 @@ document.getElementById("topProfileSelect").onchange = async (e) => {
   try {
     await api("POST", "/api/profile/switch", { name: e.target.value });
     await loadStatus();
-    showToast("프로필 전환: " + e.target.value);
+    showToast(t().toastProfileSwitchedNameFmt(e.target.value));
   } catch (err) { showToast(err.message, true); }
 };
 
@@ -1657,7 +2278,7 @@ document.getElementById("btnPause").onclick = async () => {
     const res = await api("POST", "/api/pause", { paused: !appStatus.paused });
     appStatus.paused = !!res.paused;
     renderTopBar();
-    showToast(appStatus.paused ? "리매핑 일시 정지 (100% 원본 통과)" : "리매핑 재개됨");
+    showToast(appStatus.paused ? t().toastPaused : t().toastResumed);
   } catch (e) { showToast(e.message, true); }
 };
 
@@ -1666,7 +2287,7 @@ document.getElementById("chkAutostart").onchange = async (e) => {
     const res = await api("POST", "/api/autostart", { enabled: e.target.checked });
     appStatus.autostart = !!res.autostart;
     renderTopBar();
-    showToast(appStatus.autostart ? "Windows 시작 시 자동 실행 등록됨" : "자동 실행 해제됨");
+    showToast(appStatus.autostart ? t().toastAutostartOn : t().toastAutostartOff);
   } catch (err) {
     e.target.checked = !e.target.checked;
     showToast(err.message, true);
@@ -1674,45 +2295,48 @@ document.getElementById("chkAutostart").onchange = async (e) => {
 };
 
 document.getElementById("btnAddProfile").onclick = async () => {
+  const s = t();
   const name = document.getElementById("newProfileName").value.trim();
-  if (!name) return showToast("프로필 이름을 입력하세요", true);
+  if (!name) return showToast(s.toastEnterProfileName, true);
   const next = JSON.parse(JSON.stringify(config));
-  if (next.profiles.some(p => p.name === name)) return showToast("이미 있는 프로필 이름입니다", true);
+  if (next.profiles.some(p => p.name === name)) return showToast(s.toastDuplicateProfile, true);
   next.profiles.push({ name, mappings: {} });
   next.active_profile = name;
   try {
-    await saveConfigToServer(next, "새 프로필 추가: " + name);
+    await saveConfigToServer(next, t().toastProfileAddedFmt(name));
     document.getElementById("newProfileName").value = "";
   } catch (e) { showToast(e.message, true); }
 };
 
 document.getElementById("btnRenameProfile").onclick = async () => {
+  const s = t();
   const newName = document.getElementById("renameProfileInput").value.trim();
-  if (!newName) return showToast("새 이름을 입력하세요", true);
+  if (!newName) return showToast(s.toastEnterNewName, true);
   const next = JSON.parse(JSON.stringify(config));
   const cur = next.active_profile;
   if (cur !== newName && next.profiles.some(p => p.name === newName)) {
-    return showToast("이미 존재하는 프로필 이름입니다", true);
+    return showToast(s.toastDuplicateProfile, true);
   }
   const p = next.profiles.find(x => x.name === cur);
   if (p) p.name = newName;
   next.active_profile = newName;
   try {
-    await saveConfigToServer(next, "프로필 이름 변경 완료");
+    await saveConfigToServer(next, t().toastProfileRenamed);
     document.getElementById("renameProfileInput").value = "";
   } catch (e) { showToast(e.message, true); }
 };
 
 document.getElementById("btnDuplicateProfile").onclick = async () => {
+  const s = t();
   const newName = document.getElementById("renameProfileInput").value.trim()
-    || (config.active_profile + " 복사본");
+    || (config.active_profile + s.duplicateSuffix);
   const next = JSON.parse(JSON.stringify(config));
-  if (next.profiles.some(p => p.name === newName)) return showToast("이미 존재하는 이름입니다", true);
+  if (next.profiles.some(p => p.name === newName)) return showToast(s.toastDuplicateProfile, true);
   const cur = next.profiles.find(p => p.name === next.active_profile);
   next.profiles.push({ name: newName, mappings: JSON.parse(JSON.stringify(cur.mappings || {})) });
   next.active_profile = newName;
   try {
-    await saveConfigToServer(next, "프로필 복제: " + newName);
+    await saveConfigToServer(next, t().toastProfileDuplicatedFmt(newName));
     document.getElementById("renameProfileInput").value = "";
   } catch (e) { showToast(e.message, true); }
 };
@@ -1727,7 +2351,7 @@ document.getElementById("btnExportJson").onclick = async () => {
     a.download = "g10s-remapper-config.json";
     a.click();
     URL.revokeObjectURL(url);
-    showToast("JSON 설정을 내보냈습니다");
+    showToast(t().toastExported);
   } catch (e) { showToast(e.message, true); }
 };
 
@@ -1740,30 +2364,34 @@ document.getElementById("fileImportJson").onchange = async (e) => {
     const res = await api("POST", "/api/config/import", parsed);
     config = res.config;
     appStatus.config = config;
+    appStatus.language = config.language;
+    currentLang = config.language === "en" ? "en" : "ko";
+    applyStaticTranslations();
     renderAll();
-    showToast("설정을 가져와 즉시 적용했습니다");
+    showToast(t().toastImported);
   } catch (err) {
-    showToast("가져오기 실패: " + err.message, true);
+    showToast(t().toastImportFailedFmt(err.message), true);
   } finally {
     e.target.value = "";
   }
 };
 
 document.getElementById("btnAddTarget").onclick = async () => {
+  const s = t();
   const vp = document.getElementById("newVidPid").value.trim();
-  const lbl = document.getElementById("newVidLabel").value.trim() || "사용자 지정 장치";
-  if (!vp) return showToast("VID:PID를 입력하세요 (예: 1915:1025)", true);
+  const lbl = document.getElementById("newVidLabel").value.trim() || s.defaultCustomLabel;
+  if (!vp) return showToast(s.toastEnterVidPid, true);
   const next = JSON.parse(JSON.stringify(config));
   next.target_devices.push({ vid_pid: vp, label: lbl });
   try {
-    await saveConfigToServer(next, "대상 장치 추가됨");
+    await saveConfigToServer(next, t().toastTargetAdded);
     document.getElementById("newVidPid").value = "";
     document.getElementById("newVidLabel").value = "";
     await refreshDevices();
   } catch (e) { showToast(e.message, true); }
 };
 
-document.getElementById("chkOnlyTargetDevs").onchange = refreshDevices;
+document.getElementById("chkOnlyTargetDevs").onchange = renderDevicesFromCache;
 document.getElementById("btnRefreshDevices").onclick = refreshDevices;
 document.getElementById("chkAutoScrollEvents").onchange = renderEvents;
 document.getElementById("btnClearEvents").onclick = async () => {
@@ -1781,7 +2409,7 @@ document.getElementById("btnClearEvents").onclick = async () => {
     await pollOnce(0);
     startLongPollLoop();
   } catch (e) {
-    showToast("초기 로드 실패: " + e.message, true);
+    showToast(t().toastInitFailFmt(e.message), true);
   }
 })();
 </script>

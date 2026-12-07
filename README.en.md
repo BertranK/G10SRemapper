@@ -1,0 +1,179 @@
+[한국어](README.md) | [English](README.en.md)
+
+# G10SRemapper
+
+A **driverless Windows tray button remapper & bilingual (Korean / English) standalone GUI** for the **G10S Pro BT 2.4G adapter (`VID_1915&PID_1025`)** and compatible BLE/USB air-mouse remotes.
+
+---
+
+## Key Features
+
+- **Driverless Single Binary & ~0% Idle CPU**:
+  - Runs from a single standalone `G10SRemapper.exe` built purely with Rust `std` and Win32 FFI (no kernel drivers, external runtimes, or dependencies).
+  - **On-Demand Low-Level Hooks**: When no buttons are mapped or remapping is paused, `WH_KEYBOARD_LL` and `WH_MOUSE_LL` hooks are completely uninstalled. `WH_MOUSE_LL` is never installed unless a mouse button is mapped or Detect Mode is active.
+  - **Blocking HTTP + Long-Polling UI**: Keeps idle CPU usage at 0% without 50Hz timers while synchronizing state immediately between the tray icon and the Web GUI.
+- **100% Passthrough by Default**:
+  - Out of the box, the default profile has **0 button mappings** — every remote button passes straight through to Windows untouched.
+  - Only buttons you explicitly remap are intercepted; reverting any button (or resetting the profile) immediately restores zero-overhead passthrough.
+  - Switching between Korean and English never alters, clears, or adds any button mappings.
+- **Main Keyboard & Mouse Protection**:
+  - Non-VK Consumer HID buttons (`Mic 0x00CF`, `OK Gyro OFF 0x0041`) are handled directly on a dedicated Raw Input thread with zero hooks involved.
+  - Automatically suppresses and replaces BLE Mic (`0x0221`) `VK_BROWSER_SEARCH` (`0xAA`) key leaks.
+  - Shared-VK buttons (arrows, media keys, Back, Gyro mouse Left/Right click) bypass hooks immediately when unmapped, and only intercept target remote events after ultra-short (~8ms max) Raw Input + Hook correlation (failing open to passthrough on timeout).
+- **Bilingual (KO / EN) Standalone App Window & System Tray (v0.3.0)**:
+  - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI, Windows system tray tooltip, and tray context menu live without restarting.
+  - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
+
+---
+
+## Hardware Compatibility
+
+- **Primary Target**: G10S Pro BT 2.4G USB receiver (`VID_1915&PID_1025`), exposing `MI_02` (Keyboard), `MI_03&Col01` (Gyro Mouse), and `MI_03&Col02` (Consumer Control).
+- **Bluetooth Low Energy (BLE) & Custom Remotes**:
+  - Add any USB (`vid_XXXX&pid_YYYY`) or BLE (`vid&XXXXXX_pid&YYYY` — lower 16-bit hex extracted automatically) `VID:PID` under **Profiles & Settings → Target Device VID/PID List**.
+
+---
+
+## Quick Start & Windows Autostart
+
+1. Build or download `G10SRemapper.exe` and launch it:
+   - Normal launch opens the tray icon and opens the standalone Edge/Chrome/Brave `--app` GUI window.
+   - Use `--minimized` to start quietly in the system tray without opening the window.
+2. **Enable Autostart**: Right-click the tray icon → **Start with Windows**, or check **Start with Windows** in the GUI top bar (registers `G10SRemapper --minimized` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+3. **Clean Uninstall**:
+   1. Uncheck **Start with Windows** in the tray menu or GUI, then select **Exit**.
+   2. Delete `%APPDATA%\G10SRemapper` and `G10SRemapper.exe`.
+
+---
+
+## GUI Usage Guide
+
+![English Main GUI](docs/screenshots/gui-main-en.png)
+
+### 1. Tray Launch & Opening Settings
+
+- Launch `G10SRemapper.exe` to start the background remapper and open the GUI window.
+- Closing the browser app window keeps the remapper running in the system tray. **Left-click** the tray icon (or run `G10SRemapper.exe` again) to reopen settings.
+- **Right-click** the tray icon for quick controls: **Open Settings**, **Switch Profile**, **Pause Remapping** / **Resume Remapping**, **Start with Windows**, and **Exit**.
+- The top-left status badge shows **Adapter Connected (N interfaces)** when your target receiver or BLE remote is active.
+
+### 2. Selecting a Button (Click or `Detect Button`)
+
+- Click any button on the **Remote Button Layout** diagram on the left:
+  - **Blue outline**: Button currently has an active remapping.
+  - **Yellow outline**: Button currently selected in the editor.
+- Not sure which button maps to which code? Click **`Detect Button`** (turns pulsing green **`Listening...`**) and press the physical button on your G10S remote to jump directly to it.
+- Buttons marked **Unsupported** (`Power (IR)`, `Mouse Gyro`, `Backlight`) operate internally on the remote or via IR and do not transmit PC HID signals; see **Hardware-Unsupported Buttons** at the bottom left for details.
+
+### 3. Configuring Actions, Shortcut Recording, Testing & Saving
+
+![Button Action Editor and Shortcut Recorder](docs/screenshots/gui-editor-ko.png)
+
+1. Choose an action type in **Button Action Editor**:
+   - **Passthrough** / **Key Shortcut** / **Mouse Action** / **Media Key** / **Launch App** / **Block (Ignore)**
+2. For **Key Shortcut**, click **`Record Shortcut`** and press your desired key combination directly (supports `Hangul`, `Hanja`, `F1`–`F24`, punctuation, and `Esc` to cancel), or configure **Modifiers** (`Ctrl`, `Shift`, `Alt`, `Win`) and **Main Key (Manual)** / `VK_0x...` hex codes manually.
+3. Unsaved edits display an amber **`Unsaved Changes`** badge next to the active mapping summary.
+4. Click **`Test Action`** to test-fire the draft action once without touching the remote.
+5. Click **`Save & Apply (Ctrl+S)`** to atomically write `config.json` and hot-reload the hook/Raw Input engine instantly.
+
+### 4. Reverting, Profiles, Target VID/PID & Live Input Monitor
+
+![Live Input Monitor and Connected Devices](docs/screenshots/gui-monitor-devices-ko.png)
+
+- **Revert to Passthrough**: Click **`Revert to Passthrough`** to restore a single button's native behavior, or **`Reset All`** to clear all mappings in the active profile.
+- **Profiles & Settings Tab**: Create, rename, duplicate, switch, or delete per-app/per-workflow profiles, export/import `config.json`, and manage custom `VID:PID` entries.
+- **Live Input Monitor Tab**: Inspect all enumerated Raw Input interfaces (`MI_02`, `MI_03&Col01`, `MI_03&Col02`) and monitor live HID/VK events along with their target match status and applied actions.
+
+### 5. Switching Between 한국어 and English
+
+![Korean Main GUI](docs/screenshots/gui-main-ko.png)
+
+- Click **`한국어`** or **`EN`** in the header bar at any time.
+- The GUI, tray tooltip (`G10S Remapper (Active) [Profile]`), and tray menu localize immediately and persist `"language"` in `config.json` without modifying any mappings:
+
+```json
+{
+  "version": 1,
+  "language": "en",
+  "active_profile": "Default"
+}
+```
+
+---
+
+## Supported G10S Pro BT Buttons
+
+| Category | Button Name | Interface / Code | Default Behavior |
+| :--- | :--- | :--- | :--- |
+| Consumer (Raw HID / BLE) | **Mic (2.4G / BLE)** | `MI_03&COL02` / `0x00CF` (BLE `0x0221` / `VK 0xAA`) | Passthrough |
+| Consumer (Raw HID) | **OK (Gyro OFF)** | `MI_03&COL02` / `0x0041` | Passthrough |
+| Consumer (VK Translated) | **Back (Short)** | `MI_03&COL02` / `0x0224` (`VK 0xA6`) | Passthrough |
+| Consumer (VK Translated) | **Back (Long · Home)** | `MI_03&COL02` / `0x0223` (`VK 0xAC`) | Passthrough |
+| Consumer (VK Translated) | **Play / Pause** | `MI_03&COL02` / `0x00CD` (`VK 0xB3`) | Passthrough |
+| Consumer (VK Translated) | **Mute** | `MI_03&COL02` / `0x00E2` (`VK 0xAD`) | Passthrough |
+| Consumer (VK Translated) | **Vol +** | `MI_03&COL02` / `0x00E9` (`VK 0xAF`) | Passthrough |
+| Consumer (VK Translated) | **Vol -** | `MI_03&COL02` / `0x00EA` (`VK 0xAE`) | Passthrough |
+| Keyboard | **Arrows ↑ / ↓ / ← / →** | `MI_02` / `VK 0x26, 0x28, 0x25, 0x27` | Passthrough |
+| Keyboard | **PgUp / PgDn** | `MI_02` / `VK 0x21, 0x22` | Passthrough |
+| Keyboard | **DEL / Backspace** | `MI_02` / `VK 0x08` & `VK 0x2E` | Passthrough |
+| Keyboard | **Light / Menu** | `MI_02` / `VK 0x5D` (`AppsKey`) | Passthrough |
+| Mouse | **OK (Gyro ON · Left Click)** | `MI_03&COL01` / Mouse Left | Passthrough |
+| Mouse | **Back (Gyro ON · Right Click)** | `MI_03&COL01` / Mouse Right | Passthrough |
+
+### Hardware-Unsupported Buttons (Explained in UI)
+
+- **Power (IR)**: Infrared-only button; no signal reaches the USB/2.4G HID receiver.
+- **Mouse Gyro Toggle**: Handled internally by remote firmware to switch air-mouse mode on/off without emitting a PC HID button event.
+- **Backlight (Long-press Light)**: Controls the remote's internal LED backlight directly with no PC HID event.
+
+---
+
+## Supported Action Types
+
+1. **Passthrough**: Forwards the native button input unmodified (0ms bypass).
+2. **Key Shortcut**: Live shortcut recording plus manual selection (`F1`–`F24`, `Hangul`, `Hanja`, punctuation, `VK_0x...`).
+3. **Mouse Action**: Left Click, Right Click, Middle Click, Back (XButton1), Forward (XButton2), Scroll Wheel Up, Scroll Wheel Down.
+4. **Media Key**: Play / Pause, Previous Track, Next Track, Stop, Volume +, Volume -, Mute.
+5. **Launch App**: Execute an application path or shell target with optional command-line arguments.
+6. **Block (Ignore)**: Silently swallows the button press on target remote devices only.
+
+---
+
+## CLI Diagnostics & Build from Source
+
+### Build & Test (Requires Rust MSVC Toolchain on Windows)
+
+```powershell
+cargo test
+cargo build --release
+```
+
+Produces a single self-contained executable at `target\release\G10SRemapper.exe`.
+
+### CLI Flags
+
+```powershell
+# Launch tray app + open GUI window
+.\target\release\G10SRemapper.exe
+
+# Start silently in the system tray
+.\target\release\G10SRemapper.exe --minimized
+
+# Enumerate Raw Input devices and inspect VID_1915&PID_1025 interfaces
+.\target\release\G10SRemapper.exe --list-devices
+
+# Run built-in self-diagnostics (config defaults, HTTP server, token auth, hot-reload, language API)
+.\target\release\G10SRemapper.exe --self-test
+```
+
+---
+
+## Troubleshooting
+
+- **Remote not detected**:
+  - Run `.\target\release\G10SRemapper.exe --list-devices` to inspect connected USB/BLE `VID:PID` values and add them under **Profiles & Settings → Target Device VID/PID List**.
+  - For BLE paths (e.g., `vid&01620a_pid&0407`), the lower 16-bit hex IDs are extracted automatically.
+- **Shortcuts ignored in elevated apps (e.g., Task Manager)**:
+  - Windows UIPI prevents standard-privilege processes from injecting input into elevated windows. Run `G10SRemapper.exe` as administrator if needed for elevated targets.
+- **Need to disable all mappings immediately**:
+  - Right-click the tray icon → **Pause Remapping**, or use **Revert to Passthrough** / **Reset All** in the GUI.

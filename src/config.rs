@@ -10,6 +10,18 @@ use crate::device_match::VidPid;
 use crate::json::{parse_json, to_json_pretty, JsonValue};
 
 pub const CURRENT_CONFIG_VERSION: u32 = 1;
+pub const DEFAULT_LANGUAGE: &str = "ko";
+
+pub fn normalize_language(raw: &str) -> Result<String, String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "ko" => Ok("ko".to_string()),
+        "en" => Ok("en".to_string()),
+        _ => Err(format!(
+            "지원하지 않는 언어 설정: '{}' ('ko' 또는 'en'만 지원)",
+            raw
+        )),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetDeviceEntry {
@@ -119,6 +131,7 @@ impl Profile {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub version: u32,
+    pub language: String,
     pub active_profile: String,
     pub target_devices: Vec<TargetDeviceEntry>,
     pub profiles: Vec<Profile>,
@@ -129,6 +142,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             version: CURRENT_CONFIG_VERSION,
+            language: DEFAULT_LANGUAGE.to_string(),
             active_profile: "기본".to_string(),
             target_devices: vec![TargetDeviceEntry {
                 vid_pid: VidPid::DEFAULT_G10S,
@@ -140,10 +154,15 @@ impl Default for Config {
 }
 
 impl Config {
+    pub fn is_english(&self) -> bool {
+        self.language == "en"
+    }
+
     pub fn validate_and_migrate(&mut self) -> Result<(), String> {
         if self.version == 0 {
             self.version = CURRENT_CONFIG_VERSION;
         }
+        self.language = normalize_language(&self.language)?;
         if self.target_devices.is_empty() {
             self.target_devices.push(TargetDeviceEntry {
                 vid_pid: VidPid::DEFAULT_G10S,
@@ -315,6 +334,7 @@ impl Config {
     pub fn to_json(&self) -> JsonValue {
         JsonValue::object(vec![
             ("version", JsonValue::Number(self.version as f64)),
+            ("language", JsonValue::String(self.language.clone())),
             (
                 "active_profile",
                 JsonValue::String(self.active_profile.clone()),
@@ -346,6 +366,16 @@ impl Config {
             .map(|n| n as u32)
             .unwrap_or(0);
 
+        let language = match v.get("language") {
+            None | Some(JsonValue::Null) => DEFAULT_LANGUAGE.to_string(),
+            Some(val) => {
+                let s = val.as_str().ok_or_else(|| {
+                    "language 필드는 문자열('ko' 또는 'en')이어야 합니다".to_string()
+                })?;
+                normalize_language(s)?
+            }
+        };
+
         let active_profile = v
             .get("active_profile")
             .and_then(|x| x.as_str())
@@ -369,6 +399,7 @@ impl Config {
 
         let mut cfg = Config {
             version,
+            language,
             active_profile,
             target_devices,
             profiles,
@@ -511,5 +542,94 @@ mod tests {
         assert_eq!(loaded, cfg1);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn language_json_roundtrip_ko_and_en() {
+        let mut cfg = Config::default();
+        assert_eq!(cfg.language, "ko");
+        assert!(!cfg.is_english());
+        assert!(cfg.active_mappings_map().is_empty());
+
+        cfg.language = "en".to_string();
+        assert!(cfg.is_english());
+        let en_json = cfg.to_json_pretty();
+        let en_loaded = Config::from_json_str(&en_json).unwrap();
+        assert_eq!(en_loaded.language, "en");
+        assert!(en_loaded.active_mappings_map().is_empty());
+
+        // 매핑이 있는 상태에서 언어 전환 시 매핑이 그대로 보존되어야 함
+        let mut mapped = Config::default();
+        mapped
+            .active_profile_mut()
+            .set_action(
+                ButtonId::ConsumerMic,
+                Action::Shortcut {
+                    modifiers: vec![crate::actions::Modifier::Ctrl, crate::actions::Modifier::Shift],
+                    key: "M".to_string(),
+                },
+            )
+            .unwrap();
+        mapped.language = "en".to_string();
+        let mapped_en = Config::from_json_str(&mapped.to_json_pretty()).unwrap();
+        assert_eq!(mapped_en.language, "en");
+        assert_eq!(mapped_en.active_mappings_map().len(), 1);
+        assert_eq!(
+            mapped_en.active_profile_ref().get_action(ButtonId::ConsumerMic),
+            mapped.active_profile_ref().get_action(ButtonId::ConsumerMic)
+        );
+
+        let mut back_to_ko = mapped_en;
+        back_to_ko.language = "ko".to_string();
+        let mapped_ko = Config::from_json_str(&back_to_ko.to_json_pretty()).unwrap();
+        assert_eq!(mapped_ko.language, "ko");
+        assert_eq!(mapped_ko.active_mappings_map(), mapped.active_mappings_map());
+    }
+
+    #[test]
+    fn language_omitted_defaults_to_ko() {
+        let legacy_no_lang = r#"{
+            "version": 1,
+            "active_profile": "기본",
+            "profiles": [{ "name": "기본", "mappings": {} }]
+        }"#;
+        let cfg = Config::from_json_str(legacy_no_lang).unwrap();
+        assert_eq!(cfg.language, "ko");
+
+        let legacy_null_lang = r#"{
+            "version": 1,
+            "language": null,
+            "active_profile": "기본",
+            "profiles": [{ "name": "기본", "mappings": {} }]
+        }"#;
+        let cfg2 = Config::from_json_str(legacy_null_lang).unwrap();
+        assert_eq!(cfg2.language, "ko");
+    }
+
+    #[test]
+    fn language_validation_normalizes_case_and_rejects_invalid() {
+        let upper_en = r#"{
+            "version": 1,
+            "language": " EN ",
+            "active_profile": "기본",
+            "profiles": [{ "name": "기본", "mappings": {} }]
+        }"#;
+        assert_eq!(Config::from_json_str(upper_en).unwrap().language, "en");
+
+        let upper_ko = r#"{
+            "version": 1,
+            "language": "KO",
+            "active_profile": "기본",
+            "profiles": [{ "name": "기본", "mappings": {} }]
+        }"#;
+        assert_eq!(Config::from_json_str(upper_ko).unwrap().language, "ko");
+
+        for bad in [
+            r#"{"version":1,"language":"jp","active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"language":"","active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"language":123,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+        ] {
+            assert!(Config::from_json_str(bad).is_err(), "expected err for {}", bad);
+        }
     }
 }

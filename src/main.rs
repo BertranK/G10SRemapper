@@ -117,11 +117,11 @@ fn run_self_test() -> ExitCode {
 
     // 1. 기본 설정 검증 (100% 원본 유지 확인)
     let default_cfg = Config::default();
-    if !default_cfg.active_mappings_map().is_empty() {
-        eprintln!("[실패] 초기 기본 설정에 예상치 못한 매핑이 존재합니다.");
+    if !default_cfg.active_mappings_map().is_empty() || default_cfg.language != "ko" {
+        eprintln!("[실패] 초기 기본 설정 검증 오류(매핑 0개 및 기본 언어 'ko' 필요).");
         return ExitCode::FAILURE;
     }
-    println!("[1/5] 기본 설정 로드 검증 통과 (활성 프로필: '{}', 초기 매핑 0개 = 100% 원본 유지)", default_cfg.active_profile);
+    println!("[1/5] 기본 설정 로드 검증 통과 (활성 프로필: '{}', 언어: '{}', 초기 매핑 0개 = 100% 원본 유지)", default_cfg.active_profile, default_cfg.language);
 
     // 2. 임시 상태 + Action Worker + HTTP 서버 기동 (디스크 설정 파일 미오염)
     let token = win32::random_hex_token(32);
@@ -178,6 +178,15 @@ fn run_self_test() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let status_lang = parsed
+        .get("language")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if status_lang != "ko" {
+        eprintln!("[실패] /api/status 초기 language가 'ko'가 아님: '{}'", status_lang);
+        cleanup_self_test(&state, srv, worker_handle);
+        return ExitCode::FAILURE;
+    }
     let target_cnt = parsed
         .get("target_device_count")
         .and_then(|v| v.as_u64())
@@ -221,7 +230,7 @@ fn run_self_test() -> ExitCode {
     }
     println!("[4/5] 내장 UI HTML 및 /api/devices 검증 통과");
 
-    // 5. 매핑 추가 -> hook_mask 즉시 활성 -> 원본 유지 복구 -> hook_mask 즉시 해제 검증
+    // 5. 매핑 추가 -> hook_mask 즉시 활성 -> 언어 전환("en") 매핑 보존 -> 원본 유지 복구 -> hook_mask 즉시 해제 검증
     let mut mapped_cfg = Config::default();
     mapped_cfg
         .active_profile_mut()
@@ -240,6 +249,36 @@ fn run_self_test() -> ExitCode {
     if post_code != 200 || !state.hook_mask.contains_vk(0x08) || !state.hook_mask.contains_vk(0x2E)
     {
         eprintln!("[실패] 매핑 적용 후 hook_mask 반영 오류");
+        cleanup_self_test(&state, srv, worker_handle);
+        return ExitCode::FAILURE;
+    }
+
+    mapped_cfg.language = "en".to_string();
+    let en_json = mapped_cfg.to_json_pretty();
+    let (en_code, _) =
+        match loopback_http_call(port, "POST", "/api/config", Some(&token), Some(&en_json)) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] /api/config 영어 전환 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    let (en_st_code, en_st_body) =
+        match loopback_http_call(port, "GET", "/api/status", Some(&token), None) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] /api/status 재조회 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    let en_lang_ok = parse_json(&en_st_body)
+        .ok()
+        .and_then(|v| v.get("language").and_then(|l| l.as_str()).map(|s| s == "en"))
+        .unwrap_or(false);
+    if en_code != 200 || en_st_code != 200 || !en_lang_ok || !state.hook_mask.contains_vk(0x2E) {
+        eprintln!("[실패] 언어 전환('en') 및 매핑 보존 검증 실패");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
