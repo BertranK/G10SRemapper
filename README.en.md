@@ -23,7 +23,7 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 - **1:1 Transparent G10S Pro BT Overlay UI + Bilingual Tray Sync + DPI-Invariant Auto-Fit (v0.4.1 – v0.4.2)**:
   - Styled after Apple macOS dark mode with an OpenAI-aligned typography stack inside a compact balanced window, featuring an exact 1:1 transparent-background **G10S Pro BT** product render with pixel-aligned button hotspots, floating mapping badges, and a compact 3-button bar below for `Back (Long · Home)` and `Gyro ON Left/Right Click`.
   - **Isolated App Profile & DPI-Invariant Window Auto-Fit (v0.4.2)**: Launches the Chromium `--app` window using a dedicated profile (`%LOCALAPPDATA%\G10SRemapper\app-profile`, `--no-first-run --disable-sync`) so regular browser windows never hijack window geometry and first-run/sync modals never appear; reopening focuses/restores the existing `"G10S Remapper"` window instead of spawning duplicates. After initial render, `POST /api/window/fit` + Win32 `SetWindowPos` automatically fits the outer window size once to the measured content height across 100%–200%+ Windows display scaling, eliminating wasted bottom whitespace.
-  - Includes a clickable **Active Mappings Summary** card, a collapsible **Hardware-Unsupported Buttons** strip, and global **`Ctrl+1` / `Ctrl+2` / `Ctrl+3`** tab switching shortcuts (preserved as recordable inputs whenever Shortcut Recording is active, alongside **`Ctrl+S`** to save).
+  - Includes a clickable **Active Mappings Summary** card, a collapsible **Hardware-Unsupported Buttons** strip, and full GUI keyboard shortcuts (**`Ctrl+1/2/3`**, **`Ctrl+Tab`/`Shift+Tab`**, **`Ctrl+D`** / **`Esc`**, **`Ctrl+R`**, **`Ctrl+T`/`Ctrl+Enter`**, **`Ctrl+P`**, **`Ctrl+Backspace`**, **`Ctrl+K`**, and **`Ctrl+S`** — all preserved as recordable inputs whenever Shortcut Recording is active).
   - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI (including `2.4G 어댑터` ↔ `2.4G Adapter` and `기본` ↔ `Default` display), Windows system tray tooltip, and tray context menu live without mutating saved mappings.
   - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
 
@@ -103,6 +103,24 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
   "active_profile": "Default"
 }
 ```
+
+### 6. GUI Keyboard Shortcuts
+
+| Shortcut | Action | Scope & Safeguards |
+| :--- | :--- | :--- |
+| `Ctrl+S` | Save & immediately apply the current button action | Global |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Switch to **Button Remapping** / **Profiles & Settings** / **Live Input Monitor** | Global (outside text inputs) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Cycle tabs forward (`0→1→2→0`) / backward (`0→2→1→0`) | Global (outside text inputs) |
+| `Ctrl+D` | Toggle **Detect Button** (switches to Tab 1 if needed when enabling) | Global (outside text inputs) |
+| `Esc` | Cancel **Shortcut Recording** or immediately stop **Detect Button (`Listening...`)** | While recording or listening |
+| `Ctrl+R` | Switch to **Key Shortcut** and start **Record Shortcut** (blocks browser reload) | Global (skips unsupported buttons; records `Ctrl + R` while recording) |
+| `Ctrl+T` / `Ctrl+Enter` | Run **Test Action** once on the current draft (`Ctrl+T` blocks new tab) | **Button Remapping** tab (outside text inputs) |
+| `Ctrl+P` | Toggle **Pause / Resume Remapping** (blocks browser print dialog) | Global (outside text inputs) |
+| `Ctrl+Backspace` | Immediately **Revert to Passthrough** for the selected button | **Button Remapping** tab (never hijacked inside text inputs) |
+| `Ctrl+K` | Clear the live HID / input event log | **Live Input Monitor** tab (outside text inputs) |
+
+- **Shortcut Recording Priority**: While **Record Shortcut** is active, only plain `Esc` cancels recording; every other combination (`Ctrl+D`, `Ctrl+R`, `Ctrl+T`, `Ctrl+Enter`, `Ctrl+P`, `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+Backspace`, `Ctrl+K`, `Ctrl+S`, `Ctrl+1/2/3`) is captured directly as the remapped remote shortcut instead of triggering a GUI command.
+- **IME-Independent & Input-Safe**: Shortcuts match physical `e.code` so they work regardless of Korean/English IME state, and text fields (`<input>`, `<textarea>`, `contentEditable`) preserve standard editing such as `Ctrl+Backspace` word deletion.
 
 ---
 

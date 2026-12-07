@@ -922,4 +922,41 @@ mod tests {
             assert_eq!(parsed, act);
         }
     }
+
+    #[test]
+    fn gui_shortcut_keys_roundtrip_as_recordable_actions() {
+        let cases = [
+            (vec![Modifier::Ctrl], "D", 0x44, "Ctrl + D"),
+            (vec![Modifier::Ctrl], "R", 0x52, "Ctrl + R"),
+            (vec![Modifier::Ctrl], "T", 0x54, "Ctrl + T"),
+            (vec![Modifier::Ctrl], "Enter", 0x0D, "Ctrl + Enter"),
+            (vec![Modifier::Ctrl], "P", 0x50, "Ctrl + P"),
+            (vec![Modifier::Ctrl], "Tab", 0x09, "Ctrl + Tab"),
+            (
+                vec![Modifier::Ctrl, Modifier::Shift],
+                "Tab",
+                0x09,
+                "Ctrl + Shift + Tab",
+            ),
+            (vec![Modifier::Ctrl], "Backspace", 0x08, "Ctrl + Backspace"),
+            (vec![Modifier::Ctrl], "K", 0x4B, "Ctrl + K"),
+            (vec![Modifier::Ctrl], "S", 0x53, "Ctrl + S"),
+            (vec![Modifier::Ctrl], "1", 0x31, "Ctrl + 1"),
+            (vec![Modifier::Ctrl], "2", 0x32, "Ctrl + 2"),
+            (vec![Modifier::Ctrl], "3", 0x33, "Ctrl + 3"),
+        ];
+
+        for (mods, key, expected_vk, expected_fmt) in cases {
+            let act = Action::Shortcut {
+                modifiers: mods.clone(),
+                key: key.to_string(),
+            };
+            assert!(act.validate().is_ok(), "validate failed for {}", expected_fmt);
+            assert_eq!(key_name_to_vk(key), Some(expected_vk));
+            assert_eq!(format_shortcut(&mods, key), expected_fmt);
+            let j = act.to_json();
+            let parsed = Action::from_json(&j).unwrap();
+            assert_eq!(parsed, act);
+        }
+    }
 }

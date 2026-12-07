@@ -965,7 +965,7 @@
       <span class="badge" id="connBadge"><span class="dot" id="connDot"></span><span id="connText">장치 확인 중...</span></span>
       <span class="badge" id="mappingCountBadge">매핑 0개</span>
       <select id="topProfileSelect" title="활성 프로필"></select>
-      <button class="btn" id="btnPause">일시 정지</button>
+      <button class="btn" id="btnPause" title="일시 정지 (Ctrl+P)">일시 정지</button>
       <label class="switch-badge">
         <input type="checkbox" class="apple-switch" id="chkAutostart">
         <span id="lblAutostart">Windows 시작 시 자동 실행</span>
@@ -978,9 +978,9 @@
   </header>
 
   <nav class="tabs">
-    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap" title="Ctrl+1">버튼 리매핑</button>
-    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles" title="Ctrl+2">프로필 및 설정</button>
-    <button class="tab-btn" id="tabBtnMonitor" data-tab="monitor" title="Ctrl+3">실시간 신호 모니터</button>
+    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap" title="버튼 리매핑 (Ctrl+1 · Ctrl+Tab)">버튼 리매핑</button>
+    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles" title="프로필 및 설정 (Ctrl+2 · Ctrl+Tab)">프로필 및 설정</button>
+    <button class="tab-btn" id="tabBtnMonitor" data-tab="monitor" title="실시간 신호 모니터 (Ctrl+3 · Ctrl+Tab)">실시간 신호 모니터</button>
   </nav>
 
   <!-- 탭 1: 버튼 리매핑 -->
@@ -990,7 +990,7 @@
         <div class="card-title">
           <span id="remotePanelTitle">리모컨 버튼 배치</span>
           <div style="display:flex;gap:6px;">
-            <button class="btn" id="btnLearnMode">리모컨 버튼 감지</button>
+            <button class="btn" id="btnLearnMode" title="켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다 (Ctrl+D)">리모컨 버튼 감지</button>
             <button class="btn" id="btnResetProfile" title="현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구">전체 원본 복구</button>
           </div>
         </div>
@@ -1084,8 +1084,8 @@
 
           <div class="editor-footer">
             <div style="display:flex;gap:8px;">
-              <button class="btn" id="btnRevertOne">이 버튼 원본 유지로 복구</button>
-              <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다">동작 테스트</button>
+              <button class="btn" id="btnRevertOne" title="이 버튼 원본 유지로 복구 (Ctrl+Backspace)">이 버튼 원본 유지로 복구</button>
+              <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다 (Ctrl+T / Ctrl+Enter)">동작 테스트</button>
             </div>
             <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용 (Ctrl+S)</button>
           </div>
@@ -1202,7 +1202,7 @@
             <input type="checkbox" class="apple-switch" id="chkAutoScrollEvents" checked>
             <span id="lblAutoScrollEvents">최신 상단 표시</span>
           </label>
-          <button class="btn" id="btnClearEvents">로그 지우기</button>
+          <button class="btn" id="btnClearEvents" title="로그 지우기 (Ctrl+K)">로그 지우기</button>
         </div>
       </div>
       <div class="table-wrap" style="max-height:270px;">
@@ -1344,15 +1344,21 @@ const I18N = {
     profileOptionFmt: (name) => `프로필: ${name}`,
     profileSelectTitle: "활성 프로필",
     pauseBtn: "일시 정지",
+    pauseBtnTitle: "일시 정지 (Ctrl+P)",
     resumeBtn: "일시 정지 해제",
+    resumeBtnTitle: "일시 정지 해제 (Ctrl+P)",
     autostartLabel: "Windows 시작 시 자동 실행",
     tabRemap: "버튼 리매핑",
+    tabRemapTitle: "버튼 리매핑 (Ctrl+1 · Ctrl+Tab)",
     tabProfiles: "프로필 및 설정",
+    tabProfilesTitle: "프로필 및 설정 (Ctrl+2 · Ctrl+Tab)",
     tabMonitor: "실시간 신호 모니터",
+    tabMonitorTitle: "실시간 신호 모니터 (Ctrl+3 · Ctrl+Tab)",
     remotePanelTitle: "G10S Pro BT 버튼 배치",
     learnBtnIdle: "리모컨 버튼 감지",
     learnBtnActive: "감지 중...",
-    learnBtnTitle: "켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다",
+    learnBtnTitle: "켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다 (Ctrl+D)",
+    learnBtnActiveTitle: "감지 중 — 종료하려면 클릭하거나 Ctrl+D / Esc를 누르세요",
     resetAllBtn: "전체 원본 복구",
     resetAllTitle: "현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구",
     remotePassthroughHint: "초기 상태는 전 키 <strong>원본 유지</strong>입니다. 이미지 위 버튼을 눌러 동작을 지정하세요.",
@@ -1370,13 +1376,15 @@ const I18N = {
     keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 매핑은 일반 키보드의 같은 키에도 적용됩니다. (원본 유지 시 0%)",
     kindPassthrough: "원본 유지",
     kindShortcut: "키보드 단축키",
+    kindShortcutTitle: "키보드 단축키 (녹화: Ctrl+R)",
     kindMouse: "마우스 동작",
     kindMedia: "미디어 키",
     kindLaunch: "프로그램/명령 실행",
     kindBlock: "입력 차단 (무시)",
     btnRevertOne: "이 버튼 원본 유지로 복구",
+    btnRevertOneTitle: "이 버튼 원본 유지로 복구 (Ctrl+Backspace)",
     btnTestAction: "동작 테스트",
-    btnTestActionTitle: "현재 편집 중인 동작을 즉시 한 번 시험 실행합니다",
+    btnTestActionTitle: "현재 편집 중인 동작을 즉시 한 번 시험 실행합니다 (Ctrl+T / Ctrl+Enter)",
     btnSaveAction: "저장 및 즉시 적용 (Ctrl+S)",
     btnSaveActionTitle: "단축키 Ctrl+S",
     passthroughShort: "원본 유지",
@@ -1391,7 +1399,9 @@ const I18N = {
     recHintActive: "녹화 중에는 리매핑이 일시 중단됩니다.",
     recHintIdle: "버튼을 누른 뒤 한/영·한자·문장부호 포함 원하는 단축키를 직접 누르면 자동 입력됩니다.",
     recBtnStop: "녹화 중지",
+    recBtnStopTitle: "녹화 중지 (Esc 취소)",
     recBtnStart: "단축키 녹화",
+    recBtnStartTitle: "단축키 녹화 (Ctrl+R)",
     lblModifiers: "보조키",
     lblMainKey: "주 키 (수동 선택)",
     placeholderCustomKey: "직접 입력 (예: F15, A, VK_0x7C)",
@@ -1446,6 +1456,7 @@ const I18N = {
     eventLogTitle: "실시간 HID / 입력 이벤트 로그",
     autoScrollEvents: "최신 상단 표시",
     clearEventsBtn: "로그 지우기",
+    clearEventsTitle: "로그 지우기 (Ctrl+K)",
     thEvTime: "시각",
     thEvChannel: "채널",
     thEvRaw: "Raw / VK",
@@ -1464,7 +1475,8 @@ const I18N = {
     toastTestExecuted: "테스트 실행됨",
     toastRevertedOne: "원본 유지로 복구했습니다",
     toastResetAll: "현재 프로필의 모든 버튼을 원본 유지로 복구했습니다",
-    toastLearnStarted: "리모컨 버튼을 누르면 자동으로 선택됩니다 (클릭/우클릭 메뉴 차단됨)",
+    toastLearnStarted: "리모컨 버튼을 누르면 자동으로 선택됩니다 (Esc / Ctrl+D로 종료)",
+    toastLearnCancelled: "리모컨 버튼 감지를 종료했습니다.",
     toastPaused: "리매핑 일시 정지 (100% 원본 통과)",
     toastResumed: "리매핑 재개됨",
     toastAutostartOn: "Windows 시작 시 자동 실행 등록됨",
@@ -1493,15 +1505,21 @@ const I18N = {
     profileOptionFmt: (name) => `Profile: ${name}`,
     profileSelectTitle: "Active Profile",
     pauseBtn: "Pause",
+    pauseBtnTitle: "Pause Remapping (Ctrl+P)",
     resumeBtn: "Resume",
+    resumeBtnTitle: "Resume Remapping (Ctrl+P)",
     autostartLabel: "Start with Windows",
     tabRemap: "Button Remapping",
+    tabRemapTitle: "Button Remapping (Ctrl+1 · Ctrl+Tab)",
     tabProfiles: "Profiles & Settings",
+    tabProfilesTitle: "Profiles & Settings (Ctrl+2 · Ctrl+Tab)",
     tabMonitor: "Live Input Monitor",
+    tabMonitorTitle: "Live Input Monitor (Ctrl+3 · Ctrl+Tab)",
     remotePanelTitle: "G10S Pro BT Layout",
     learnBtnIdle: "Detect Button",
     learnBtnActive: "Listening...",
-    learnBtnTitle: "Turn on and press any remote button to select it automatically",
+    learnBtnTitle: "Turn on and press any remote button to select it automatically (Ctrl+D)",
+    learnBtnActiveTitle: "Listening — click or press Ctrl+D / Esc to cancel",
     resetAllBtn: "Reset All",
     resetAllTitle: "Clear all mappings in the active profile and revert to passthrough",
     remotePassthroughHint: "All keys stay <strong>Passthrough</strong> by default. Click any button to remap.",
@@ -1519,13 +1537,15 @@ const I18N = {
     keyboardSharedNote: "Note: Mapping a Keyboard (MI_02) key also applies to your main keyboard while mapped (0% when Passthrough).",
     kindPassthrough: "Passthrough",
     kindShortcut: "Key Shortcut",
+    kindShortcutTitle: "Key Shortcut (Record: Ctrl+R)",
     kindMouse: "Mouse Action",
     kindMedia: "Media Key",
     kindLaunch: "Launch App",
     kindBlock: "Block (Ignore)",
     btnRevertOne: "Revert to Passthrough",
+    btnRevertOneTitle: "Revert this button to Passthrough (Ctrl+Backspace)",
     btnTestAction: "Test Action",
-    btnTestActionTitle: "Execute the current draft action once for testing",
+    btnTestActionTitle: "Execute the current draft action once for testing (Ctrl+T / Ctrl+Enter)",
     btnSaveAction: "Save & Apply (Ctrl+S)",
     btnSaveActionTitle: "Shortcut: Ctrl+S",
     passthroughShort: "Passthrough",
@@ -1540,7 +1560,9 @@ const I18N = {
     recHintActive: "Remapping is temporarily paused while recording.",
     recHintIdle: "Click Record and press any key combo (including Hangul/Hanja & punctuation) to capture it automatically.",
     recBtnStop: "Stop Recording",
+    recBtnStopTitle: "Stop Recording (Esc to cancel)",
     recBtnStart: "Record Shortcut",
+    recBtnStartTitle: "Record Shortcut (Ctrl+R)",
     lblModifiers: "Modifiers",
     lblMainKey: "Main Key (Manual)",
     placeholderCustomKey: "Custom key (e.g. F15, A, VK_0x7C)",
@@ -1595,6 +1617,7 @@ const I18N = {
     eventLogTitle: "Live HID / Raw Input Event Log",
     autoScrollEvents: "Newest on top",
     clearEventsBtn: "Clear Log",
+    clearEventsTitle: "Clear event log (Ctrl+K)",
     thEvTime: "Timestamp",
     thEvChannel: "Channel",
     thEvRaw: "Raw / VK",
@@ -1613,7 +1636,8 @@ const I18N = {
     toastTestExecuted: "Test action executed",
     toastRevertedOne: "Reverted button to Passthrough",
     toastResetAll: "Reset all buttons in active profile to Passthrough",
-    toastLearnStarted: "Press any remote button to select it automatically (clicks suppressed)",
+    toastLearnStarted: "Press any remote button to select it (Esc / Ctrl+D to cancel)",
+    toastLearnCancelled: "Button detection cancelled.",
     toastPaused: "Remapping paused (100% passthrough)",
     toastResumed: "Remapping resumed",
     toastAutostartOn: "Enabled Start with Windows",
@@ -1642,6 +1666,7 @@ let selectedButtonKey = "consumer_mic";
 let draftAction = { type: "passthrough" };
 let recordingShortcut = false;
 let learnMode = false;
+let learnToggleBusy = false;
 let lastEventSeq = 0;
 let lastDetectedSeq = 0;
 let stateVersion = 0;
@@ -1746,8 +1771,11 @@ function applyStaticTranslations() {
   document.getElementById("btnLangEn").classList.toggle("active", currentLang === "en");
 
   document.getElementById("tabBtnRemap").textContent = s.tabRemap;
+  document.getElementById("tabBtnRemap").title = s.tabRemapTitle;
   document.getElementById("tabBtnProfiles").textContent = s.tabProfiles;
+  document.getElementById("tabBtnProfiles").title = s.tabProfilesTitle;
   document.getElementById("tabBtnMonitor").textContent = s.tabMonitor;
+  document.getElementById("tabBtnMonitor").title = s.tabMonitorTitle;
 
   document.getElementById("remotePanelTitle").textContent = s.remotePanelTitle;
   document.getElementById("btnResetProfile").textContent = s.resetAllBtn;
@@ -1778,12 +1806,15 @@ function applyStaticTranslations() {
   document.querySelectorAll(".kind-btn").forEach(btn => {
     const k = btn.getAttribute("data-kind");
     if (kindMap[k]) btn.textContent = kindMap[k];
+    if (k === "shortcut") btn.title = s.kindShortcutTitle;
   });
   document.getElementById("btnRevertOne").textContent = s.btnRevertOne;
+  document.getElementById("btnRevertOne").title = s.btnRevertOneTitle;
   document.getElementById("btnTestAction").textContent = s.btnTestAction;
   document.getElementById("btnTestAction").title = s.btnTestActionTitle;
   document.getElementById("btnSaveAction").textContent = s.btnSaveAction;
   document.getElementById("btnSaveAction").title = s.btnSaveActionTitle;
+  document.getElementById("btnPause").title = (appStatus && appStatus.paused) ? s.resumeBtnTitle : s.pauseBtnTitle;
 
   document.getElementById("profileMgmtTitle").textContent = s.profileMgmtTitle;
   document.getElementById("newProfileName").placeholder = s.newProfilePlaceholder;
@@ -1817,6 +1848,7 @@ function applyStaticTranslations() {
   document.getElementById("eventLogTitle").textContent = s.eventLogTitle;
   document.getElementById("lblAutoScrollEvents").textContent = s.autoScrollEvents;
   document.getElementById("btnClearEvents").textContent = s.clearEventsBtn;
+  document.getElementById("btnClearEvents").title = s.clearEventsTitle;
   document.getElementById("thEvTime").textContent = s.thEvTime;
   document.getElementById("thEvChannel").textContent = s.thEvChannel;
   document.getElementById("thEvRaw").textContent = s.thEvRaw;
@@ -1948,6 +1980,7 @@ function renderTopBar() {
 
   const btnPause = document.getElementById("btnPause");
   btnPause.textContent = appStatus.paused ? s.resumeBtn : s.pauseBtn;
+  btnPause.title = appStatus.paused ? s.resumeBtnTitle : s.pauseBtnTitle;
   btnPause.className = appStatus.paused ? "btn warn" : "btn";
 
   const prof = getActiveProfileObj();
@@ -2175,7 +2208,7 @@ function renderEditor() {
         <strong>${escapeHtml(recordingShortcut ? s.recTitleActive : s.recTitleIdle)}</strong>
         <div class="hint">${escapeHtml(recordingShortcut ? s.recHintActive : s.recHintIdle)}</div>
       </div>
-      <button class="btn ${recordingShortcut ? "active-toggle" : "primary"}" id="btnToggleRecord">
+      <button class="btn ${recordingShortcut ? "active-toggle" : "primary"}" id="btnToggleRecord" title="${escapeHtml(recordingShortcut ? s.recBtnStopTitle : s.recBtnStartTitle)}">
         ${escapeHtml(recordingShortcut ? s.recBtnStop : s.recBtnStart)}
       </button>
     `;
@@ -2315,6 +2348,9 @@ function renderEditor() {
 }
 
 async function startShortcutRecording() {
+  if (isEditableTextTarget(document.activeElement)) {
+    document.activeElement.blur();
+  }
   recordingShortcut = true;
   renderEditor();
   try { await api("POST", "/api/recording", { recording: true }); } catch (_) {}
@@ -2327,16 +2363,82 @@ async function stopShortcutRecording() {
   try { await api("POST", "/api/recording", { recording: false }); } catch (_) {}
 }
 
+async function startLearnMode() {
+  if (learnToggleBusy || learnMode) return;
+  learnToggleBusy = true;
+  try {
+    if (recordingShortcut) {
+      await stopShortcutRecording();
+    }
+    const res = await api("POST", "/api/learn", { learn: true });
+    learnMode = !!res.learn_mode;
+    if (appStatus) appStatus.learn_mode = learnMode;
+    updateLearnBtn();
+    if (learnMode) {
+      const evRes = await api("GET", "/api/events?since=" + lastEventSeq);
+      lastDetectedSeq = evRes.last_detected_seq || 0;
+      showToast(t().toastLearnStarted);
+    }
+  } catch (e) {
+    showToast(e.message, true);
+  } finally {
+    learnToggleBusy = false;
+  }
+}
+
+async function stopLearnMode(showCancelToast = true) {
+  if (learnToggleBusy || !learnMode) return;
+  learnToggleBusy = true;
+  try {
+    const res = await api("POST", "/api/learn", { learn: false });
+    learnMode = !!res.learn_mode;
+    if (appStatus) appStatus.learn_mode = learnMode;
+    updateLearnBtn();
+    if (!learnMode && showCancelToast) {
+      showToast(t().toastLearnCancelled);
+    }
+  } catch (e) {
+    showToast(e.message, true);
+  } finally {
+    learnToggleBusy = false;
+  }
+}
+
+async function triggerRecordShortcutHotkey() {
+  if (!config) return;
+  if (getActiveTab() !== "remap") {
+    switchTab("remap");
+  }
+  const unsupported = (appStatus?.unsupported_buttons || []).find(u => u.key === selectedButtonKey);
+  const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
+  if (unsupported || !meta) {
+    if (unsupported) {
+      const lbl = currentLang === "en" ? (unsupported.label_en || unsupported.label) : unsupported.label;
+      const reason = currentLang === "en" ? (unsupported.reason_en || unsupported.reason) : unsupported.reason;
+      showToast(t().unsupportedToastFmt(lbl, reason));
+    } else {
+      showToast(t().metaDescPlaceholder, true);
+    }
+    return;
+  }
+  if (draftAction.type !== "shortcut") {
+    draftAction = { type: "shortcut", modifiers: [], key: "F13" };
+    renderEditor();
+  }
+  await startShortcutRecording();
+}
+
 function browserKeyToName(e) {
   const k = e.key;
   const c = e.code;
-  if (["Control","Shift","Alt","Meta"].includes(k)) return null;
+  if (["Control","Shift","Alt","Meta"].includes(k) || /^(Control|Shift|Alt|Meta)(Left|Right)$/.test(c || "")) return null;
   if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(k)) return k.toUpperCase();
+  if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(c || "")) return c.toUpperCase();
   if (/^Key([A-Z])$/.test(c)) return c.slice(3);
   if (/^Digit([0-9])$/.test(c)) return c.slice(5);
   if (/^Numpad([0-9])$/.test(c)) return c;
   const map = {
-    "Enter": "Enter", " ": "Space", "Spacebar": "Space", "Tab": "Tab",
+    "Enter": "Enter", "NumpadEnter": "Enter", " ": "Space", "Spacebar": "Space", "Space": "Space", "Tab": "Tab",
     "Escape": "Esc", "Backspace": "Backspace", "Delete": "Delete",
     "Insert": "Insert", "Home": "Home", "End": "End",
     "PageUp": "PageUp", "PageDown": "PageDown",
@@ -2356,6 +2458,34 @@ function browserKeyToName(e) {
   if (map[c]) return map[c];
   if (k && k.length === 1) return k.toUpperCase();
   return null;
+}
+
+function matchKeyCode(e, code, fallbackKeyLower) {
+  if (e.code) return e.code === code;
+  if (!fallbackKeyLower || typeof e.key !== "string") return false;
+  return e.key.toLowerCase() === fallbackKeyLower;
+}
+
+function isPlainEscEvent(e) {
+  return !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey
+    && (e.code === "Escape" || e.key === "Escape");
+}
+
+function isCtrlDEvent(e) {
+  return e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey
+    && matchKeyCode(e, "KeyD", "d");
+}
+
+function isEditableTextTarget(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (el.isContentEditable) return true;
+  const tag = (el.tagName || "").toUpperCase();
+  if (tag === "TEXTAREA") return true;
+  if (tag === "INPUT") {
+    const inputType = String(el.type || "text").toLowerCase();
+    return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image", "hidden"].includes(inputType);
+  }
+  return false;
 }
 
 /* Learn Mode DOM capture-phase guards so mouse clicks/contextmenu/VK_APPS cannot leak */
@@ -2378,49 +2508,160 @@ for (const evtName of ["mousedown", "mouseup", "click", "auxclick"]) {
 for (const keyEvt of ["keydown", "keyup", "keypress"]) {
   window.addEventListener(keyEvt, (e) => {
     if (!learnMode || recordingShortcut) return;
+    if (keyEvt === "keydown" && (isPlainEscEvent(e) || isCtrlDEvent(e))) return;
     e.preventDefault();
     e.stopPropagation();
+    e.stopImmediatePropagation();
   }, { capture: true });
 }
 
 window.addEventListener("keydown", async (e) => {
-  if (!recordingShortcut) {
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyS") {
-      e.preventDefault();
-      document.getElementById("btnSaveAction")?.click();
+  if (recordingShortcut) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (isPlainEscEvent(e)) {
+      showToast(t().toastRecCancelled);
+      await stopShortcutRecording();
       return;
     }
-    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-      const tabByCode = { Digit1: "remap", Digit2: "profiles", Digit3: "monitor" };
-      const tabByKey = { "1": "remap", "2": "profiles", "3": "monitor" };
-      const targetTab = tabByCode[e.code] || tabByKey[e.key];
-      if (targetTab) {
-        e.preventDefault();
-        e.stopPropagation();
-        switchTab(targetTab);
-        return;
+    const keyName = browserKeyToName(e);
+    if (!keyName) return;
+    const mods = [];
+    if (e.ctrlKey) mods.push("ctrl");
+    if (e.shiftKey) mods.push("shift");
+    if (e.altKey) mods.push("alt");
+    if (e.metaKey) mods.push("win");
+    draftAction = { type: "shortcut", modifiers: mods, key: keyName };
+    showToast(t().toastRecDoneFmt(formatActionShort(draftAction)));
+    await stopShortcutRecording();
+    return;
+  }
+
+  if (learnMode) {
+    if (isPlainEscEvent(e) || isCtrlDEvent(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        await stopLearnMode(true);
       }
     }
     return;
   }
-  e.preventDefault();
-  e.stopPropagation();
-  if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-    await stopShortcutRecording();
-    showToast(t().toastRecCancelled);
+
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && matchKeyCode(e, "KeyS", "s")) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) {
+      document.getElementById("btnSaveAction")?.click();
+    }
     return;
   }
-  const keyName = browserKeyToName(e);
-  if (!keyName) return;
-  const mods = [];
-  if (e.ctrlKey) mods.push("ctrl");
-  if (e.shiftKey) mods.push("shift");
-  if (e.altKey) mods.push("alt");
-  if (e.metaKey) mods.push("win");
-  draftAction = { type: "shortcut", modifiers: mods, key: keyName };
-  await stopShortcutRecording();
-  showToast(t().toastRecDoneFmt(formatActionShort(draftAction)));
-});
+
+  const editable = isEditableTextTarget(e.target) || isEditableTextTarget(document.activeElement);
+  if (editable) {
+    if (
+      e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey
+      && (matchKeyCode(e, "KeyR", "r") || matchKeyCode(e, "KeyT", "t") || matchKeyCode(e, "KeyP", "p"))
+    ) {
+      e.preventDefault();
+    }
+    return;
+  }
+
+  if (e.ctrlKey && !e.altKey && !e.metaKey && (e.code === "Tab" || (!e.code && e.key === "Tab"))) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) {
+      cycleTab(e.shiftKey ? -1 : 1);
+    }
+    return;
+  }
+
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+    const tabByCode = { Digit1: "remap", Digit2: "profiles", Digit3: "monitor" };
+    const tabByKey = { "1": "remap", "2": "profiles", "3": "monitor" };
+    const targetTab = tabByCode[e.code] || tabByKey[e.key];
+    if (targetTab) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        switchTab(targetTab);
+      }
+      return;
+    }
+
+    if (matchKeyCode(e, "KeyD", "d")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        if (getActiveTab() !== "remap") switchTab("remap");
+        await startLearnMode();
+      }
+      return;
+    }
+
+    if (matchKeyCode(e, "KeyR", "r")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        await triggerRecordShortcutHotkey();
+      }
+      return;
+    }
+
+    if (matchKeyCode(e, "KeyT", "t")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat && getActiveTab() === "remap") {
+        document.getElementById("btnTestAction")?.click();
+      }
+      return;
+    }
+
+    if (e.code === "Enter" || e.code === "NumpadEnter" || (!e.code && e.key === "Enter")) {
+      if (getActiveTab() === "remap") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) {
+          document.getElementById("btnTestAction")?.click();
+        }
+      }
+      return;
+    }
+
+    if (matchKeyCode(e, "KeyP", "p")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        document.getElementById("btnPause")?.click();
+      }
+      return;
+    }
+
+    if (e.code === "Backspace" || (!e.code && e.key === "Backspace")) {
+      if (getActiveTab() === "remap") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) {
+          document.getElementById("btnRevertOne")?.click();
+        }
+      }
+      return;
+    }
+
+    if (matchKeyCode(e, "KeyK", "k")) {
+      if (getActiveTab() === "monitor") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) {
+          document.getElementById("btnClearEvents")?.click();
+        }
+      }
+      return;
+    }
+  }
+}, { capture: true });
 
 window.addEventListener("blur", () => { if (recordingShortcut) stopShortcutRecording(); });
 window.addEventListener("beforeunload", () => {
@@ -2700,7 +2941,7 @@ function updateLearnBtn() {
   const btn = document.getElementById("btnLearnMode");
   const s = t();
   btn.textContent = learnMode ? s.learnBtnActive : s.learnBtnIdle;
-  btn.title = s.learnBtnTitle;
+  btn.title = learnMode ? s.learnBtnActiveTitle : s.learnBtnTitle;
   btn.className = learnMode ? "btn active-toggle" : "btn";
 }
 
@@ -2716,7 +2957,25 @@ function escapeHtml(s) {
 document.getElementById("btnLangKo").onclick = () => switchLanguage("ko");
 document.getElementById("btnLangEn").onclick = () => switchLanguage("en");
 
+const TAB_ORDER = ["remap", "profiles", "monitor"];
+
+function getActiveTab() {
+  const active = document.querySelector(".tab-btn.active");
+  return (active && active.getAttribute("data-tab")) || "remap";
+}
+
+function cycleTab(delta) {
+  const cur = getActiveTab();
+  const idx = TAB_ORDER.indexOf(cur);
+  const baseIdx = idx >= 0 ? idx : 0;
+  const nextIdx = (baseIdx + delta + TAB_ORDER.length) % TAB_ORDER.length;
+  switchTab(TAB_ORDER[nextIdx]);
+}
+
 function switchTab(tName) {
+  if (isEditableTextTarget(document.activeElement)) {
+    document.activeElement.blur();
+  }
   document.querySelectorAll(".tab-btn").forEach(b => {
     b.classList.toggle("active", b.getAttribute("data-tab") === tName);
   });
@@ -2833,16 +3092,11 @@ document.getElementById("btnResetProfile").onclick = async () => {
 };
 
 document.getElementById("btnLearnMode").onclick = async () => {
-  try {
-    const res = await api("POST", "/api/learn", { learn: !learnMode });
-    learnMode = !!res.learn_mode;
-    updateLearnBtn();
-    if (learnMode) {
-      const evRes = await api("GET", "/api/events?since=" + lastEventSeq);
-      lastDetectedSeq = evRes.last_detected_seq || 0;
-      showToast(t().toastLearnStarted);
-    }
-  } catch (e) { showToast(e.message, true); }
+  if (learnMode) {
+    await stopLearnMode(true);
+  } else {
+    await startLearnMode();
+  }
 };
 
 document.getElementById("topProfileSelect").onchange = async (e) => {
@@ -2854,6 +3108,7 @@ document.getElementById("topProfileSelect").onchange = async (e) => {
 };
 
 document.getElementById("btnPause").onclick = async () => {
+  if (!appStatus) return;
   try {
     const res = await api("POST", "/api/pause", { paused: !appStatus.paused });
     appStatus.paused = !!res.paused;
