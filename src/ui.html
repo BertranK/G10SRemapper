@@ -30,6 +30,13 @@
     --yellow: #FFD60A;
     --mapped-bg: rgba(10, 132, 255, 0.15);
     --mapped-border: #0A84FF;
+    /* v0.5.1 트리거 색 언어: 1회=파랑 · 2연타=노랑 · 길게=주황 */
+    --trig-single: #0A84FF;
+    --trig-single-text: #64B5FF;
+    --trig-double: #FFD60A;
+    --trig-double-text: #FFE46B;
+    --trig-long: #FF9F0A;
+    --trig-long-text: #FFB340;
     --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
   * { box-sizing: border-box; }
@@ -78,11 +85,11 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
-  input, select, textarea, button { font-family: inherit; }
+  input, select, textarea, button { font-family: inherit; line-height: 1.2; }
   .app {
     max-width: 1180px;
     margin: 0 auto;
-    padding: 10px 14px 12px;
+    padding: 10px 14px 10px;
   }
 
   /* Apple Frosted Glass Topbar */
@@ -326,6 +333,14 @@
     background: rgba(118, 118, 128, 0.24);
     border: 1px solid rgba(255, 255, 255, 0.06);
   }
+  .tabs-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
   .tab-btn {
     padding: 5px 14px;
     border-radius: 7px;
@@ -340,6 +355,102 @@
     transition: all 0.15s ease;
   }
   .tab-btn:hover { color: var(--text); }
+
+  /* v0.5.1 GUI 단축키 안내: 같은 행 우측 고스트 칩 + hover/focus 팝오버 (창 높이 증가 0) */
+  .kbd-help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: var(--muted-2);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: default;
+    outline: none;
+    transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .kbd-help:hover,
+  .kbd-help:focus-visible {
+    color: var(--text);
+    border-color: var(--border);
+    background: rgba(44, 44, 46, 0.6);
+  }
+  .kbd-help-icon {
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0.85;
+  }
+  .kbd-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    width: 292px;
+    max-width: calc(100vw - 32px);
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(36, 36, 38, 0.96);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-3px);
+    pointer-events: none;
+    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
+  }
+  .kbd-help:hover .kbd-pop,
+  .kbd-help:focus-visible .kbd-pop {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s;
+  }
+  .kbd-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 3px 0;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .kbd-row + .kbd-row { border-top: 1px solid var(--border); }
+  .kbd-keys {
+    display: inline-flex;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  kbd, .kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    min-height: 17px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 1.5px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .btn-kbd {
+    margin-left: 6px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.16);
+    font-size: 10.5px;
+    font-weight: 600;
+    opacity: 0.9;
+  }
   .tab-btn.active {
     background: #3A3A3C;
     color: var(--text);
@@ -536,6 +647,18 @@
   .remote-hotspot.mapped .hotspot-chip {
     display: inline-block;
   }
+  .hotspot-chip .am-trig {
+    display: inline;
+    padding: 0 4px;
+    margin-right: 3px;
+    border-radius: 4px;
+    font-size: 9px;
+    line-height: 1.2;
+  }
+  .hotspot-chip .am-sep {
+    margin: 0 3px;
+    font-size: 9.5px;
+  }
   .remote-hotspot.selected.mapped .hotspot-chip {
     border-color: var(--yellow);
     color: #FFF4B8;
@@ -574,7 +697,7 @@
   }
   .variant-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
   .btn-card {
@@ -587,7 +710,7 @@
     transition: all 0.14s ease;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-end;
     min-height: 40px;
   }
   .btn-card:hover { border-color: rgba(10, 132, 255, 0.75); background: var(--panel-2); }
@@ -613,6 +736,14 @@
     color: var(--text);
     line-height: 1.2;
     word-break: keep-all;
+    min-height: 2.4em;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-card .b-sub {
+    white-space: nowrap;
   }
   .btn-card .b-map {
     margin-top: 2px;
@@ -699,11 +830,11 @@
   }
   .am-trig-double {
     background: rgba(255, 214, 10, 0.16);
-    color: #FFE46B;
+    color: var(--trig-double-text);
   }
   .am-trig-long {
     background: rgba(255, 159, 10, 0.18);
-    color: #FFB340;
+    color: var(--trig-long-text);
   }
   .active-map-chip:hover {
     border-color: var(--accent);
@@ -857,13 +988,16 @@
     display: inline-block;
   }
   .trigger-seg-btn[data-trigger="single"].has-map .trigger-dot {
-    background: var(--accent);
+    background: var(--trig-single);
     box-shadow: 0 0 6px rgba(10, 132, 255, 0.75);
   }
-  .trigger-seg-btn[data-trigger="double"].has-map .trigger-dot,
-  .trigger-seg-btn[data-trigger="long"].has-map .trigger-dot {
-    background: var(--yellow);
+  .trigger-seg-btn[data-trigger="double"].has-map .trigger-dot {
+    background: var(--trig-double);
     box-shadow: 0 0 6px rgba(255, 214, 10, 0.75);
+  }
+  .trigger-seg-btn[data-trigger="long"].has-map .trigger-dot {
+    background: var(--trig-long);
+    box-shadow: 0 0 6px rgba(255, 159, 10, 0.75);
   }
   .trigger-warn-note {
     display: flex;
@@ -1029,6 +1163,11 @@
     margin-top: auto;
     padding-top: 11px;
   }
+  /* v0.5.1: 우측 대상 장치 카드의 빈 공간은 장치 리스트가 흡수해 좌우 구분선 y를 맞춤 */
+  .profile-card #targetList {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
   .timing-card {
     grid-column: 1 / -1;
   }
@@ -1183,17 +1322,17 @@
   .pill-trig-single {
     background: rgba(10, 132, 255, 0.16);
     border-color: rgba(10, 132, 255, 0.42);
-    color: #64B5FF;
+    color: var(--trig-single-text);
   }
   .pill-trig-double {
     background: rgba(255, 214, 10, 0.16);
     border-color: rgba(255, 214, 10, 0.46);
-    color: #FFE46B;
+    color: var(--trig-double-text);
   }
   .pill-trig-long {
     background: rgba(255, 159, 10, 0.16);
     border-color: rgba(255, 159, 10, 0.46);
-    color: #FFB340;
+    color: var(--trig-long-text);
   }
 
   .mono {
@@ -1250,11 +1389,17 @@
     </div>
   </header>
 
+  <div class="tabs-row">
   <nav class="tabs">
     <button class="tab-btn active" id="tabBtnRemap" data-tab="remap" title="버튼 리매핑 (Ctrl+1 · Ctrl+Tab)">버튼 리매핑</button>
     <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles" title="프로필 및 설정 (Ctrl+2 · Ctrl+Tab)">프로필 및 설정</button>
     <button class="tab-btn" id="tabBtnMonitor" data-tab="monitor" title="실시간 신호 모니터 (Ctrl+3 · Ctrl+Tab)">실시간 신호 모니터</button>
   </nav>
+  <div class="kbd-help" id="kbdHelp" tabindex="0" aria-describedby="kbdHelpPop">
+    <span class="kbd-help-icon" aria-hidden="true">⌨</span><span id="kbdHelpLabel">단축키</span>
+    <div class="kbd-pop" id="kbdHelpPop" role="tooltip"></div>
+  </div>
+  </div>
 
   <!-- 탭 1: 버튼 리매핑 -->
   <section class="tab-pane active" id="tab-remap">
@@ -1367,7 +1512,7 @@
               <button class="btn" id="btnRevertOne" title="이 버튼 원본 유지로 복구 (Ctrl+Backspace)">이 버튼 원본 유지로 복구</button>
               <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다 (Ctrl+T / Ctrl+Enter)">동작 테스트</button>
             </div>
-            <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용 (Ctrl+S)</button>
+            <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용<span class="btn-kbd">Ctrl+S</span></button>
           </div>
         </div>
 
@@ -1721,7 +1866,20 @@ const I18N = {
     btnRevertOneTitle: "이 버튼 원본 유지로 복구 (Ctrl+Backspace)",
     btnTestAction: "동작 테스트",
     btnTestActionTitle: "현재 편집 중인 동작을 즉시 한 번 시험 실행합니다 (Ctrl+T / Ctrl+Enter)",
-    btnSaveAction: "저장 및 즉시 적용 (Ctrl+S)",
+    btnSaveAction: "저장 및 즉시 적용",
+    kbdHelpLabel: "단축키",
+    kbdHelpList: [
+      [["Ctrl+1", "Ctrl+2", "Ctrl+3"], "탭 이동"],
+      [["Ctrl+Tab"], "다음 탭 (Shift: 이전)"],
+      [["Ctrl+D"], "리모컨 버튼 감지"],
+      [["Ctrl+R"], "단축키 녹화"],
+      [["Ctrl+T"], "동작 테스트 (Ctrl+Enter)"],
+      [["Ctrl+S"], "저장 및 즉시 적용"],
+      [["Ctrl+Backspace"], "이 버튼 원본 유지로 복구"],
+      [["Ctrl+P"], "일시 정지 / 해제"],
+      [["Ctrl+K"], "모니터 로그 지우기"],
+      [["Esc"], "감지 · 녹화 취소"]
+    ],
     btnSaveActionTitle: "단축키 Ctrl+S",
     passthroughShort: "원본 유지",
     blockShort: "입력 차단",
@@ -1908,7 +2066,20 @@ const I18N = {
     btnRevertOneTitle: "Revert this button to Passthrough (Ctrl+Backspace)",
     btnTestAction: "Test Action",
     btnTestActionTitle: "Execute the current draft action once for testing (Ctrl+T / Ctrl+Enter)",
-    btnSaveAction: "Save & Apply (Ctrl+S)",
+    btnSaveAction: "Save & Apply",
+    kbdHelpLabel: "Shortcuts",
+    kbdHelpList: [
+      [["Ctrl+1", "Ctrl+2", "Ctrl+3"], "Switch tab"],
+      [["Ctrl+Tab"], "Next tab (Shift: previous)"],
+      [["Ctrl+D"], "Detect remote button"],
+      [["Ctrl+R"], "Record shortcut"],
+      [["Ctrl+T"], "Test action (Ctrl+Enter)"],
+      [["Ctrl+S"], "Save & apply"],
+      [["Ctrl+Backspace"], "Revert button to Passthrough"],
+      [["Ctrl+P"], "Pause / resume"],
+      [["Ctrl+K"], "Clear monitor log"],
+      [["Esc"], "Cancel detect / recording"]
+    ],
     btnSaveActionTitle: "Shortcut: Ctrl+S",
     passthroughShort: "Passthrough",
     blockShort: "Blocked",
@@ -2187,7 +2358,15 @@ function applyStaticTranslations() {
   const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
   document.querySelectorAll("[data-btn-name]").forEach(el => {
     const key = el.getAttribute("data-btn-name");
-    if (btnNames[key]) el.textContent = btnNames[key];
+    if (!btnNames[key]) return;
+    const full = btnNames[key];
+    const cut = full.indexOf(" (");
+    if (cut > 0) {
+      // 괄호 보조 설명은 한 덩어리로 줄바꿈 (예: "뒤로가기" / "(자이로 ON 우클릭)")
+      el.innerHTML = `<span>${escapeHtml(full.slice(0, cut))} <span class="b-sub">${escapeHtml(full.slice(cut + 1))}</span></span>`;
+    } else {
+      el.innerHTML = `<span>${escapeHtml(full)}</span>`;
+    }
   });
 
   document.getElementById("editorTitle").textContent = s.editorTitle;
@@ -2218,7 +2397,12 @@ function applyStaticTranslations() {
   document.getElementById("btnRevertOne").title = s.btnRevertOneTitle;
   document.getElementById("btnTestAction").textContent = s.btnTestAction;
   document.getElementById("btnTestAction").title = s.btnTestActionTitle;
-  document.getElementById("btnSaveAction").textContent = s.btnSaveAction;
+  document.getElementById("btnSaveAction").innerHTML =
+    `${escapeHtml(s.btnSaveAction)}<span class="btn-kbd">Ctrl+S</span>`;
+  document.getElementById("kbdHelpLabel").textContent = s.kbdHelpLabel;
+  document.getElementById("kbdHelpPop").innerHTML = s.kbdHelpList.map(([keys, desc]) =>
+    `<div class="kbd-row"><span>${escapeHtml(desc)}</span><span class="kbd-keys">${keys.map(k => `<kbd>${escapeHtml(k)}</kbd>`).join("")}</span></div>`
+  ).join("");
   document.getElementById("btnSaveAction").title = s.btnSaveActionTitle;
   document.getElementById("btnPause").title = (appStatus && appStatus.paused) ? s.resumeBtnTitle : s.pauseBtnTitle;
 
@@ -2422,6 +2606,20 @@ function formatCombinedButtonSummary(prof, key) {
   return parts.length > 0 ? parts.join(" · ") : s.passthroughShort;
 }
 
+function formatCombinedButtonSummaryHtml(prof, key) {
+  const s = t();
+  const all = getButtonAllTriggers(prof, key);
+  const parts = [];
+  if (isMappedAction(all.single)) parts.push(escapeHtml(formatActionShort(all.single)));
+  if (isMappedAction(all.double)) {
+    parts.push(`<span class="am-trig am-trig-double">${escapeHtml(s.trigDoubleShort)}</span>${escapeHtml(formatActionShort(all.double))}`);
+  }
+  if (isMappedAction(all.long)) {
+    parts.push(`<span class="am-trig am-trig-long">${escapeHtml(s.trigLongShort)}</span>${escapeHtml(formatActionShort(all.long))}`);
+  }
+  return parts.join(`<span class="am-sep">·</span>`);
+}
+
 function firstMappedTriggerForButton(prof, key) {
   const all = getButtonAllTriggers(prof, key);
   if (isMappedAction(all.single)) return "single";
@@ -2594,7 +2792,7 @@ function renderRemoteGrid() {
     }
     const chipEl = el.querySelector("[data-chip]");
     if (chipEl) {
-      chipEl.textContent = isMapped ? combined : "";
+      chipEl.innerHTML = isMapped ? formatCombinedButtonSummaryHtml(prof, key) : "";
     }
   });
 
@@ -3372,7 +3570,7 @@ function renderEvents() {
     const btnLbl = bMeta ? getButtonLabel(bMeta) : (ev.button_label || "-");
     const trig = detectEventTrigger(ev);
     const trigBadge = trig
-      ? `<span class="pill-trig pill-trig-${trig}">[${escapeHtml(triggerLabelForMonitor(trig))}]</span>`
+      ? `<span class="pill-trig pill-trig-${trig}">${escapeHtml(triggerLabelForMonitor(trig))}</span>`
       : "";
     const tr = document.createElement("tr");
     tr.innerHTML = `

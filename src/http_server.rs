@@ -1372,6 +1372,26 @@ mod tests {
         assert!(UI_HTML.contains("inputDoublePressMs"));
         assert!(UI_HTML.contains("inputLongPressMs"));
         assert_eq!(UI_HTML.matches("class=\"remote-hotspot").count(), 17);
+
+        // v0.5.1 UI 정리 가드: KO/EN 동일 컨트롤 줄높이, 트리거 색 토큰, 같은 행 단축키 팝오버
+        for needle in [
+            "input, select, textarea, button { font-family: inherit; line-height: 1.2; }",
+            "--trig-single:",
+            "--trig-double:",
+            "--trig-long:",
+            ".tabs-row {",
+            "id=\"kbdHelpPop\"",
+            "kbdHelpList",
+            "formatCombinedButtonSummaryHtml",
+            "grid-template-columns: repeat(3, minmax(0, 1fr));",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing v0.5.1 guard: {}",
+                needle
+            );
+        }
+        assert_eq!(UI_HTML.matches("<nav class=\"tabs\">").count(), 1);
     }
 
     #[test]
