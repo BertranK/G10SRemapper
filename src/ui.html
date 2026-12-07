@@ -45,70 +45,74 @@
   }
   input, select, textarea, button { font-family: inherit; }
   .app {
-    max-width: 1260px;
+    max-width: 1180px;
     margin: 0 auto;
-    padding: 12px 20px 18px;
+    padding: 8px 14px 10px;
   }
 
   /* Apple Frosted Glass Topbar */
   .topbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px 14px;
+    gap: 6px 8px;
     align-items: center;
     justify-content: space-between;
     background: rgba(28, 28, 30, 0.78);
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 16px;
-    padding: 11px 16px;
+    border-radius: 14px;
+    padding: 8px 12px;
     box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 8px;
   }
   .brand-logo {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
     background: linear-gradient(180deg, #2292FF 0%, #0A84FF 100%);
     display: grid;
     place-items: center;
     font-weight: 600;
     letter-spacing: -0.03em;
     color: #fff;
-    font-size: 13.5px;
+    font-size: 12px;
+    flex-shrink: 0;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 8px rgba(10, 132, 255, 0.3);
   }
   .brand h1 {
     margin: 0;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 600;
     letter-spacing: -0.025em;
     color: var(--text);
+    line-height: 1.15;
   }
   .brand .sub {
-    font-size: 11.5px;
+    font-size: 10.5px;
     font-weight: 400;
     color: var(--muted);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    white-space: nowrap;
   }
   .top-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
   }
   .badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 11px;
+    gap: 5px;
+    padding: 3.5px 8px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     border: 1px solid var(--border);
@@ -130,10 +134,10 @@
   .switch-badge {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 4px 10px 4px 11px;
+    gap: 6px;
+    padding: 3px 8px 3px 8px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     border: 1px solid var(--border);
     background: rgba(44, 44, 46, 0.72);
@@ -253,24 +257,29 @@
   }
 
   /* Apple Segmented Controls (Nav Tabs + Language Switch) */
+  .top-controls .btn, .top-controls select {
+    padding: 3.5px 8px;
+    font-size: 11px;
+    border-radius: 8px;
+  }
   .tabs {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     padding: 3px;
-    margin: 12px 0;
-    border-radius: 11px;
+    margin: 7px 0 8px;
+    border-radius: 10px;
     background: rgba(118, 118, 128, 0.24);
     border: 1px solid rgba(255, 255, 255, 0.06);
   }
   .tab-btn {
-    padding: 6px 16px;
-    border-radius: 8px;
+    padding: 5px 14px;
+    border-radius: 7px;
     border: none;
     background: transparent;
     color: var(--muted);
     font-weight: 500;
-    font-size: 13px;
+    font-size: 12.5px;
     letter-spacing: -0.01em;
     cursor: pointer;
     white-space: nowrap;
@@ -296,9 +305,9 @@
     border: none;
     background: transparent;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
-    padding: 4px 11px;
+    padding: 3px 9px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
@@ -316,20 +325,26 @@
   .tab-pane.active { display: block; }
   .grid-remap {
     display: grid;
-    grid-template-columns: 446px 1fr;
-    gap: 16px;
+    grid-template-columns: 432px 1fr;
+    gap: 12px;
     align-items: start;
   }
   @media (max-width: 980px) {
     .grid-remap { grid-template-columns: 1fr; }
+  }
+  .right-col-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
   }
 
   /* Apple Grouped Cards */
   .card {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 14px 16px;
+    border-radius: 14px;
+    padding: 9px 14px;
     box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .card-title {
@@ -337,8 +352,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin: 0 0 10px;
-    font-size: 14.5px;
+    margin: 0 0 6px;
+    font-size: 13.5px;
     font-weight: 600;
     letter-spacing: -0.025em;
   }
@@ -349,8 +364,8 @@
       radial-gradient(circle at 50% 10%, rgba(255, 255, 255, 0.04) 0%, rgba(17, 17, 19, 0) 62%),
       var(--stage-bg);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 18px;
-    padding: 10px 12px;
+    border-radius: 15px;
+    padding: 6px 10px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .remote-visual-wrap {
@@ -358,11 +373,11 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 2px 0 4px;
+    padding: 0;
   }
   .remote-stage {
     position: relative;
-    width: 152px;
+    width: 135px;
     margin: 0 auto;
     line-height: 0;
   }
@@ -370,7 +385,7 @@
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 14px;
+    filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.52));
     pointer-events: none;
     user-select: none;
   }
@@ -453,16 +468,16 @@
     color: #FFF4B8;
   }
   .remote-hotspot.chip-left .hotspot-chip {
-    right: calc(100% + 10px);
+    right: calc(100% + 26px);
   }
   .remote-hotspot.chip-right .hotspot-chip {
-    left: calc(100% + 10px);
+    left: calc(100% + 26px);
   }
   .remote-hotspot.chip-far-left .hotspot-chip {
-    right: calc(100% + 52px);
+    right: calc(100% + 60px);
   }
   .remote-hotspot.chip-far-right .hotspot-chip {
-    left: calc(100% + 50px);
+    left: calc(100% + 58px);
   }
   .remote-hotspot.chip-top .hotspot-chip {
     top: auto;
@@ -473,13 +488,13 @@
 
   /* 3-Button Secondary Variant Bar */
   .variant-section {
-    margin-top: 8px;
-    padding-top: 8px;
+    margin-top: 5px;
+    padding-top: 5px;
     border-top: 1px solid var(--border);
   }
   .variant-section h4 {
-    margin: 0 0 7px;
-    font-size: 11.5px;
+    margin: 0 0 5px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--muted);
     letter-spacing: -0.01em;
@@ -493,14 +508,14 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 6px 5px;
+    padding: 5px 5px;
     text-align: center;
     cursor: pointer;
     transition: all 0.14s ease;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 44px;
+    min-height: 40px;
   }
   .btn-card:hover { border-color: rgba(10, 132, 255, 0.75); background: var(--panel-2); }
   .btn-card.mapped {
@@ -520,15 +535,15 @@
     100% { background: var(--panel); }
   }
   .btn-card .b-name {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     color: var(--text);
-    line-height: 1.25;
+    line-height: 1.2;
     word-break: keep-all;
   }
   .btn-card .b-map {
-    margin-top: 3px;
-    font-size: 10.5px;
+    margin-top: 2px;
+    font-size: 10px;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
     white-space: nowrap;
@@ -572,35 +587,129 @@
   }
   .unsupported-item strong { color: var(--text); font-weight: 600; }
 
+  /* Active Mappings Summary & Collapsible Unsupported Strip (Right Column) */
+  .active-mappings-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .active-map-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 9px;
+    background: var(--panel-2);
+    border: 1px solid rgba(10, 132, 255, 0.38);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  }
+  .active-map-chip:hover {
+    border-color: var(--accent);
+    background: rgba(10, 132, 255, 0.16);
+  }
+  .active-map-chip.selected {
+    border-color: var(--yellow);
+    background: rgba(255, 214, 10, 0.14);
+    box-shadow: 0 0 0 2px rgba(255, 214, 10, 0.22);
+  }
+  .active-map-chip .am-btn {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .active-map-chip .am-arrow {
+    color: var(--muted-2);
+    font-size: 10.5px;
+  }
+  .active-map-chip .am-act {
+    color: #64B5FF;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .active-map-chip.selected .am-act {
+    color: #FFE46B;
+  }
+  .active-mappings-empty {
+    background: var(--panel-2);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 12px;
+    color: var(--muted);
+    width: 100%;
+  }
+  .unsupported-details {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 13px;
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .unsupported-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: -0.015em;
+  }
+  .unsupported-summary::-webkit-details-marker {
+    display: none;
+  }
+  .unsupported-summary-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .unsupported-chevron {
+    display: inline-block;
+    font-size: 10px;
+    color: var(--muted-2);
+    transition: transform 0.16s ease;
+  }
+  .unsupported-details[open] .unsupported-chevron {
+    transform: rotate(90deg);
+  }
+  .unsupported-details .unsupported-list {
+    margin-top: 8px;
+  }
+
   /* Right Editor */
   .meta-box {
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 13px;
-    margin-bottom: 12px;
+    border-radius: 11px;
+    padding: 8px 11px;
+    margin-bottom: 8px;
   }
   .meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
+    gap: 6px;
     align-items: center;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .meta-row strong {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: -0.02em;
   }
   .editor-note {
     background: rgba(10, 132, 255, 0.1);
     border: 1px solid rgba(10, 132, 255, 0.28);
-    border-radius: 10px;
-    padding: 8px 11px;
-    margin-bottom: 12px;
-    font-size: 12px;
+    border-radius: 9px;
+    padding: 5px 10px;
+    margin-bottom: 8px;
+    font-size: 11px;
     color: #B9DBFF;
-    line-height: 1.4;
+    line-height: 1.35;
   }
 
   /* Fix 1: Unclipped single-line pills */
@@ -639,16 +748,16 @@
   .action-kinds {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-bottom: 12px;
+    gap: 6px;
+    margin-bottom: 8px;
   }
   .kind-btn {
-    padding: 9px 8px;
-    border-radius: 10px;
+    padding: 6px 8px;
+    border-radius: 9px;
     border: 1px solid var(--border);
     background: var(--panel-2);
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     text-align: center;
@@ -665,9 +774,9 @@
   .editor-area {
     background: var(--panel-2);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px;
-    min-height: 175px;
+    border-radius: 11px;
+    padding: 10px 12px;
+    min-height: 132px;
   }
   .field-row {
     display: flex;
@@ -701,11 +810,11 @@
     cursor: pointer;
   }
   .record-box {
-    padding: 11px 12px;
+    padding: 9px 11px;
     border-radius: 10px;
     border: 1px dashed rgba(10, 132, 255, 0.55);
     background: rgba(10, 132, 255, 0.08);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -720,7 +829,7 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 12px;
+    margin-top: 10px;
   }
   .two-col {
     display: grid;
@@ -831,7 +940,7 @@
       <div class="brand-logo">G10</div>
       <div>
         <h1>G10S Remapper</h1>
-        <div class="sub" id="brandSub">G10S Pro BT 2.4G 무드라이버 버튼 리매퍼 · 기본 전 키 100% 원본 유지</div>
+        <div class="sub" id="brandSub">G10S Pro BT 2.4G 무드라이버 · 전 키 100% 원본 유지</div>
       </div>
     </div>
     <div class="top-controls">
@@ -867,8 +976,8 @@
             <button class="btn" id="btnResetProfile" title="현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구">전체 원본 복구</button>
           </div>
         </div>
-        <div class="hint" id="remotePassthroughHint" style="margin-bottom:10px;">
-          초기 상태는 모든 키가 <strong>원본 유지</strong>입니다. 버튼을 눌러 원하는 동작을 지정한 항목만 가로챕니다.
+        <div class="hint" id="remotePassthroughHint" style="margin-bottom:6px;font-size:11.5px;">
+          초기 상태는 전 키 <strong>원본 유지</strong>입니다. 이미지 위 버튼을 눌러 동작을 지정하세요.
         </div>
 
         <div class="remote-shell">
@@ -876,28 +985,28 @@
             <div class="remote-stage" id="remoteStage">
               <img class="remote-img" src="/assets/g10s-pro-bt.png?t=__G10S_TOKEN__" alt="G10S Pro BT" draggable="false">
               <!-- Row 1: Power (IR) -->
-              <button type="button" class="remote-hotspot circle disabled-hw" data-unsupported="unsupported_power" style="left:19.5%;top:7.2%;width:17.0%;height:5.6%;"></button>
+              <button type="button" class="remote-hotspot circle disabled-hw" data-unsupported="unsupported_power" style="left:23.5%;top:7.5%;width:17.2%;height:5.5%;"></button>
               <!-- Row 2: Play/Pause + Mouse Gyro Toggle -->
-              <button type="button" class="remote-hotspot chip-left" data-btn="consumer_play_pause" style="left:18.0%;top:16.0%;width:31.5%;height:6.6%;"><span class="hotspot-chip" data-chip="consumer_play_pause"></span></button>
-              <button type="button" class="remote-hotspot disabled-hw" data-unsupported="unsupported_mouse_toggle" style="left:50.5%;top:16.0%;width:31.5%;height:6.6%;"></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="consumer_play_pause" style="left:16.0%;top:13.3%;width:33.2%;height:5.1%;"><span class="hotspot-chip" data-chip="consumer_play_pause"></span></button>
+              <button type="button" class="remote-hotspot disabled-hw" data-unsupported="unsupported_mouse_toggle" style="left:50.8%;top:13.3%;width:33.2%;height:5.1%;"></button>
               <!-- Row 3: D-Pad + Center OK -->
-              <button type="button" class="remote-hotspot chip-top" data-btn="key_up" style="left:37.5%;top:23.2%;width:25.0%;height:5.5%;"><span class="hotspot-chip" data-chip="key_up"></span></button>
-              <button type="button" class="remote-hotspot chip-left" data-btn="key_left" style="left:20.0%;top:29.2%;width:17.5%;height:8.0%;"><span class="hotspot-chip" data-chip="key_left"></span></button>
-              <button type="button" class="remote-hotspot circle chip-far-right" data-btn="consumer_ok" style="left:38.0%;top:29.2%;width:24.0%;height:8.0%;"><span class="hotspot-chip" data-chip="consumer_ok"></span></button>
-              <button type="button" class="remote-hotspot chip-right" data-btn="key_right" style="left:62.5%;top:29.2%;width:17.5%;height:8.0%;"><span class="hotspot-chip" data-chip="key_right"></span></button>
-              <button type="button" class="remote-hotspot chip-left" data-btn="key_down" style="left:37.5%;top:37.7%;width:25.0%;height:5.5%;"><span class="hotspot-chip" data-chip="key_down"></span></button>
+              <button type="button" class="remote-hotspot chip-top" data-btn="key_up" style="left:36.5%;top:18.6%;width:27.0%;height:5.4%;"><span class="hotspot-chip" data-chip="key_up"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_left" style="left:17.8%;top:24.4%;width:17.8%;height:8.8%;"><span class="hotspot-chip" data-chip="key_left"></span></button>
+              <button type="button" class="remote-hotspot circle chip-far-right" data-btn="consumer_ok" style="left:36.5%;top:24.5%;width:27.0%;height:8.7%;"><span class="hotspot-chip" data-chip="consumer_ok"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="key_right" style="left:64.4%;top:24.4%;width:17.8%;height:8.8%;"><span class="hotspot-chip" data-chip="key_right"></span></button>
+              <button type="button" class="remote-hotspot chip-far-left" data-btn="key_down" style="left:36.5%;top:33.7%;width:27.0%;height:5.4%;"><span class="hotspot-chip" data-chip="key_down"></span></button>
               <!-- Row 4: Back (Short) + Light/Menu -->
-              <button type="button" class="remote-hotspot chip-left" data-btn="consumer_back_short" style="left:18.0%;top:43.4%;width:31.5%;height:6.8%;"><span class="hotspot-chip" data-chip="consumer_back_short"></span></button>
-              <button type="button" class="remote-hotspot chip-right" data-btn="key_menu" style="left:50.5%;top:43.4%;width:31.5%;height:6.8%;"><span class="hotspot-chip" data-chip="key_menu"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="consumer_back_short" style="left:12.2%;top:39.6%;width:37.0%;height:5.2%;"><span class="hotspot-chip" data-chip="consumer_back_short"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="key_menu" style="left:50.8%;top:39.6%;width:37.0%;height:5.2%;"><span class="hotspot-chip" data-chip="key_menu"></span></button>
               <!-- Row 5: PAGE +/-, Mic, VOL +/- -->
-              <button type="button" class="remote-hotspot chip-left" data-btn="key_pgup" style="left:18.0%;top:51.6%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="key_pgup"></span></button>
-              <button type="button" class="remote-hotspot chip-left" data-btn="key_pgdn" style="left:18.0%;top:58.9%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="key_pgdn"></span></button>
-              <button type="button" class="remote-hotspot circle chip-far-left" data-btn="consumer_mic" style="left:41.0%;top:55.6%;width:18.0%;height:6.2%;"><span class="hotspot-chip" data-chip="consumer_mic"></span></button>
-              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_vol_up" style="left:64.0%;top:51.6%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="consumer_vol_up"></span></button>
-              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_vol_down" style="left:64.0%;top:58.9%;width:18.0%;height:6.9%;"><span class="hotspot-chip" data-chip="consumer_vol_down"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_pgup" style="left:12.5%;top:45.6%;width:24.0%;height:7.3%;"><span class="hotspot-chip" data-chip="key_pgup"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_pgdn" style="left:12.5%;top:53.3%;width:24.0%;height:7.3%;"><span class="hotspot-chip" data-chip="key_pgdn"></span></button>
+              <button type="button" class="remote-hotspot circle chip-far-left" data-btn="consumer_mic" style="left:38.8%;top:49.7%;width:22.4%;height:7.2%;"><span class="hotspot-chip" data-chip="consumer_mic"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_vol_up" style="left:63.5%;top:45.6%;width:24.0%;height:7.3%;"><span class="hotspot-chip" data-chip="consumer_vol_up"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_vol_down" style="left:63.5%;top:53.3%;width:24.0%;height:7.3%;"><span class="hotspot-chip" data-chip="consumer_vol_down"></span></button>
               <!-- Row 6: DEL + Mute -->
-              <button type="button" class="remote-hotspot chip-left" data-btn="key_del" style="left:18.0%;top:67.0%;width:31.5%;height:5.8%;"><span class="hotspot-chip" data-chip="key_del"></span></button>
-              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_mute" style="left:50.5%;top:67.0%;width:31.5%;height:5.8%;"><span class="hotspot-chip" data-chip="consumer_mute"></span></button>
+              <button type="button" class="remote-hotspot chip-left" data-btn="key_del" style="left:20.5%;top:61.5%;width:28.8%;height:7.0%;border-radius:7px 7px 7px 22px;"><span class="hotspot-chip" data-chip="key_del"></span></button>
+              <button type="button" class="remote-hotspot chip-right" data-btn="consumer_mute" style="left:50.7%;top:61.5%;width:28.8%;height:7.0%;border-radius:7px 7px 22px 7px;"><span class="hotspot-chip" data-chip="consumer_mute"></span></button>
             </div>
           </div>
 
@@ -919,53 +1028,69 @@
             </div>
           </div>
         </div>
-
-        <div class="section-sub">
-          <h4 id="unsupportedSectionTitle">하드웨어 미지원 버튼 안내</h4>
-          <div class="unsupported-list" id="unsupportedList"></div>
-        </div>
       </div>
 
-      <!-- 우측: 액션 편집기 -->
-      <div class="card">
-        <div class="card-title">
-          <span id="editorTitle">버튼 액션 설정</span>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <span class="pill pill-warn" id="editorDirtyBadge" style="display:none;">미저장 변경</span>
-            <span class="pill" id="editorCurrentBadge">원본 유지</span>
+      <!-- 우측: 액션 편집기 + 매핑 요약 + 미지원 버튼 안내 -->
+      <div class="right-col-stack">
+        <div class="card">
+          <div class="card-title">
+            <span id="editorTitle">버튼 액션 설정</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="pill pill-warn" id="editorDirtyBadge" style="display:none;">미저장 변경</span>
+              <span class="pill" id="editorCurrentBadge">원본 유지</span>
+            </div>
+          </div>
+
+          <div class="meta-box">
+            <div class="meta-row">
+              <strong id="metaLabel">-</strong>
+              <span class="pill" id="metaChannel">-</span>
+              <span class="pill mono" id="metaCode">-</span>
+              <span class="pill mono" id="metaIface">-</span>
+            </div>
+            <div class="hint" id="metaDesc">왼쪽에서 설정할 리모컨 버튼을 선택하세요.</div>
+          </div>
+
+          <div class="editor-note" id="editorKeyboardNote" style="display:none;"></div>
+
+          <div class="action-kinds" id="kindGrid">
+            <button class="kind-btn" data-kind="passthrough">원본 유지</button>
+            <button class="kind-btn" data-kind="shortcut">키보드 단축키</button>
+            <button class="kind-btn" data-kind="mouse">마우스 동작</button>
+            <button class="kind-btn" data-kind="media">미디어 키</button>
+            <button class="kind-btn" data-kind="launch">프로그램/명령 실행</button>
+            <button class="kind-btn" data-kind="block">입력 차단 (무시)</button>
+          </div>
+
+          <div class="editor-area" id="editorArea"></div>
+
+          <div class="editor-footer">
+            <div style="display:flex;gap:8px;">
+              <button class="btn" id="btnRevertOne">이 버튼 원본 유지로 복구</button>
+              <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다">동작 테스트</button>
+            </div>
+            <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용 (Ctrl+S)</button>
           </div>
         </div>
 
-        <div class="meta-box">
-          <div class="meta-row">
-            <strong id="metaLabel">-</strong>
-            <span class="pill" id="metaChannel">-</span>
-            <span class="pill mono" id="metaCode">-</span>
-            <span class="pill mono" id="metaIface">-</span>
+        <div class="card" id="activeMappingsCard">
+          <div class="card-title">
+            <span id="activeMappingsTitle">현재 적용 중인 매핑 요약</span>
+            <span class="pill pill-accent" id="activeMappingsCount">0개</span>
           </div>
-          <div class="hint" id="metaDesc">왼쪽에서 설정할 리모컨 버튼을 선택하세요.</div>
+          <div class="active-mappings-list" id="activeMappingsList"></div>
         </div>
 
-        <div class="editor-note" id="editorKeyboardNote" style="display:none;"></div>
-
-        <div class="action-kinds" id="kindGrid">
-          <button class="kind-btn" data-kind="passthrough">원본 유지</button>
-          <button class="kind-btn" data-kind="shortcut">키보드 단축키</button>
-          <button class="kind-btn" data-kind="mouse">마우스 동작</button>
-          <button class="kind-btn" data-kind="media">미디어 키</button>
-          <button class="kind-btn" data-kind="launch">프로그램/명령 실행</button>
-          <button class="kind-btn" data-kind="block">입력 차단 (무시)</button>
-        </div>
-
-        <div class="editor-area" id="editorArea"></div>
-
-        <div class="editor-footer">
-          <div style="display:flex;gap:8px;">
-            <button class="btn" id="btnRevertOne">이 버튼 원본 유지로 복구</button>
-            <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다">동작 테스트</button>
-          </div>
-          <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용 (Ctrl+S)</button>
-        </div>
+        <details class="unsupported-details" id="unsupportedDetails">
+          <summary class="unsupported-summary">
+            <span class="unsupported-summary-left">
+              <span class="unsupported-chevron" aria-hidden="true">▸</span>
+              <span id="unsupportedSectionTitle">하드웨어 미지원 버튼 안내</span>
+            </span>
+            <span class="pill" id="unsupportedCount">3개</span>
+          </summary>
+          <div class="unsupported-list" id="unsupportedList"></div>
+        </details>
       </div>
     </div>
   </section>
@@ -1193,7 +1318,7 @@ const REMOTE_BUTTON_LABELS = {
 const I18N = {
   ko: {
     pageTitle: "G10S Remapper — 리모컨 버튼 리매퍼",
-    brandSub: "G10S Pro BT 2.4G 무드라이버 버튼 리매퍼 · 기본 전 키 100% 원본 유지",
+    brandSub: "G10S Pro BT 2.4G 무드라이버 · 전 키 100% 원본 유지",
     checkingDevices: "장치 확인 중...",
     connectedFmt: (n) => `어댑터 연결됨 (${n}개 인터페이스)`,
     noTargetDevice: "대상 장치 미감지",
@@ -1212,15 +1337,19 @@ const I18N = {
     learnBtnTitle: "켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다",
     resetAllBtn: "전체 원본 복구",
     resetAllTitle: "현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구",
-    remotePassthroughHint: "초기 상태는 모든 키가 <strong>원본 유지</strong>입니다. 제품 이미지 위 버튼을 눌러 원하는 동작을 지정하세요.",
+    remotePassthroughHint: "초기 상태는 전 키 <strong>원본 유지</strong>입니다. 이미지 위 버튼을 눌러 동작을 지정하세요.",
     variantSectionTitle: "길게 누르기 / 자이로 ON 모드 버튼",
+    activeMappingsTitle: "현재 적용 중인 매핑 요약",
+    activeMappingsCountFmt: (n) => `${n}개`,
+    activeMappingsEmpty: "적용된 매핑이 없습니다 — 모든 키가 100% 원본 유지 상태입니다.",
     unsupportedSectionTitle: "하드웨어 미지원 버튼 안내",
+    unsupportedCountFmt: (n) => `${n}개`,
     unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
     editorTitle: "버튼 액션 설정",
     editorDirty: "미저장 변경",
     editorCurrentFmt: (s) => `현재 적용: ${s}`,
     metaDescPlaceholder: "왼쪽 리모컨 이미지에서 설정할 버튼을 선택하세요.",
-    keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 버튼을 매핑하면 일반 키보드의 같은 키에도 함께 적용됩니다. (원본 유지 시 영향 0%)",
+    keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 매핑은 일반 키보드의 같은 키에도 적용됩니다. (원본 유지 시 0%)",
     kindPassthrough: "원본 유지",
     kindShortcut: "키보드 단축키",
     kindMouse: "마우스 동작",
@@ -1338,7 +1467,7 @@ const I18N = {
   },
   en: {
     pageTitle: "G10S Remapper — Remote Button Remapper",
-    brandSub: "Driverless G10S Pro BT 2.4G/BLE Remapper · 100% Passthrough by Default",
+    brandSub: "Driverless G10S Pro BT · 100% Passthrough",
     checkingDevices: "Checking devices...",
     connectedFmt: (n) => `Adapter Connected (${n} interfaces)`,
     noTargetDevice: "No Target Device",
@@ -1357,15 +1486,19 @@ const I18N = {
     learnBtnTitle: "Turn on and press any remote button to select it automatically",
     resetAllBtn: "Reset All",
     resetAllTitle: "Clear all mappings in the active profile and revert to passthrough",
-    remotePassthroughHint: "All buttons stay <strong>Passthrough</strong> by default. Click a physical button on the remote to remap it.",
+    remotePassthroughHint: "All keys stay <strong>Passthrough</strong> by default. Click any button to remap.",
     variantSectionTitle: "Long-Press & Gyro ON Mode Buttons",
+    activeMappingsTitle: "Active Mappings Summary",
+    activeMappingsCountFmt: (n) => n === 1 ? "1 active" : `${n} active`,
+    activeMappingsEmpty: "No active remappings — all buttons pass through 100% untouched.",
     unsupportedSectionTitle: "Hardware-Unsupported Buttons",
+    unsupportedCountFmt: (n) => `${n}`,
     unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
     editorTitle: "Button Action Editor",
     editorDirty: "Unsaved Changes",
     editorCurrentFmt: (s) => `Active: ${s}`,
     metaDescPlaceholder: "Select a button on the remote layout on the left to configure its action.",
-    keyboardSharedNote: "Note: In driverless mode, mapping a Keyboard (MI_02) button also applies to the same key on your main keyboard while mapped (0% impact when Passthrough).",
+    keyboardSharedNote: "Note: Mapping a Keyboard (MI_02) key also applies to your main keyboard while mapped (0% when Passthrough).",
     kindPassthrough: "Passthrough",
     kindShortcut: "Key Shortcut",
     kindMouse: "Mouse Action",
@@ -1603,6 +1736,7 @@ function applyStaticTranslations() {
   document.getElementById("remotePassthroughHint").innerHTML = s.remotePassthroughHint;
 
   document.getElementById("variantSectionTitle").textContent = s.variantSectionTitle;
+  document.getElementById("activeMappingsTitle").textContent = s.activeMappingsTitle;
   document.getElementById("unsupportedSectionTitle").textContent = s.unsupportedSectionTitle;
 
   const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
@@ -1811,9 +1945,12 @@ function renderTopBar() {
 }
 
 function renderUnsupportedList() {
+  const s = t();
   const box = document.getElementById("unsupportedList");
   box.innerHTML = "";
   const list = appStatus?.unsupported_buttons || [];
+  const cntEl = document.getElementById("unsupportedCount");
+  if (cntEl) cntEl.textContent = s.unsupportedCountFmt(list.length);
   for (const u of list) {
     const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
     const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
@@ -1834,6 +1971,54 @@ function renderUnsupportedList() {
       el.setAttribute("aria-label", lbl);
     }
   });
+}
+
+function renderActiveMappingsSummary() {
+  const s = t();
+  const listEl = document.getElementById("activeMappingsList");
+  const cntEl = document.getElementById("activeMappingsCount");
+  if (!listEl) return;
+
+  const prof = getActiveProfileObj();
+  const mappings = (prof && prof.mappings) || {};
+  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
+
+  const entries = [];
+  const seen = new Set();
+  for (const meta of buttonsMeta) {
+    const act = mappings[meta.key];
+    if (act && act.type && act.type !== "passthrough") {
+      entries.push({ key: meta.key, label: getButtonLabel(meta), actionText: formatActionShort(act) });
+      seen.add(meta.key);
+    }
+  }
+  for (const [key, act] of Object.entries(mappings)) {
+    if (!seen.has(key) && act && act.type && act.type !== "passthrough") {
+      entries.push({ key, label: btnNames[key] || key, actionText: formatActionShort(act) });
+    }
+  }
+
+  if (cntEl) cntEl.textContent = s.activeMappingsCountFmt(entries.length);
+  listEl.innerHTML = "";
+  if (entries.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "active-mappings-empty";
+    empty.textContent = s.activeMappingsEmpty;
+    listEl.appendChild(empty);
+    return;
+  }
+
+  for (const item of entries) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "active-map-chip" + (item.key === selectedButtonKey ? " selected" : "");
+    chip.innerHTML =
+      `<span class="am-btn">${escapeHtml(item.label)}</span>` +
+      `<span class="am-arrow" aria-hidden="true">→</span>` +
+      `<span class="am-act">${escapeHtml(item.actionText)}</span>`;
+    chip.onclick = () => selectButton(item.key, false);
+    listEl.appendChild(chip);
+  }
 }
 
 function renderRemoteGrid() {
@@ -1863,6 +2048,8 @@ function renderRemoteGrid() {
       chipEl.textContent = isMapped ? shortAct : "";
     }
   });
+
+  renderActiveMappingsSummary();
 }
 
 function selectButton(key, flash) {
@@ -2520,6 +2707,8 @@ document.querySelectorAll("[data-unsupported]").forEach(el => {
       const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
       showToast(t().unsupportedToastFmt(lbl, reason));
     }
+    const det = document.getElementById("unsupportedDetails");
+    if (det) det.open = true;
     const noteEl = document.querySelector(`[data-unsupported-note="${key}"]`);
     if (noteEl) {
       noteEl.classList.add("highlight");

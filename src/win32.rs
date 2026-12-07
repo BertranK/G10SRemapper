@@ -1042,7 +1042,7 @@ pub fn launch_app_window(url: &str) {
         let app_arg = format!("--app={}", url);
         if std::process::Command::new(&browser)
             .arg(app_arg)
-            .arg("--window-size=1180,800")
+            .arg("--window-size=1156,760")
             .spawn()
             .is_ok()
         {
