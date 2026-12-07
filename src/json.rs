@@ -36,6 +36,13 @@ impl JsonValue {
         }
     }
 
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            JsonValue::Number(n) if n.is_finite() => Some(*n),
+            _ => None,
+        }
+    }
+
     pub fn as_array(&self) -> Option<&[JsonValue]> {
         match self {
             JsonValue::Array(arr) => Some(arr.as_slice()),

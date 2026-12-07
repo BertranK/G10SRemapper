@@ -20,9 +20,10 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
   - **Consumer (`MI_03&COL02`)**: Non-VK Consumer HID buttons (`Mic 0x00CF`, `OK Gyro OFF 0x0041`) are handled directly on the Raw Input thread with zero hooks. BLE Mic (`0x0221`) and VK-translated Consumer buttons use a pre-warmed device cache plus up to ~30ms Raw Input + Hook correlation to suppress only target remote inputs (failing open safely on timeout).
   - **Keyboard (`MI_02` — Arrows, PgUp/PgDn, DEL, Light/Menu `VK 0x5D`)**: When explicitly mapped, intercepted at 0ms directly in `WH_KEYBOARD_LL` with consistent DOWN/UP suppression (zero context-menu leaks); unmapped `Passthrough` keys stay 0% hooked. In Detect Mode, `WM_KEYUP` is suppressed for target remote key presses.
   - **Mouse (`MI_03&COL01` — Gyro ON Left/Right Click)**: Tracked via Raw Input `last_active_mouse_is_target` only when Detect Mode or a mouse mapping is active, enabling 0ms interception and suppression of clicks and right-click menus during Detect Mode and mapped usage.
-- **1:1 Transparent G10S Pro BT Overlay UI + Bilingual (KO / EN) Tray Sync (v0.4.1)**:
-  - Styled after Apple macOS dark mode with an OpenAI-aligned typography stack inside a compact balanced window (`--window-size=1156,760`), featuring an exact 1:1 transparent-background **G10S Pro BT** product render with pixel-aligned button hotspots, floating mapping badges, and a compact 3-button bar below for `Back (Long · Home)` and `Gyro ON Left/Right Click`.
-  - Includes a clickable **Active Mappings Summary** card and a collapsible **Hardware-Unsupported Buttons** strip in the right column to balance left/right column heights cleanly without wasted vertical space.
+- **1:1 Transparent G10S Pro BT Overlay UI + Bilingual Tray Sync + DPI-Invariant Auto-Fit (v0.4.1 – v0.4.2)**:
+  - Styled after Apple macOS dark mode with an OpenAI-aligned typography stack inside a compact balanced window, featuring an exact 1:1 transparent-background **G10S Pro BT** product render with pixel-aligned button hotspots, floating mapping badges, and a compact 3-button bar below for `Back (Long · Home)` and `Gyro ON Left/Right Click`.
+  - **Isolated App Profile & DPI-Invariant Window Auto-Fit (v0.4.2)**: Launches the Chromium `--app` window using a dedicated profile (`%LOCALAPPDATA%\G10SRemapper\app-profile`, `--no-first-run --disable-sync`) so regular browser windows never hijack window geometry and first-run/sync modals never appear; reopening focuses/restores the existing `"G10S Remapper"` window instead of spawning duplicates. After initial render, `POST /api/window/fit` + Win32 `SetWindowPos` automatically fits the outer window size once to the measured content height across 100%–200%+ Windows display scaling, eliminating wasted bottom whitespace.
+  - Includes a clickable **Active Mappings Summary** card, a collapsible **Hardware-Unsupported Buttons** strip, and global **`Ctrl+1` / `Ctrl+2` / `Ctrl+3`** tab switching shortcuts (preserved as recordable inputs whenever Shortcut Recording is active, alongside **`Ctrl+S`** to save).
   - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI (including `2.4G 어댑터` ↔ `2.4G Adapter` and `기본` ↔ `Default` display), Windows system tray tooltip, and tray context menu live without mutating saved mappings.
   - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
 
@@ -55,7 +56,8 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 ### 1. Tray Launch & Opening Settings
 
 - Launch `G10SRemapper.exe` to start the background remapper and open the GUI window.
-- Closing the browser app window keeps the remapper running in the system tray. **Left-click** the tray icon (or run `G10SRemapper.exe` again) to reopen settings.
+- Closing the browser app window keeps the remapper running in the system tray. **Left-click** the tray icon (or run `G10SRemapper.exe` again) to focus/restore the existing window or reopen settings.
+- Use **`Ctrl+1`** (Button Remapping), **`Ctrl+2`** (Profiles & Settings), and **`Ctrl+3`** (Live Input Monitor) to switch tabs quickly (while Shortcut Recording is active, `Ctrl+1/2/3` are recorded as key combos as expected).
 - **Right-click** the tray icon for quick controls: **Open Settings**, **Switch Profile**, **Pause Remapping** / **Resume Remapping**, **Start with Windows**, and **Exit**.
 - The top-left status badge shows **Adapter Connected (N interfaces)** when your target receiver or BLE remote is active.
 

@@ -32,6 +32,9 @@
     --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
   * { box-sizing: border-box; }
+  html {
+    background: var(--bg);
+  }
   body {
     margin: 0;
     font-family: var(--font-sans);
@@ -47,7 +50,7 @@
   .app {
     max-width: 1180px;
     margin: 0 auto;
-    padding: 8px 14px 10px;
+    padding: 10px 14px 12px;
   }
 
   /* Apple Frosted Glass Topbar */
@@ -327,16 +330,25 @@
     display: grid;
     grid-template-columns: 432px 1fr;
     gap: 12px;
-    align-items: start;
+    align-items: stretch;
   }
   @media (max-width: 980px) {
     .grid-remap { grid-template-columns: 1fr; }
+  }
+  .remote-card {
+    display: flex;
+    flex-direction: column;
   }
   .right-col-stack {
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-width: 0;
+  }
+  .editor-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
 
   /* Apple Grouped Cards */
@@ -360,6 +372,10 @@
 
   /* Apple Hardware Showcase Stage */
   .remote-shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     background:
       radial-gradient(circle at 50% 10%, rgba(255, 255, 255, 0.04) 0%, rgba(17, 17, 19, 0) 62%),
       var(--stage-bg);
@@ -369,6 +385,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .remote-visual-wrap {
+    flex: 1;
     position: relative;
     display: flex;
     justify-content: center;
@@ -377,7 +394,7 @@
   }
   .remote-stage {
     position: relative;
-    width: 135px;
+    width: 130px;
     margin: 0 auto;
     line-height: 0;
   }
@@ -636,7 +653,7 @@
     background: var(--panel-2);
     border: 1px dashed var(--border);
     border-radius: 10px;
-    padding: 8px 11px;
+    padding: 7px 11px;
     font-size: 12px;
     color: var(--muted);
     width: 100%;
@@ -645,7 +662,7 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 9px 13px;
+    padding: 8px 13px;
     box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
   .unsupported-summary {
@@ -772,11 +789,12 @@
     box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.35);
   }
   .editor-area {
+    flex: 1;
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 11px;
     padding: 10px 12px;
-    min-height: 132px;
+    min-height: 120px;
   }
   .field-row {
     display: flex;
@@ -960,15 +978,15 @@
   </header>
 
   <nav class="tabs">
-    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap">버튼 리매핑</button>
-    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles">프로필 및 설정</button>
-    <button class="tab-btn" id="tabBtnMonitor" data-tab="monitor">실시간 신호 모니터</button>
+    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap" title="Ctrl+1">버튼 리매핑</button>
+    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles" title="Ctrl+2">프로필 및 설정</button>
+    <button class="tab-btn" id="tabBtnMonitor" data-tab="monitor" title="Ctrl+3">실시간 신호 모니터</button>
   </nav>
 
   <!-- 탭 1: 버튼 리매핑 -->
   <section class="tab-pane active" id="tab-remap">
     <div class="grid-remap">
-      <div class="card">
+      <div class="card remote-card">
         <div class="card-title">
           <span id="remotePanelTitle">리모컨 버튼 배치</span>
           <div style="display:flex;gap:6px;">
@@ -983,7 +1001,7 @@
         <div class="remote-shell">
           <div class="remote-visual-wrap">
             <div class="remote-stage" id="remoteStage">
-              <img class="remote-img" src="/assets/g10s-pro-bt.png?t=__G10S_TOKEN__" alt="G10S Pro BT" draggable="false">
+              <img class="remote-img" src="/assets/g10s-pro-bt.png?t=__G10S_TOKEN__" alt="G10S Pro BT" width="360" height="1120" draggable="false">
               <!-- Row 1: Power (IR) -->
               <button type="button" class="remote-hotspot circle disabled-hw" data-unsupported="unsupported_power" style="left:23.5%;top:7.5%;width:17.2%;height:5.5%;"></button>
               <!-- Row 2: Play/Pause + Mouse Gyro Toggle -->
@@ -1032,7 +1050,7 @@
 
       <!-- 우측: 액션 편집기 + 매핑 요약 + 미지원 버튼 안내 -->
       <div class="right-col-stack">
-        <div class="card">
+        <div class="card editor-card">
           <div class="card-title">
             <span id="editorTitle">버튼 액션 설정</span>
             <div style="display:flex;gap:6px;align-items:center;">
@@ -1147,7 +1165,7 @@
 
   <!-- 탭 3: 실시간 신호 모니터 -->
   <section class="tab-pane" id="tab-monitor">
-    <div class="card" style="margin-bottom:16px;">
+    <div class="card" style="margin-bottom:12px;">
       <div class="card-title">
         <span id="devicesStatusTitle">연결된 입력 장치 현황</span>
         <div style="display:flex;gap:10px;align-items:center;">
@@ -1158,7 +1176,7 @@
           <button class="btn" id="btnRefreshDevices">새로고침</button>
         </div>
       </div>
-      <div class="table-wrap" style="max-height:230px;">
+      <div class="table-wrap" style="max-height:228px;">
         <table>
           <thead>
             <tr>
@@ -1187,7 +1205,7 @@
           <button class="btn" id="btnClearEvents">로그 지우기</button>
         </div>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" style="max-height:270px;">
         <table>
           <thead>
             <tr>
@@ -1630,6 +1648,7 @@ let stateVersion = 0;
 let longPollRunning = false;
 let longPollController = null;
 let lastDevicesRes = null;
+let initialWindowFitDone = false;
 const recentEvents = [];
 
 function t() {
@@ -2369,6 +2388,18 @@ window.addEventListener("keydown", async (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyS") {
       e.preventDefault();
       document.getElementById("btnSaveAction")?.click();
+      return;
+    }
+    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+      const tabByCode = { Digit1: "remap", Digit2: "profiles", Digit3: "monitor" };
+      const tabByKey = { "1": "remap", "2": "profiles", "3": "monitor" };
+      const targetTab = tabByCode[e.code] || tabByKey[e.key];
+      if (targetTab) {
+        e.preventDefault();
+        e.stopPropagation();
+        switchTab(targetTab);
+        return;
+      }
     }
     return;
   }
@@ -2685,13 +2716,18 @@ function escapeHtml(s) {
 document.getElementById("btnLangKo").onclick = () => switchLanguage("ko");
 document.getElementById("btnLangEn").onclick = () => switchLanguage("en");
 
+function switchTab(tName) {
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-tab") === tName);
+  });
+  document.querySelectorAll(".tab-pane").forEach(p => {
+    p.classList.toggle("active", p.id === "tab-" + tName);
+  });
+  if (tName === "monitor") refreshDevices();
+}
+
 document.querySelectorAll(".tab-btn").forEach(btn => {
-  btn.onclick = () => {
-    const tName = btn.getAttribute("data-tab");
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === "tab-" + tName));
-    if (tName === "monitor") refreshDevices();
-  };
+  btn.onclick = () => switchTab(btn.getAttribute("data-tab"));
 });
 
 document.querySelectorAll("[data-btn]").forEach(el => {
@@ -2946,9 +2982,106 @@ document.getElementById("btnClearEvents").onclick = async () => {
   } catch (e) { showToast(e.message, true); }
 };
 
+function waitAnimationFrames(count) {
+  return new Promise(resolve => {
+    let n = count;
+    function step() {
+      if (--n <= 0) resolve();
+      else requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+async function fitAppWindowOnce() {
+  if (initialWindowFitDone) return;
+  initialWindowFitDone = true;
+  try {
+    const img = document.querySelector(".remote-img");
+    if (img && !img.complete) {
+      await Promise.race([
+        new Promise(r => {
+          img.addEventListener("load", r, { once: true });
+          img.addEventListener("error", r, { once: true });
+        }),
+        new Promise(r => setTimeout(r, 500))
+      ]);
+    }
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 400))]);
+    }
+    await waitAnimationFrames(2);
+
+    const appEl = document.querySelector(".app");
+    if (!appEl) return;
+    const availW = (window.screen && window.screen.availWidth) || 1920;
+    const availH = (window.screen && window.screen.availHeight) || 1040;
+
+    const measureFit = () => {
+      const rect = appEl.getBoundingClientRect();
+      const targetW = Math.min(Math.max(1148, Math.min(Math.ceil(rect.width), 1180)), availW);
+      const targetH = Math.min(Math.max(Math.ceil(rect.bottom) + 4, 520), availH);
+      return {
+        content_width: targetW,
+        content_height: targetH,
+        inner_width: window.innerWidth,
+        inner_height: window.innerHeight,
+        bottom: rect.bottom
+      };
+    };
+
+    const first = measureFit();
+    const prevInnerW = first.inner_width;
+    try {
+      const chromeW = Math.max(0, window.outerWidth - window.innerWidth);
+      const chromeH = Math.max(0, window.outerHeight - window.innerHeight);
+      if (window.outerWidth && window.outerHeight) {
+        window.resizeTo(
+          Math.min(first.content_width + chromeW, availW),
+          Math.min(first.content_height + chromeH, availH)
+        );
+      }
+    } catch (_) {}
+
+    await waitAnimationFrames(1);
+    const synced = measureFit();
+
+    const postFit = async (m) => {
+      if (m.inner_width <= 100 || m.inner_height <= 100) return null;
+      const res = await fetch("/api/window/fit?t=" + encodeURIComponent(TOKEN), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Auth-Token": TOKEN
+        },
+        body: JSON.stringify({
+          content_width: m.content_width,
+          content_height: m.content_height,
+          inner_width: m.inner_width,
+          inner_height: m.inner_height
+        })
+      });
+      return res.ok ? res.json().catch(() => null) : null;
+    };
+
+    const fitRes = await postFit(synced);
+    if (fitRes && fitRes.ok) {
+      await waitAnimationFrames(2);
+      const after = measureFit();
+      const gap = after.inner_height - after.bottom;
+      if (Math.abs(after.inner_width - prevInnerW) > 8 || gap < 0 || gap > 18) {
+        await postFit(after);
+      }
+    }
+  } catch (_) {
+    // 일반 브라우저/테스트 환경에서는 조용히 무시
+  }
+}
+
 (async function init() {
   try {
     await loadStatus();
+    await fitAppWindowOnce();
     await refreshDevices();
     await pollOnce(0);
     startLongPollLoop();

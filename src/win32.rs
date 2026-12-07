@@ -19,6 +19,7 @@ pub type HGDIOBJ = *mut c_void;
 pub type HKEY = *mut c_void;
 pub type HBRUSH = *mut c_void;
 pub type HCURSOR = *mut c_void;
+pub type HMONITOR = *mut c_void;
 pub type WPARAM = usize;
 pub type LPARAM = isize;
 pub type LRESULT = isize;
@@ -140,6 +141,12 @@ pub const TPM_RIGHTBUTTON: u32 = 0x0002;
 pub const TPM_RETURNCMD: u32 = 0x0100;
 
 pub const SW_SHOWNORMAL: i32 = 1;
+pub const SW_SHOW: i32 = 5;
+pub const SW_RESTORE: i32 = 9;
+
+pub const SWP_NOZORDER: u32 = 0x0004;
+pub const SWP_NOACTIVATE: u32 = 0x0010;
+pub const MONITOR_DEFAULTTONEAREST: u32 = 0x0000_0002;
 
 // 레지스트리 상수
 pub const HKEY_CURRENT_USER: HKEY = 0x8000_0001usize as HKEY;
@@ -159,12 +166,40 @@ pub const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
 
 pub type WNDPROC = Option<unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT>;
 pub type HOOKPROC = Option<unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT>;
+pub type WNDENUMPROC = Option<unsafe extern "system" fn(HWND, LPARAM) -> BOOL>;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Point {
     pub x: i32,
     pub y: i32,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Rect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MonitorInfo {
+    pub cb_size: u32,
+    pub rc_monitor: Rect,
+    pub rc_work: Rect,
+    pub dw_flags: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowFitResult {
+    pub outer_width: i32,
+    pub outer_height: i32,
+    pub client_width: i32,
+    pub client_height: i32,
+    pub scale_ratio: f64,
 }
 
 #[repr(C)]
@@ -494,6 +529,26 @@ extern "system" {
     pub fn RegisterWindowMessageW(lpString: *const u16) -> u32;
     pub fn SetForegroundWindow(hWnd: HWND) -> BOOL;
     pub fn FindWindowW(lpClassName: *const u16, lpWindowName: *const u16) -> HWND;
+    pub fn EnumWindows(lpEnumFunc: WNDENUMPROC, lParam: LPARAM) -> BOOL;
+    pub fn GetWindowTextW(hWnd: HWND, lpString: *mut u16, nMaxCount: i32) -> i32;
+    pub fn GetClassNameW(hWnd: HWND, lpClassName: *mut u16, nMaxCount: i32) -> i32;
+    pub fn IsWindowVisible(hWnd: HWND) -> BOOL;
+    pub fn IsZoomed(hWnd: HWND) -> BOOL;
+    pub fn IsIconic(hWnd: HWND) -> BOOL;
+    pub fn ShowWindow(hWnd: HWND, nCmdShow: i32) -> BOOL;
+    pub fn GetWindowRect(hWnd: HWND, lpRect: *mut Rect) -> BOOL;
+    pub fn GetClientRect(hWnd: HWND, lpRect: *mut Rect) -> BOOL;
+    pub fn SetWindowPos(
+        hWnd: HWND,
+        hWndInsertAfter: HWND,
+        X: i32,
+        Y: i32,
+        cx: i32,
+        cy: i32,
+        uFlags: u32,
+    ) -> BOOL;
+    pub fn MonitorFromWindow(hwnd: HWND, dwFlags: u32) -> HMONITOR;
+    pub fn GetMonitorInfoW(hMonitor: HMONITOR, lpmi: *mut MonitorInfo) -> BOOL;
     pub fn MapVirtualKeyW(uCode: u32, uMapType: u32) -> u32;
     pub fn GetCursorPos(lpPoint: *mut Point) -> BOOL;
 
@@ -1037,15 +1092,299 @@ pub fn notify_existing_instance_open_settings() {
     }
 }
 
-pub fn launch_app_window(url: &str) {
-    if let Some(browser) = find_chromium_app_browser() {
-        let app_arg = format!("--app={}", url);
-        if std::process::Command::new(&browser)
-            .arg(app_arg)
-            .arg("--window-size=1156,760")
-            .spawn()
-            .is_ok()
+struct EnumSearchState {
+    best_hwnd: HWND,
+    best_priority: u8,
+}
+
+fn is_app_window_match(class_name: &str, title: &str) -> u8 {
+    if class_name != "Chrome_WidgetWin_1" || !title.starts_with("G10S Remapper") {
+        return 0;
+    }
+    if title.contains(" - Google Chrome")
+        || title.contains(" - Brave")
+        || title.contains(" - Microsoft Edge")
+        || title.contains(" - Microsoft\u{200b} Edge")
+    {
+        1
+    } else {
+        2
+    }
+}
+
+unsafe extern "system" fn enum_app_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    if IsWindowVisible(hwnd) == 0 {
+        return 1;
+    }
+    let mut cls_buf = [0u16; 128];
+    let cls_len = GetClassNameW(hwnd, cls_buf.as_mut_ptr(), cls_buf.len() as i32);
+    if cls_len <= 0 {
+        return 1;
+    }
+    let class_name = from_wide_slice(&cls_buf[..cls_len as usize]);
+
+    let mut title_buf = [0u16; 256];
+    let title_len = GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32);
+    if title_len <= 0 {
+        return 1;
+    }
+    let title = from_wide_slice(&title_buf[..title_len as usize]);
+
+    let prio = is_app_window_match(&class_name, &title);
+    if prio > 0 {
+        let state = &mut *(lparam as *mut EnumSearchState);
+        if prio > state.best_priority {
+            state.best_hwnd = hwnd;
+            state.best_priority = prio;
+        }
+    }
+    1
+}
+
+pub fn find_app_window() -> Option<HWND> {
+    let mut state = EnumSearchState {
+        best_hwnd: ptr::null_mut(),
+        best_priority: 0,
+    };
+    unsafe {
+        EnumWindows(
+            Some(enum_app_windows_proc),
+            (&mut state as *mut EnumSearchState) as LPARAM,
+        );
+    }
+    if state.best_hwnd.is_null() {
+        None
+    } else {
+        Some(state.best_hwnd)
+    }
+}
+
+pub fn app_profile_dir() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        candidates.push(PathBuf::from(local).join("G10SRemapper").join("app-profile"));
+    }
+    candidates.push(std::env::temp_dir().join("G10SRemapper-app-profile"));
+
+    for dir in candidates {
+        if std::fs::create_dir_all(&dir).is_ok() {
+            // Chromium/Edge 첫 실행 마법사 팝업 억제용 센티넬 파일
+            let first_run = dir.join("First Run");
+            if !first_run.exists() {
+                let _ = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&first_run);
+            }
+            return Some(dir);
+        }
+    }
+    None
+}
+
+pub fn compute_fitted_window_rect(
+    cur_x: i32,
+    cur_y: i32,
+    target_w: i32,
+    target_h: i32,
+    work_left: i32,
+    work_top: i32,
+    work_right: i32,
+    work_bottom: i32,
+) -> (i32, i32, i32, i32) {
+    let work_w = (work_right - work_left).max(1);
+    let work_h = (work_bottom - work_top).max(1);
+    let min_w = 640.min(work_w);
+    let min_h = 420.min(work_h);
+    let w = target_w.clamp(min_w, work_w);
+    let h = target_h.clamp(min_h, work_h);
+    let max_x = (work_right - w).max(work_left);
+    let max_y = (work_bottom - h).max(work_top);
+    let x = cur_x.clamp(work_left, max_x);
+    let y = cur_y.clamp(work_top, max_y);
+    (x, y, w, h)
+}
+
+fn compute_target_outer_size(
+    cur_outer_w: i32,
+    cur_outer_h: i32,
+    cur_client_w: i32,
+    cur_client_h: i32,
+    content_w: f64,
+    content_h: f64,
+    inner_w: f64,
+    inner_h: f64,
+) -> (i32, i32, f64) {
+    let nc_w = (cur_outer_w - cur_client_w).max(0);
+    let nc_h = (cur_outer_h - cur_client_h).max(0);
+    let raw_ratio = (cur_client_w.max(1) as f64) / inner_w;
+    let ratio = if raw_ratio.is_finite() && (0.5..=4.0).contains(&raw_ratio) {
+        raw_ratio
+    } else {
+        1.0
+    };
+    let viewport_w_win32 = (inner_w * ratio).round() as i32;
+    let viewport_h_win32 = (inner_h * ratio).round() as i32;
+    // Chromium --app 창은 WM_NCCALCSIZE로 타이틀바를 클라이언트 영역 내부에 그리므로
+    // (cur_outer_h - viewport_h_win32)로 타이틀바+비클라이언트 크롬 높이를 함께 보존한다.
+    let chrome_w = (cur_outer_w - viewport_w_win32).clamp(nc_w, nc_w + (64.0 * ratio).round() as i32);
+    let chrome_h =
+        (cur_outer_h - viewport_h_win32).clamp(nc_h, nc_h + (160.0 * ratio).round() as i32);
+    let target_outer_w = (content_w * ratio).round() as i32 + chrome_w;
+    let target_outer_h = (content_h * ratio).round() as i32 + chrome_h;
+    (target_outer_w, target_outer_h, ratio)
+}
+
+pub fn fit_app_window(
+    content_w: f64,
+    content_h: f64,
+    inner_w: f64,
+    inner_h: f64,
+) -> Result<WindowFitResult, String> {
+    for (name, val) in [
+        ("content_width", content_w),
+        ("content_height", content_h),
+        ("inner_width", inner_w),
+        ("inner_height", inner_h),
+    ] {
+        if !val.is_finite() || val <= 100.0 || val > 16000.0 {
+            return Err(format!("잘못된 창 크기 값 {}: {}", name, val));
+        }
+    }
+
+    let Some(hwnd) = find_app_window() else {
+        return Err("G10S Remapper 앱 창을 찾을 수 없습니다".to_string());
+    };
+
+    unsafe {
+        if IsWindowVisible(hwnd) == 0 {
+            return Err("G10S Remapper 앱 창이 표시 상태가 아닙니다".to_string());
+        }
+        if IsIconic(hwnd) != 0 {
+            return Err("최소화된 창은 크기를 자동 조정하지 않습니다".to_string());
+        }
+        if IsZoomed(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+
+        let mut wr = Rect::default();
+        let mut cr = Rect::default();
+        if GetWindowRect(hwnd, &mut wr) == 0 || GetClientRect(hwnd, &mut cr) == 0 {
+            return Err("창 영역(GetWindowRect/GetClientRect) 조회 실패".to_string());
+        }
+
+        let cur_outer_w = (wr.right - wr.left).max(1);
+        let cur_outer_h = (wr.bottom - wr.top).max(1);
+        let cur_client_w = (cr.right - cr.left).max(1);
+        let cur_client_h = (cr.bottom - cr.top).max(1);
+
+        let (target_outer_w, target_outer_h, ratio) = compute_target_outer_size(
+            cur_outer_w,
+            cur_outer_h,
+            cur_client_w,
+            cur_client_h,
+            content_w,
+            content_h,
+            inner_w,
+            inner_h,
+        );
+
+        let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MonitorInfo::default();
+        mi.cb_size = std::mem::size_of::<MonitorInfo>() as u32;
+        let (work_left, work_top, work_right, work_bottom) =
+            if !hmon.is_null() && GetMonitorInfoW(hmon, &mut mi) != 0 {
+                (
+                    mi.rc_work.left,
+                    mi.rc_work.top,
+                    mi.rc_work.right,
+                    mi.rc_work.bottom,
+                )
+            } else {
+                (
+                    wr.left,
+                    wr.top,
+                    wr.left + target_outer_w.max(cur_outer_w).max(640),
+                    wr.top + target_outer_h.max(cur_outer_h).max(420),
+                )
+            };
+
+        let (next_x, next_y, next_w, next_h) = compute_fitted_window_rect(
+            wr.left,
+            wr.top,
+            target_outer_w,
+            target_outer_h,
+            work_left,
+            work_top,
+            work_right,
+            work_bottom,
+        );
+
+        if SetWindowPos(
+            hwnd,
+            ptr::null_mut(),
+            next_x,
+            next_y,
+            next_w,
+            next_h,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        ) == 0
         {
+            return Err(format!("SetWindowPos 실패 (오류 코드 {})", GetLastError()));
+        }
+
+        let mut after_wr = Rect::default();
+        let mut after_cr = Rect::default();
+        let (outer_width, outer_height) = if GetWindowRect(hwnd, &mut after_wr) != 0 {
+            (after_wr.right - after_wr.left, after_wr.bottom - after_wr.top)
+        } else {
+            (next_w, next_h)
+        };
+        let (client_width, client_height) = if GetClientRect(hwnd, &mut after_cr) != 0 {
+            (after_cr.right - after_cr.left, after_cr.bottom - after_cr.top)
+        } else {
+            (
+                (next_w - (cur_outer_w - cur_client_w)).max(1),
+                (next_h - (cur_outer_h - cur_client_h)).max(1),
+            )
+        };
+
+        Ok(WindowFitResult {
+            outer_width,
+            outer_height,
+            client_width,
+            client_height,
+            scale_ratio: ratio,
+        })
+    }
+}
+
+pub fn launch_app_window(url: &str) {
+    if let Some(hwnd) = find_app_window() {
+        unsafe {
+            if IsIconic(hwnd) != 0 || IsZoomed(hwnd) == 0 {
+                ShowWindow(hwnd, SW_RESTORE);
+            } else {
+                ShowWindow(hwnd, SW_SHOW);
+            }
+            SetForegroundWindow(hwnd);
+        }
+        return;
+    }
+
+    if let Some(browser) = find_chromium_app_browser() {
+        let mut cmd = std::process::Command::new(&browser);
+        cmd.arg(format!("--app={}", url));
+        if let Some(profile_dir) = app_profile_dir() {
+            cmd.arg(format!("--user-data-dir={}", profile_dir.to_string_lossy()));
+        }
+        cmd.arg("--no-first-run")
+            .arg("--no-default-browser-check")
+            .arg("--disable-sync")
+            .arg("--disable-extensions")
+            .arg("--new-window")
+            .arg("--window-size=1148,700");
+        if cmd.spawn().is_ok() {
             return;
         }
     }
@@ -1220,5 +1559,92 @@ mod tests {
         assert_eq!(offset_of!(MsLlHookStruct, dw_extra_info), 24);
         assert_eq!(size_of::<Input>(), 40);
         assert_eq!(size_of::<NotifyIconDataW>(), 976);
+        assert_eq!(size_of::<Rect>(), 16);
+        assert_eq!(size_of::<MonitorInfo>(), 40);
+        assert_eq!(offset_of!(MonitorInfo, rc_monitor), 4);
+        assert_eq!(offset_of!(MonitorInfo, rc_work), 20);
+        assert_eq!(offset_of!(MonitorInfo, dw_flags), 36);
+    }
+
+    #[test]
+    fn compute_fitted_window_rect_clamps_to_work_area_and_minimum() {
+        // 일반 맞춤: 위치/크기 그대로 유지
+        assert_eq!(
+            compute_fitted_window_rect(100, 80, 1164, 710, 0, 0, 1920, 1040),
+            (100, 80, 1164, 710)
+        );
+        // 우하단 모니터 경계 이탈 방지
+        assert_eq!(
+            compute_fitted_window_rect(1200, 600, 1164, 710, 0, 0, 1920, 1040),
+            (756, 330, 1164, 710)
+        );
+        // 화면보다 큰 목표 크기는 작업 영역 이내로 클램프
+        assert_eq!(
+            compute_fitted_window_rect(-50, -30, 2400, 1400, 0, 0, 1280, 720),
+            (0, 0, 1280, 720)
+        );
+        // 너무 작은 요청은 최소 하한(640x420) 유지
+        assert_eq!(
+            compute_fitted_window_rect(40, 50, 300, 200, 0, 0, 1920, 1040),
+            (40, 50, 640, 420)
+        );
+        // 음수 좌표를 가지는 보조 모니터 작업 영역 지원
+        assert_eq!(
+            compute_fitted_window_rect(-2000, -100, 1164, 710, -1920, 0, 0, 1040),
+            (-1920, 0, 1164, 710)
+        );
+    }
+
+    #[test]
+    fn compute_target_outer_size_handles_dpi_and_custom_titlebar() {
+        // 100% DPI: Win32 표준 비클라이언트 (16px W, 39px H)
+        let (w, h, r) = compute_target_outer_size(1164, 900, 1148, 861, 1148.0, 676.0, 1148.0, 861.0);
+        assert_eq!((w, h), (1164, 715));
+        assert!((r - 1.0).abs() < 1e-6);
+
+        // 125% DPI + Chromium WM_NCCALCSIZE 커스텀 타이틀바 (inner_h 대비 40px 크롬)
+        // cur_client_w=1435, inner_w=1148 => ratio=1.25
+        // cur_outer_h=1050, inner_h=800 (1000px client content + 40px titlebar + 10px frame = 1050)
+        let (w125, h125, r125) =
+            compute_target_outer_size(1455, 1050, 1449, 1042, 1148.0, 676.0, 1148.0, 800.0);
+        assert!((r125 - 1.262195).abs() < 0.01);
+        assert!(w125 >= 1445 && w125 <= 1465);
+        assert!(h125 >= 880 && h125 <= 915);
+
+        // 비정상 inner_w=0.0 시 scale_ratio=1.0 안전 폴백
+        let (wf, hf, rf) = compute_target_outer_size(1164, 800, 1148, 760, 1148.0, 680.0, 0.0, 760.0);
+        assert_eq!(rf, 1.0);
+        assert!(wf >= 1148 && hf >= 680);
+    }
+
+    #[test]
+    fn app_window_title_and_class_filter_matches_expected_windows() {
+        assert_eq!(
+            is_app_window_match("Chrome_WidgetWin_1", "G10S Remapper — 리모컨 버튼 리매퍼"),
+            2
+        );
+        assert_eq!(
+            is_app_window_match("Chrome_WidgetWin_1", "G10S Remapper — Remote Button Remapper"),
+            2
+        );
+        assert_eq!(
+            is_app_window_match("Chrome_WidgetWin_1", "G10S Remapper - Microsoft Edge"),
+            1
+        );
+        assert_eq!(is_app_window_match("G10SRemapper_TrayWindow", "G10SRemapper"), 0);
+        assert_eq!(
+            is_app_window_match("Chrome_WidgetWin_1", "ui.html - G10SRemapper - Visual Studio Code"),
+            0
+        );
+        assert_eq!(is_app_window_match("CabinetWClass", "G10S Remapper"), 0);
+    }
+
+    #[test]
+    fn fit_app_window_rejects_invalid_dimensions() {
+        assert!(fit_app_window(f64::NAN, 700.0, 1148.0, 700.0).is_err());
+        assert!(fit_app_window(1148.0, f64::INFINITY, 1148.0, 700.0).is_err());
+        assert!(fit_app_window(50.0, 700.0, 1148.0, 700.0).is_err());
+        assert!(fit_app_window(1148.0, 700.0, 1148.0, 20000.0).is_err());
+        assert!(fit_app_window(-10.0, 700.0, 1148.0, 700.0).is_err());
     }
 }

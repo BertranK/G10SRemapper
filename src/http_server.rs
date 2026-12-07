@@ -392,6 +392,7 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             handle_learn(&req.body, state)
         }
         ("POST", "/api/autostart") => handle_autostart(&req.body, state),
+        ("POST", "/api/window/fit") => handle_window_fit(&req.body),
         ("POST", "/api/test_action") => handle_test_action(&req.body, state),
         ("GET", "/api/devices") => handle_get_devices(state),
         ("GET", "/api/events") => handle_get_events(&req.query, state),
@@ -756,6 +757,72 @@ fn handle_autostart(body: &[u8], state: &AppState) -> HttpResponse {
             ("autostart", JsonValue::Bool(win32::get_autostart_enabled())),
         ]),
     )
+}
+
+fn extract_window_dim(val: &JsonValue, field: &str) -> Result<f64, HttpResponse> {
+    let Some(num) = val.get(field).and_then(|v| v.as_f64()) else {
+        return Err(HttpResponse::json_err(
+            400,
+            &format!("'{}' 숫자 필드가 필요합니다", field),
+        ));
+    };
+    if !num.is_finite() || num <= 100.0 || num > 16000.0 {
+        return Err(HttpResponse::json_err(
+            400,
+            &format!("'{}' 값이 허용 범위(100 < v <= 16000)를 벗어났습니다", field),
+        ));
+    }
+    Ok(num)
+}
+
+fn handle_window_fit(body: &[u8]) -> HttpResponse {
+    let text = match parse_body_str(body) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    let val = match parse_json(text) {
+        Ok(v) => v,
+        Err(e) => return HttpResponse::json_err(400, &e),
+    };
+    let content_w = match extract_window_dim(&val, "content_width") {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let content_h = match extract_window_dim(&val, "content_height") {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let inner_w = match extract_window_dim(&val, "inner_width") {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let inner_h = match extract_window_dim(&val, "inner_height") {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+
+    match win32::fit_app_window(content_w, content_h, inner_w, inner_h) {
+        Ok(res) => HttpResponse::json(
+            200,
+            &JsonValue::object(vec![
+                ("ok", JsonValue::Bool(true)),
+                ("applied", JsonValue::Bool(true)),
+                ("outer_width", JsonValue::Number(res.outer_width as f64)),
+                ("outer_height", JsonValue::Number(res.outer_height as f64)),
+                ("client_width", JsonValue::Number(res.client_width as f64)),
+                ("client_height", JsonValue::Number(res.client_height as f64)),
+                ("scale_ratio", JsonValue::Number(res.scale_ratio)),
+            ]),
+        ),
+        Err(reason) => HttpResponse::json(
+            200,
+            &JsonValue::object(vec![
+                ("ok", JsonValue::Bool(false)),
+                ("applied", JsonValue::Bool(false)),
+                ("reason", JsonValue::String(reason)),
+            ]),
+        ),
+    }
 }
 
 fn handle_get_devices(state: &AppState) -> HttpResponse {
@@ -1163,6 +1230,74 @@ mod tests {
             .body
             .starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]));
         assert_eq!(resp.body.len(), REMOTE_IMG_PNG.len());
+
+        srv.stop();
+    }
+
+    #[test]
+    fn window_fit_requires_auth_and_validates_payload() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "fit_secret_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        let valid_body =
+            r#"{"content_width":1148,"content_height":676,"inner_width":1148,"inner_height":860}"#;
+
+        // 1. 미인증 및 오인증 요청은 401 차단
+        let (unauth_code, _) =
+            loopback_http_call(port, "POST", "/api/window/fit", None, Some(valid_body)).unwrap();
+        assert_eq!(unauth_code, 401);
+
+        let (wrong_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/window/fit",
+            Some("wrong_tok"),
+            Some(valid_body),
+        )
+        .unwrap();
+        assert_eq!(wrong_code, 401);
+
+        // 2. 잘못된 JSON / 누락 필드 / 비정상 범위는 400 거부
+        for bad_body in [
+            "{",
+            r#"{"content_width":1148,"content_height":676,"inner_width":1148}"#,
+            r#"{"content_width":"1148","content_height":676,"inner_width":1148,"inner_height":860}"#,
+            r#"{"content_width":true,"content_height":676,"inner_width":1148,"inner_height":860}"#,
+            r#"{"content_width":0,"content_height":676,"inner_width":1148,"inner_height":860}"#,
+            r#"{"content_width":100,"content_height":676,"inner_width":1148,"inner_height":860}"#,
+            r#"{"content_width":1148,"content_height":-50,"inner_width":1148,"inner_height":860}"#,
+            r#"{"content_width":1148,"content_height":676,"inner_width":1148,"inner_height":20000}"#,
+        ] {
+            let (code, _) = loopback_http_call(
+                port,
+                "POST",
+                "/api/window/fit",
+                Some("fit_secret_tok"),
+                Some(bad_body),
+            )
+            .unwrap();
+            assert_eq!(code, 400, "expected 400 for payload: {}", bad_body);
+        }
+
+        // 3. 정상 인증 요청은 200 JSON 응답 반환 (창 유무 무관 서버 크래시 없음)
+        let (ok_code, ok_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/window/fit",
+            Some("fit_secret_tok"),
+            Some(valid_body),
+        )
+        .unwrap();
+        assert_eq!(ok_code, 200);
+        let parsed = parse_json(&ok_body).unwrap();
+        assert!(parsed.get("ok").and_then(|v| v.as_bool()).is_some());
 
         srv.stop();
     }
