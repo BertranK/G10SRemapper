@@ -1,4 +1,4 @@
-//! Windows 시스템 트레이 아이콘 및 한/영 우클릭 메뉴 루프.
+//! Windows 시스템 트레이 아이콘 및 다중언어 우클릭 메뉴 루프.
 
 use std::ptr;
 use std::sync::atomic::Ordering;
@@ -173,43 +173,38 @@ struct TrayLabels {
     exit: &'static str,
 }
 
-fn tray_labels(is_english: bool, paused: bool) -> TrayLabels {
-    if is_english {
-        TrayLabels {
-            open_settings: "Open Settings",
-            switch_profile: "Switch Profile",
-            pause_toggle: if paused {
-                "Resume Remapping"
-            } else {
-                "Pause Remapping"
-            },
-            autostart: "Start with Windows",
-            exit: "Exit",
-        }
-    } else {
-        TrayLabels {
-            open_settings: "설정 열기",
-            switch_profile: "프로필 전환",
-            pause_toggle: "일시 정지",
-            autostart: "Windows 시작 시 자동 실행",
-            exit: "종료",
-        }
+fn tray_labels_for_lang(lang: &str, paused: bool) -> TrayLabels {
+    TrayLabels {
+        open_settings: crate::i18n::tr(lang, "trayOpenSettings"),
+        switch_profile: crate::i18n::tr(lang, "traySwitchProfile"),
+        pause_toggle: if paused {
+            crate::i18n::tr(lang, "trayResume")
+        } else {
+            crate::i18n::tr(lang, "trayPause")
+        },
+        autostart: crate::i18n::tr(lang, "trayAutostart"),
+        exit: crate::i18n::tr(lang, "trayExit"),
     }
 }
 
-fn format_tray_tooltip(is_english: bool, paused: bool, active_profile: &str) -> String {
-    let display_profile = crate::config::localized_profile_name(active_profile, is_english);
-    if is_english {
-        if paused {
-            format!("G10S Remapper (Paused) [{}]", display_profile)
-        } else {
-            format!("G10S Remapper (Active) [{}]", display_profile)
-        }
-    } else if paused {
-        format!("G10S Remapper (일시 정지) [{}]", display_profile)
+fn format_tray_tooltip_for_lang(lang: &str, paused: bool, active_profile: &str) -> String {
+    let display_profile = crate::config::localized_profile_name_for_lang(active_profile, lang);
+    let key = if paused {
+        "trayTooltipPausedFmt"
     } else {
-        format!("G10S Remapper (활성) [{}]", display_profile)
-    }
+        "trayTooltipActiveFmt"
+    };
+    crate::i18n::tr_fmt(lang, key, &[("profile", display_profile)])
+}
+
+#[cfg(test)]
+fn tray_labels(is_english: bool, paused: bool) -> TrayLabels {
+    tray_labels_for_lang(if is_english { "en" } else { "ko" }, paused)
+}
+
+#[cfg(test)]
+fn format_tray_tooltip(is_english: bool, paused: bool, active_profile: &str) -> String {
+    format_tray_tooltip_for_lang(if is_english { "en" } else { "ko" }, paused, active_profile)
 }
 
 fn build_notify_icon_data(rt: &TrayRuntime) -> NotifyIconDataW {
@@ -226,11 +221,11 @@ fn build_notify_icon_data(rt: &TrayRuntime) -> NotifyIconDataW {
         rt.icon_active as HICON
     };
 
-    let (is_en, active_profile) = {
+    let (lang, active_profile) = {
         let cfg = rt.state.config.read().unwrap();
-        (cfg.is_english(), cfg.active_profile.clone())
+        (cfg.language.clone(), cfg.active_profile.clone())
     };
-    let tip_text = format_tray_tooltip(is_en, paused, &active_profile);
+    let tip_text = format_tray_tooltip_for_lang(&lang, paused, &active_profile);
     let wide = win32::to_wide(&tip_text);
     let max_copy = wide.len().min(nid.sz_tip.len() - 1);
     nid.sz_tip[..max_copy].copy_from_slice(&wide[..max_copy]);
@@ -264,7 +259,7 @@ fn delete_tray_icon() {
 }
 
 fn show_tray_context_menu(hwnd: HWND) {
-    let (state, profiles, active_profile, is_en) = {
+    let (state, profiles, active_profile, lang) = {
         let guard = tray_slot().lock().unwrap();
         let Some(rt) = guard.as_ref() else {
             return;
@@ -275,11 +270,11 @@ fn show_tray_context_menu(hwnd: HWND) {
             Arc::clone(&rt.state),
             names,
             cfg.active_profile.clone(),
-            cfg.is_english(),
+            cfg.language.clone(),
         )
     };
     let paused = state.is_paused();
-    let labels = tray_labels(is_en, paused);
+    let labels = tray_labels_for_lang(&lang, paused);
 
     unsafe {
         let menu = CreatePopupMenu();
@@ -294,7 +289,7 @@ fn show_tray_context_menu(hwnd: HWND) {
 
         if !sub_profiles.is_null() {
             for (idx, pname) in profiles.iter().enumerate() {
-                let display_name = crate::config::localized_profile_name(pname, is_en);
+                let display_name = crate::config::localized_profile_name_for_lang(pname, &lang);
                 let w = win32::to_wide(display_name);
                 let flag = if *pname == active_profile {
                     MF_STRING | MF_CHECKED
@@ -463,9 +458,12 @@ mod tests {
         let ko_active = tray_labels(false, false);
         assert_eq!(ko_active.open_settings, "설정 열기");
         assert_eq!(ko_active.switch_profile, "프로필 전환");
-        assert_eq!(ko_active.pause_toggle, "일시 정지");
+        assert_eq!(ko_active.pause_toggle, "리매핑 일시 정지");
         assert_eq!(ko_active.autostart, "Windows 시작 시 자동 실행");
         assert_eq!(ko_active.exit, "종료");
+
+        let ko_paused = tray_labels(false, true);
+        assert_eq!(ko_paused.pause_toggle, "리매핑 재개");
 
         let en_active = tray_labels(true, false);
         assert_eq!(en_active.open_settings, "Open Settings");
@@ -476,5 +474,25 @@ mod tests {
 
         let en_paused = tray_labels(true, true);
         assert_eq!(en_paused.pause_toggle, "Resume Remapping");
+
+        for meta in crate::i18n::SUPPORTED_LANGUAGES {
+            let active = tray_labels_for_lang(meta.code, false);
+            let paused = tray_labels_for_lang(meta.code, true);
+            assert!(!active.open_settings.is_empty());
+            assert!(!active.switch_profile.is_empty());
+            assert!(!active.pause_toggle.is_empty());
+            assert!(!paused.pause_toggle.is_empty());
+            assert_ne!(active.pause_toggle, paused.pause_toggle);
+            assert!(!active.autostart.is_empty());
+            assert!(!active.exit.is_empty());
+
+            let tip_default = format_tray_tooltip_for_lang(meta.code, false, "기본");
+            let tip_paused = format_tray_tooltip_for_lang(meta.code, true, "기본");
+            let tip_custom = format_tray_tooltip_for_lang(meta.code, false, "HTPC");
+            assert!(tip_default.starts_with("G10S Remapper "));
+            assert!(tip_paused.starts_with("G10S Remapper "));
+            assert_ne!(tip_default, tip_paused);
+            assert!(tip_custom.ends_with("[HTPC]"));
+        }
     }
 }

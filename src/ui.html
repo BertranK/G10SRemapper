@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="__G10S_HTML_LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>G10S Remapper — 리모컨 버튼 리매퍼</title>
+<title>__G10S_DOC_TITLE__</title>
 <link rel="icon" type="image/png" sizes="256x256" href="/assets/app-icon-256.png?t=__G10S_TOKEN__">
 <link rel="icon" type="image/png" sizes="64x64" href="/assets/app-icon-64.png?t=__G10S_TOKEN__">
 <link rel="icon" type="image/x-icon" href="/assets/app-icon.ico?t=__G10S_TOKEN__">
@@ -13,7 +13,7 @@
 <style>
   :root {
     color-scheme: dark;
-    --font-sans: "OpenAI Sans", "Söhne", "Inter", "Pretendard", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
+    --font-sans: "Inter", "Pretendard", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Yu Gothic UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: "Söhne Mono", "SF Mono", "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
     --bg: #0D0D0F;
@@ -50,29 +50,34 @@
   }
   html::-webkit-scrollbar,
   .table-wrap::-webkit-scrollbar,
-  .list-box::-webkit-scrollbar {
+  .list-box::-webkit-scrollbar,
+  .lang-menu-list::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   html::-webkit-scrollbar-track,
   .table-wrap::-webkit-scrollbar-track,
-  .list-box::-webkit-scrollbar-track {
+  .list-box::-webkit-scrollbar-track,
+  .lang-menu-list::-webkit-scrollbar-track {
     background: transparent;
   }
   html::-webkit-scrollbar-thumb,
   .table-wrap::-webkit-scrollbar-thumb,
-  .list-box::-webkit-scrollbar-thumb {
+  .list-box::-webkit-scrollbar-thumb,
+  .lang-menu-list::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.16);
     border-radius: 999px;
   }
   html::-webkit-scrollbar-thumb:hover,
   .table-wrap::-webkit-scrollbar-thumb:hover,
-  .list-box::-webkit-scrollbar-thumb:hover {
+  .list-box::-webkit-scrollbar-thumb:hover,
+  .lang-menu-list::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.30);
   }
   html::-webkit-scrollbar-corner,
   .table-wrap::-webkit-scrollbar-corner,
-  .list-box::-webkit-scrollbar-corner {
+  .list-box::-webkit-scrollbar-corner,
+  .lang-menu-list::-webkit-scrollbar-corner {
     background: transparent;
   }
   body {
@@ -97,6 +102,8 @@
 
   /* Apple Frosted Glass Topbar */
   .topbar {
+    position: relative;
+    z-index: 80;
     display: flex;
     flex-wrap: nowrap;
     gap: 8px;
@@ -460,33 +467,188 @@
     color: var(--text);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
   }
-  .lang-switch {
+  /* Orca / Apple Frosted-Dark Language Dropdown */
+  .lang-dropdown {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .lang-trigger {
     display: inline-flex;
     align-items: center;
-    background: rgba(118, 118, 128, 0.24);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 999px;
-    padding: 2px;
-    gap: 2px;
-  }
-  .lang-btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11.5px;
+    gap: 5px;
+    padding: 3.5px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: rgba(44, 44, 46, 0.85);
+    color: var(--text);
+    font-size: 11px;
     font-weight: 500;
-    padding: 3px 9px;
-    border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.15s ease;
+    transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
   }
-  .lang-btn:hover { color: var(--text); }
-  .lang-btn.active {
-    background: #3A3A3C;
+  .lang-trigger:hover {
+    background: #38383A;
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .lang-trigger[aria-expanded="true"],
+  .lang-trigger:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2.5px rgba(10, 132, 255, 0.26);
+  }
+  .lang-globe {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--muted);
+    transition: color 0.14s ease;
+  }
+  .lang-trigger:hover .lang-globe,
+  .lang-trigger[aria-expanded="true"] .lang-globe {
+    color: #64B5FF;
+  }
+  .lang-trigger-label {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lang-chevron {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    color: var(--muted);
+    transition: transform 0.18s ease, color 0.14s ease;
+  }
+  .lang-trigger[aria-expanded="true"] .lang-chevron {
+    transform: rotate(180deg);
     color: var(--text);
+  }
+  .lang-menu {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+    z-index: 1000;
+    min-width: 244px;
+    max-width: min(286px, calc(100vw - 24px));
+    padding: 5px;
+    border-radius: 12px;
+    background: rgba(28, 28, 30, 0.96);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transform-origin: top right;
+    animation: langPopIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .lang-menu[hidden] {
+    display: none;
+  }
+  @keyframes langPopIn {
+    from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .lang-menu-header {
+    padding: 4px 9px 6px;
+    margin-bottom: 3px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10.5px;
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
+    letter-spacing: -0.01em;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lang-menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: min(390px, calc(100vh - 96px));
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 1px;
+  }
+  .lang-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .lang-option:hover,
+  .lang-option:focus-visible {
+    outline: none;
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .lang-option[aria-selected="true"] {
+    background: rgba(10, 132, 255, 0.16);
+  }
+  .lang-option[aria-selected="true"]:hover,
+  .lang-option[aria-selected="true"]:focus-visible {
+    background: rgba(10, 132, 255, 0.24);
+  }
+  .lang-code-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .lang-option[aria-selected="true"] .lang-code-badge {
+    border-color: rgba(10, 132, 255, 0.52);
+    background: rgba(10, 132, 255, 0.22);
+    color: #7AC0FF;
+  }
+  .lang-names {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .lang-native {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lang-en {
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lang-check {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--accent);
+    opacity: 0;
+  }
+  .lang-option[aria-selected="true"] .lang-check {
+    opacity: 1;
   }
 
   .tab-pane { display: none; min-width: 0; }
@@ -1102,6 +1264,9 @@
     font-weight: 500;
     cursor: pointer;
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     transition: all 0.14s ease;
   }
   .kind-btn:hover { background: var(--panel-3); border-color: var(--border-strong); }
@@ -1598,9 +1763,22 @@
         <input type="checkbox" class="apple-switch" id="chkAutostart">
         <span id="lblAutostart">Windows 시작 시 자동 실행</span>
       </label>
-      <div class="lang-switch" role="group" aria-label="Language">
-        <button type="button" class="lang-btn active" id="btnLangKo" data-lang="ko">한국어</button>
-        <button type="button" class="lang-btn" id="btnLangEn" data-lang="en">EN</button>
+      <div class="lang-dropdown" id="langDropdown">
+        <button type="button" class="lang-trigger" id="btnLangDropdown" aria-haspopup="listbox" aria-expanded="false" aria-controls="langDropdownMenu" aria-label="Language" title="Language">
+          <svg class="lang-globe" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.25"></circle>
+            <ellipse cx="8" cy="8" rx="2.75" ry="6.25"></ellipse>
+            <path d="M2 6h12M2 10h12"></path>
+          </svg>
+          <span class="lang-trigger-label" id="langTriggerLabel">한국어</span>
+          <svg class="lang-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4"></path>
+          </svg>
+        </button>
+        <div class="lang-menu" id="langDropdownMenu" hidden>
+          <div class="lang-menu-header" id="langMenuHeader">언어 (Language)</div>
+          <div class="lang-menu-list" id="langMenuList" role="listbox" aria-labelledby="langMenuHeader"></div>
+        </div>
       </div>
     </div>
   </header>
@@ -1915,6 +2093,15 @@
 
 <script>
 const TOKEN = "__G10S_TOKEN__";
+const INITIAL_LANG = "__G10S_INITIAL_LANG__";
+const INITIAL_LOCALE = __G10S_INITIAL_LOCALE__;
+const EN_LOCALE = __G10S_EN_LOCALE__;
+const SUPPORTED_LANGS = __G10S_SUPPORTED_LANGS__;
+
+const localeCache = { en: EN_LOCALE };
+if (INITIAL_LANG && INITIAL_LOCALE) {
+  localeCache[INITIAL_LANG] = INITIAL_LOCALE;
+}
 
 const SPECIAL_KEYS = [
   "F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12",
@@ -1930,562 +2117,30 @@ const SPECIAL_KEYS = [
   "NumpadAdd","NumpadSubtract","NumpadMultiply","NumpadDivide","NumpadDecimal"
 ];
 
-const KEY_OPTION_LABELS = {
-  ko: { "Hangul": "Hangul (한/영)", "Hanja": "Hanja (한자)" },
-  en: { "Hangul": "Hangul (KOR/ENG)", "Hanja": "Hanja (Chinese)" }
-};
+const MOUSE_ACTION_KEYS = [
+  "left_click", "right_click", "middle_click",
+  "xbutton1", "xbutton2", "wheel_up", "wheel_down"
+];
 
-const MOUSE_OPTIONS = {
-  ko: [
-    ["left_click", "마우스 좌클릭"],
-    ["right_click", "마우스 우클릭"],
-    ["middle_click", "마우스 중클릭"],
-    ["xbutton1", "마우스 뒤로 (X1)"],
-    ["xbutton2", "마우스 앞으로 (X2)"],
-    ["wheel_up", "마우스 휠 위"],
-    ["wheel_down", "마우스 휠 아래"]
-  ],
-  en: [
-    ["left_click", "Left Click"],
-    ["right_click", "Right Click"],
-    ["middle_click", "Middle Click"],
-    ["xbutton1", "Back (XButton1)"],
-    ["xbutton2", "Forward (XButton2)"],
-    ["wheel_up", "Scroll Wheel Up"],
-    ["wheel_down", "Scroll Wheel Down"]
-  ]
-};
+const MEDIA_ACTION_KEYS = [
+  "play_pause", "prev_track", "next_track",
+  "stop", "volume_up", "volume_down", "mute"
+];
 
-const MEDIA_OPTIONS = {
-  ko: [
-    ["play_pause", "재생 / 일시정지"],
-    ["prev_track", "이전 트랙"],
-    ["next_track", "다음 트랙"],
-    ["stop", "정지"],
-    ["volume_up", "볼륨 +"],
-    ["volume_down", "볼륨 -"],
-    ["mute", "음소거"]
-  ],
-  en: [
-    ["play_pause", "Play / Pause"],
-    ["prev_track", "Previous Track"],
-    ["next_track", "Next Track"],
-    ["stop", "Stop"],
-    ["volume_up", "Volume +"],
-    ["volume_down", "Volume -"],
-    ["mute", "Mute"]
-  ]
-};
+const KBD_HELP_ROWS = [
+  { keys: ["Ctrl+1", "Ctrl+2", "Ctrl+3"], key: "switchTab" },
+  { keys: ["Ctrl+Tab"], key: "cycleTab" },
+  { keys: ["Ctrl+D"], key: "detectBtn" },
+  { keys: ["Ctrl+R"], key: "recordShortcut" },
+  { keys: ["Ctrl+T"], key: "testAction" },
+  { keys: ["Ctrl+S"], key: "saveAction" },
+  { keys: ["Ctrl+Backspace"], key: "revertBtn" },
+  { keys: ["Ctrl+P"], key: "pauseToggle" },
+  { keys: ["Ctrl+K"], key: "clearLog" },
+  { keys: ["Esc"], key: "cancelMode" }
+];
 
-const REMOTE_BUTTON_LABELS = {
-  ko: {
-    consumer_mic: "마이크",
-    consumer_vol_down: "볼륨 -",
-    consumer_mute: "음소거",
-    consumer_vol_up: "볼륨 +",
-    key_up: "방향키 ↑",
-    key_left: "방향키 ←",
-    consumer_ok: "OK (자이로 OFF)",
-    key_right: "방향키 →",
-    key_down: "방향키 ↓",
-    consumer_back_short: "뒤로가기 (짧게)",
-    key_menu: "전구 / 메뉴",
-    key_pgup: "PgUp",
-    consumer_play_pause: "재생 / 일시정지",
-    key_pgdn: "PgDn",
-    consumer_back_long: "뒤로가기 (길게 · Home)",
-    key_del: "DEL / Backspace",
-    mouse_left: "OK (자이로 ON 좌클릭)",
-    mouse_right: "뒤로가기 (자이로 ON 우클릭)"
-  },
-  en: {
-    consumer_mic: "Mic (2.4G / BLE)",
-    consumer_vol_down: "Vol -",
-    consumer_mute: "Mute",
-    consumer_vol_up: "Vol +",
-    key_up: "Up Arrow ↑",
-    key_left: "Left Arrow ←",
-    consumer_ok: "OK (Gyro OFF)",
-    key_right: "Right Arrow →",
-    key_down: "Down Arrow ↓",
-    consumer_back_short: "Back (Short)",
-    key_menu: "Light / Menu",
-    key_pgup: "PgUp",
-    consumer_play_pause: "Play / Pause",
-    key_pgdn: "PgDn",
-    consumer_back_long: "Back (Long · Home)",
-    key_del: "DEL / Backspace",
-    mouse_left: "OK (Gyro ON · Left)",
-    mouse_right: "Back (Gyro ON · Right)"
-  }
-};
-
-const I18N = {
-  ko: {
-    pageTitle: "G10S Remapper — 리모컨 버튼 리매퍼",
-    brandSub: "G10S Pro BT 2.4G 무드라이버 · 전 키 100% 원본 유지",
-    checkingDevices: "장치 확인 중...",
-    connectedFmt: (n) => `어댑터 연결됨 (${n}개 인터페이스)`,
-    noTargetDevice: "대상 장치 미감지",
-    mappingCountFmt: (n) => `매핑 ${n}개`,
-    profileOptionFmt: (name) => `프로필: ${name}`,
-    profileSelectTitle: "활성 프로필",
-    pauseBtn: "일시 정지",
-    pauseBtnTitle: "일시 정지 (Ctrl+P)",
-    resumeBtn: "일시 정지 해제",
-    resumeBtnTitle: "일시 정지 해제 (Ctrl+P)",
-    autostartLabel: "Windows 시작 시 자동 실행",
-    tabRemap: "버튼 리매핑",
-    tabRemapTitle: "버튼 리매핑 (Ctrl+1 · Ctrl+Tab)",
-    tabProfiles: "프로필 및 설정",
-    tabProfilesTitle: "프로필 및 설정 (Ctrl+2 · Ctrl+Tab)",
-    tabMonitor: "실시간 신호 모니터",
-    tabMonitorTitle: "실시간 신호 모니터 (Ctrl+3 · Ctrl+Tab)",
-    remotePanelTitle: "G10S Pro BT 버튼 배치",
-    learnBtnIdle: "리모컨 버튼 감지",
-    learnBtnActive: "감지 중...",
-    learnBtnTitle: "켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다 (Ctrl+D)",
-    learnBtnActiveTitle: "감지 중 — 종료하려면 클릭하거나 Ctrl+D / Esc를 누르세요",
-    resetAllBtn: "전체 원본 복구",
-    resetAllTitle: "현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구",
-    remotePassthroughHint: "전 키 <strong>원본 유지</strong> 기본 · 클릭해 편집 · 우클릭 복사/초기화",
-    variantSectionTitle: "길게 누르기 / 자이로 ON 모드 버튼",
-    activeMappingsTitle: "현재 적용 중인 매핑 요약",
-    activeMappingsCountFmt: (n) => `${n}개`,
-    activeMappingsEmpty: "적용된 매핑이 없습니다 — 모든 키가 100% 원본 유지 상태입니다.",
-    unsupportedSectionTitle: "하드웨어 미지원 버튼 안내",
-    unsupportedCountFmt: (n) => `${n}개`,
-    unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
-    editorTitle: "버튼 액션 설정",
-    editorDirty: "미저장 변경",
-    editorCurrentFmt: (trigLbl, s) => `현재 [${trigLbl}]: ${s}`,
-    trigSingle: "짧게 1회",
-    trigDouble: "2연타 (더블)",
-    trigLong: "길게 누르기",
-    trigSingleTitle: "버튼을 1회 눌렀을 때 실행할 동작",
-    trigDoubleTitle: "짧게 두 번 연속 눌렀을 때 실행할 동작",
-    trigLongTitle: "버튼을 길게 누르고 있을 때 실행할 동작",
-    trigDoubleShort: "2×",
-    trigLongShort: "길게",
-    trigMonitorSingle: "1회",
-    trigMonitorDouble: "2연타",
-    trigMonitorLong: "길게",
-    menuLongHwNote: "안내: 전구 / 메뉴 버튼을 길게 누르면 리모컨 내부 LED 백라이트가 작동해 PC로 신호가 오지 않습니다. '2연타 (더블)' 슬롯을 이용해 보세요!",
-    menuLongSwitchBtn: "2연타 (더블)로 이동",
-    backLongHwNote: "안내: '뒤로가기 (길게 · Home)' 자체는 리모컨 펌웨어가 길게 누름으로 보내는 신호입니다. 일반 매핑은 '짧게 1회' 슬롯을 권장합니다.",
-    backLongSwitchBtn: "짧게 1회로 이동",
-    timingSettingsTitle: "다중 트리거 판정 시간 설정",
-    timingFastPathBadge: "단일 매핑 버튼: 0ms 무지연 통과",
-    lblDoublePressMs: "2연타 (더블프레스) 판정 시간",
-    hintDoublePressRange: "(기본 280ms · 150~600ms)",
-    lblLongPressMs: "길게 누르기 (롱프레스) 판정 시간",
-    hintLongPressRange: "(기본 450ms · 250~1500ms)",
-    btnResetTiming: "기본값 (280 / 450)",
-    btnSaveTiming: "판정 시간 저장",
-    toastTimingSavedFmt: (d, l) => `판정 시간을 저장했습니다 (2연타 ${d}ms · 길게 ${l}ms)`,
-    toastTimingInvalid: "판정 시간 범위를 확인하세요 (2연타 150~600ms, 길게 250~1500ms)",
-    metaDescPlaceholder: "왼쪽 리모컨 이미지에서 설정할 버튼을 선택하세요.",
-    keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 매핑은 일반 키보드의 같은 키에도 적용됩니다. (원본 유지 시 0%)",
-    keyboardSharedGotoWinUsb: "프로필 및 설정에서 WinUSB 격리 켜기 →",
-    keyboardIsolatedNote: "WinUSB 직결 격리 활성: 일반 키보드는 0% 영향을 받지 않습니다.",
-    mi02IsoTitle: "MI_02 키보드 단독 격리 (WinUSB)",
-    mi02IsoBadgeActive: "WinUSB 직결 활성",
-    mi02IsoBadgeHid: "HID 공용 모드",
-    mi02IsoBadgeDisconn: "MI_02 미연결",
-    btnMi02InstallWinUsb: "격리 켜기 (일반 키보드 0% 영향)",
-    btnMi02RestoreHid: "기본 HID로 복원",
-    btnMi02Working: "드라이버 전환 중...",
-    toastMi02UacCancelled: "관리자 권한(UAC) 승인을 취소했습니다.",
-    badgeWinUsbDirect: "WinUSB 직결",
-    kindPassthrough: "원본 유지",
-    kindShortcut: "키보드 단축키",
-    kindShortcutTitle: "키보드 단축키 (녹화: Ctrl+R)",
-    kindMouse: "마우스 동작",
-    kindMedia: "미디어 키",
-    kindLaunch: "프로그램/명령 실행",
-    kindBlock: "입력 차단 (무시)",
-    btnRevertOne: "이 버튼 원본 유지로 복구",
-    btnRevertOneTitle: "이 버튼 원본 유지로 복구 (Ctrl+Backspace)",
-    btnTestAction: "동작 테스트",
-    btnTestActionTitle: "현재 편집 중인 동작을 즉시 한 번 시험 실행합니다 (Ctrl+T / Ctrl+Enter)",
-    btnSaveAction: "저장 및 즉시 적용",
-    kbdHelpLabel: "단축키",
-    kbdHelpList: [
-      [["Ctrl+1", "Ctrl+2", "Ctrl+3"], "탭 이동"],
-      [["Ctrl+Tab"], "다음 탭 (Shift: 이전)"],
-      [["Ctrl+D"], "리모컨 버튼 감지"],
-      [["Ctrl+R"], "단축키 녹화"],
-      [["Ctrl+T"], "동작 테스트 (Ctrl+Enter)"],
-      [["Ctrl+S"], "저장 및 즉시 적용"],
-      [["Ctrl+Backspace"], "이 버튼 원본 유지로 복구"],
-      [["Ctrl+P"], "일시 정지 / 해제"],
-      [["Ctrl+K"], "모니터 로그 지우기"],
-      [["Esc"], "감지 · 녹화 취소"]
-    ],
-    btnSaveActionTitle: "단축키 Ctrl+S",
-    passthroughShort: "원본 유지",
-    blockShort: "입력 차단",
-    launchPrefix: "실행: ",
-    passthroughTitle: "원본 유지 (기본값)",
-    passthroughDescHtml: "이 버튼은 리모컨의 원래 하드웨어 입력을 수정하지 않고 그대로 Windows에 전달합니다.<br>일반 키보드/마우스와 동일하게 0ms 즉시 통과됩니다.",
-    blockTitle: "입력 차단 (무시)",
-    blockDescHtml: "리모컨에서 이 버튼을 눌렀을 때 입력을 삼켜 아무 동작도 실행되지 않게 합니다.<br>필요 시 '이 버튼 원본 유지로 복구'로 언제든 원래대로 되돌릴 수 있습니다.",
-    recTitleActive: "키보드 단축키 녹화 중... 원하는 키 조합을 누르세요 (Esc 취소)",
-    recTitleIdle: "실시간 키 조합 녹화",
-    recHintActive: "녹화 중에는 리매핑이 일시 중단됩니다.",
-    recHintIdle: "버튼을 누른 뒤 한/영·한자·문장부호 포함 원하는 단축키를 직접 누르면 자동 입력됩니다.",
-    recBtnStop: "녹화 중지",
-    recBtnStopTitle: "녹화 중지 (Esc 취소)",
-    recBtnStart: "단축키 녹화",
-    recBtnStartTitle: "단축키 녹화 (Ctrl+R)",
-    lblModifiers: "보조키",
-    lblMainKey: "주 키 (수동 선택)",
-    placeholderCustomKey: "직접 입력 (예: F15, A, VK_0x7C)",
-    lblMouseAction: "마우스 동작",
-    lblMediaKey: "미디어 키",
-    lblLaunchPath: "실행 경로",
-    placeholderLaunchPath: "예: C:\\Windows\\notepad.exe 또는 wt.exe",
-    lblLaunchArgs: "인자 (선택)",
-    placeholderLaunchArgs: "예: --incognito",
-    lblQuickPresets: "빠른 예시",
-    presetNotepad: "메모장",
-    presetCalc: "계산기",
-    presetTaskmgr: "작업 관리자",
-    profileMgmtTitle: "프로필 관리",
-    profileActivePill: "활성",
-    profileSwitchBtn: "전환",
-    profileCloneBtn: "복제",
-    profileCloneTitle: "이 프로필의 모든 매핑을 복제해 새 프로필로 추가",
-    profileDeleteBtn: "삭제",
-    newProfilePlaceholder: "새 프로필 이름 (예: 유튜브, OTT)",
-    addProfileBtn: "프로필 추가",
-    profileSourceLabel: "복사 원본",
-    profileSourceTitle: "새 프로필에 복사할 원본 프로필",
-    profileSourceEmptyOpt: "빈 프로필 (원본 유지)",
-    profileSourceOptionFmt: (name, n) => `${name} (${n}개)`,
-    renameProfilePlaceholder: "선택/현재 프로필 새 이름",
-    renameProfileBtn: "이름 변경",
-    duplicateProfileBtn: "복제",
-    duplicateSuffix: " 복사본",
-    exportImportTitle: "설정 내보내기 / 가져오기 (JSON)",
-    exportJsonBtn: "JSON 파일 내보내기",
-    importJsonBtn: "JSON 파일 가져오기",
-    configPathFmt: (p) => `저장 위치: ${p} (저장 즉시 엔진에 핫리로드됩니다)`,
-    inMemoryPath: "(메모리 모드)",
-    targetDevicesTitle: "대상 장치 VID/PID 목록",
-    targetDevicesHintHtml: 'USB(<span class="mono">vid_1915&amp;pid_1025</span>) 및 BLE(<span class="mono">vid&amp;01620a_pid&amp;0407</span> 등 prefix 포함 시 하위 16비트 자동 추출) 형식을 모두 지원합니다.',
-    defaultPill: "기본",
-    newVidPidPlaceholder: "VID:PID (예: 1915:1025)",
-    newVidLabelPlaceholder: "별칭 (예: G10S Pro BLE)",
-    addTargetBtn: "장치 추가",
-    defaultCustomLabel: "사용자 지정 장치",
-    notesTitle: "기타 안내",
-    notesBodyHtml: "• 관리자 권한으로 실행 중인 앱(예: 작업 관리자, 일부 게임)은 Windows UIPI 정책에 의해 일반 권한 앱의 키 주입이 제한될 수 있습니다.<br>• 일시 정지 중에는 모든 입력이 리매핑 없이 100% 원본 통과됩니다.",
-    devicesStatusTitle: "연결된 입력 장치 현황",
-    onlyTargetDevs: "대상 장치만 보기",
-    refreshBtn: "새로고침",
-    thDevStatus: "상태",
-    thDevTransport: "전송",
-    thDevType: "유형",
-    thDevVidPid: "VID:PID",
-    thDevInterface: "인터페이스",
-    thDevUsage: "Usage",
-    thDevPath: "디바이스 경로",
-    noDevicesMsg: "표시할 장치가 없습니다.",
-    badgeMatch: "일치",
-    badgeTarget: "대상",
-    badgeOther: "기타",
-    eventLogTitle: "실시간 HID / 입력 이벤트 로그",
-    autoScrollEvents: "최신 상단 표시",
-    clearEventsBtn: "로그 지우기",
-    clearEventsTitle: "로그 지우기 (Ctrl+K)",
-    thEvTime: "시각",
-    thEvChannel: "채널",
-    thEvRaw: "Raw / VK",
-    thEvButton: "버튼",
-    thEvTarget: "대상 여부",
-    thEvAction: "적용된 액션",
-    noEventsMsg: "표시할 이벤트가 없습니다.",
-    toastReqFailFmt: (s) => `요청 실패 (${s})`,
-    toastRecCancelled: "단축키 녹화를 취소했습니다",
-    toastRecDoneFmt: (s) => `녹화 완료: ${s}`,
-    toastProfileSwitched: "프로필을 전환했습니다",
-    toastProfileSwitchedNameFmt: (n) => `프로필 전환: ${n}`,
-    toastProfileDeleted: "프로필을 삭제했습니다",
-    toastTargetRemoved: "대상 장치를 제거했습니다",
-    toastDetectedFmt: (lbl) => `감지됨: ${lbl}`,
-    toastSaved: "저장 및 즉시 적용했습니다",
-    toastTestExecuted: "테스트 실행됨",
-    toastRevertedOne: "원본 유지로 복구했습니다",
-    toastResetAll: "현재 프로필의 모든 버튼을 원본 유지로 복구했습니다",
-    toastLearnStarted: "리모컨 버튼을 누르면 자동으로 선택됩니다 (Esc / Ctrl+D로 종료)",
-    toastLearnCancelled: "리모컨 버튼 감지를 종료했습니다.",
-    toastPaused: "리매핑 일시 정지 (100% 원본 통과)",
-    toastResumed: "리매핑 재개됨",
-    toastAutostartOn: "Windows 시작 시 자동 실행 등록됨",
-    toastAutostartOff: "자동 실행 해제됨",
-    toastEnterProfileName: "프로필 이름을 입력하세요",
-    toastDuplicateProfile: "이미 있는 프로필 이름입니다",
-    toastProfileAddedFmt: (n) => `새 프로필 추가: ${n}`,
-    toastProfileClonedFromFmt: (src, dst) => `${src} → ${dst} 복사 추가됨`,
-    toastEnterNewName: "새 이름을 입력하세요",
-    toastProfileRenamed: "프로필 이름 변경 완료",
-    toastProfileDuplicatedFmt: (n) => `프로필 복제: ${n}`,
-    toastExported: "JSON 설정을 내보냈습니다",
-    toastImported: "설정을 가져와 즉시 적용했습니다",
-    toastImportFailedFmt: (m) => `가져오기 실패: ${m}`,
-    toastEnterVidPid: "VID:PID를 입력하세요 (예: 1915:1025)",
-    toastTargetAdded: "대상 장치 추가됨",
-    toastInitFailFmt: (m) => `초기 로드 실패: ${m}`,
-    toastLangSwitched: "언어를 한국어로 전환했습니다",
-    ctxCopyTriggerFmt: (trigLbl) => `현재 탭(${trigLbl}) 복사`,
-    ctxCopyAll: "버튼 전체 설정 복사",
-    ctxPaste: "복사한 설정 붙여넣기",
-    ctxPasteTagAll: "전체",
-    ctxResetTrigger: "현재 탭 초기화 (원본 유지)",
-    ctxResetAll: "이 버튼 전체 초기화",
-    toastCtxCopiedTrigFmt: (btn, trig, act) => `복사됨: ${btn} [${trig}] (${act})`,
-    toastCtxCopiedAllFmt: (btn, n) => `복사됨: ${btn} 전체 설정 (${n}개)`,
-    toastCtxPastedTrigFmt: (btn, trig) => `붙여넣기 적용됨: ${btn} [${trig}]`,
-    toastCtxPastedAllFmt: (btn) => `버튼 전체 설정 붙여넣기 완료: ${btn}`,
-    toastCtxPastedSkipLongFmt: (btn) => `붙여넣기 완료: ${btn} (길게 누르기 미지원 버튼이므로 1회·2연타만 적용)`,
-    toastCtxResetTrigFmt: (btn, trig) => `${btn} [${trig}] 원본 유지로 초기화됨`,
-    toastCtxResetAllFmt: (btn) => `${btn} 전체 매핑 초기화됨 (원본 유지)`
-  },
-  en: {
-    pageTitle: "G10S Remapper — Remote Button Remapper",
-    brandSub: "Driverless G10S Pro BT · 100% Passthrough",
-    checkingDevices: "Checking devices...",
-    connectedFmt: (n) => `Adapter Connected (${n} interfaces)`,
-    noTargetDevice: "No Target Device",
-    mappingCountFmt: (n) => n === 1 ? "1 Mapping" : `${n} Mappings`,
-    profileOptionFmt: (name) => `Profile: ${name}`,
-    profileSelectTitle: "Active Profile",
-    pauseBtn: "Pause",
-    pauseBtnTitle: "Pause Remapping (Ctrl+P)",
-    resumeBtn: "Resume",
-    resumeBtnTitle: "Resume Remapping (Ctrl+P)",
-    autostartLabel: "Start with Windows",
-    tabRemap: "Button Remapping",
-    tabRemapTitle: "Button Remapping (Ctrl+1 · Ctrl+Tab)",
-    tabProfiles: "Profiles & Settings",
-    tabProfilesTitle: "Profiles & Settings (Ctrl+2 · Ctrl+Tab)",
-    tabMonitor: "Live Input Monitor",
-    tabMonitorTitle: "Live Input Monitor (Ctrl+3 · Ctrl+Tab)",
-    remotePanelTitle: "G10S Pro BT Layout",
-    learnBtnIdle: "Detect Button",
-    learnBtnActive: "Listening...",
-    learnBtnTitle: "Turn on and press any remote button to select it automatically (Ctrl+D)",
-    learnBtnActiveTitle: "Listening — click or press Ctrl+D / Esc to cancel",
-    resetAllBtn: "Reset All",
-    resetAllTitle: "Clear all mappings in the active profile and revert to passthrough",
-    remotePassthroughHint: "<strong>Passthrough</strong> default · Click to edit · Right-click copy/reset",
-    variantSectionTitle: "Long-Press & Gyro ON Mode Buttons",
-    activeMappingsTitle: "Active Mappings Summary",
-    activeMappingsCountFmt: (n) => n === 1 ? "1 active" : `${n} active`,
-    activeMappingsEmpty: "No active remappings — all buttons pass through 100% untouched.",
-    unsupportedSectionTitle: "Hardware-Unsupported Buttons",
-    unsupportedCountFmt: (n) => `${n}`,
-    unsupportedToastFmt: (lbl, reason) => `${lbl}: ${reason}`,
-    editorTitle: "Button Action Editor",
-    editorDirty: "Unsaved Changes",
-    editorCurrentFmt: (trigLbl, s) => `Active [${trigLbl}]: ${s}`,
-    trigSingle: "Single Press",
-    trigDouble: "Double Press",
-    trigLong: "Long Press",
-    trigSingleTitle: "Action triggered on a single press",
-    trigDoubleTitle: "Action triggered on a quick double press",
-    trigLongTitle: "Action triggered when held past long-press threshold",
-    trigDoubleShort: "2×",
-    trigLongShort: "Long",
-    trigMonitorSingle: "Single",
-    trigMonitorDouble: "Double",
-    trigMonitorLong: "Long",
-    menuLongHwNote: "Note: Holding Light / Menu toggles the remote's internal LED backlight and sends no PC HID signal. Use 'Double Press' instead!",
-    menuLongSwitchBtn: "Switch to Double Press",
-    backLongHwNote: "Note: 'Back (Long · Home)' is already emitted as a hardware long-press signal by the remote. 'Single Press' is recommended here.",
-    backLongSwitchBtn: "Switch to Single Press",
-    timingSettingsTitle: "Multi-Trigger Timing Settings",
-    timingFastPathBadge: "Single-only buttons: 0ms fast-path",
-    lblDoublePressMs: "Double-Press Window",
-    hintDoublePressRange: "(Default 280ms · 150–600ms)",
-    lblLongPressMs: "Software Long-Press Threshold",
-    hintLongPressRange: "(Default 450ms · 250–1500ms)",
-    btnResetTiming: "Defaults (280 / 450)",
-    btnSaveTiming: "Save Timing",
-    toastTimingSavedFmt: (d, l) => `Saved timing (Double ${d}ms · Long ${l}ms)`,
-    toastTimingInvalid: "Check timing bounds (Double 150–600ms, Long 250–1500ms)",
-    metaDescPlaceholder: "Select a button on the remote layout on the left to configure its action.",
-    keyboardSharedNote: "Note: Mapped Keyboard (MI_02) keys also apply to your main keyboard (0% when Passthrough).",
-    keyboardSharedGotoWinUsb: "Enable WinUSB isolation in Profiles & Settings →",
-    keyboardIsolatedNote: "WinUSB Direct Isolation Active: Your main keyboard has 0% impact.",
-    mi02IsoTitle: "MI_02 Keyboard Isolation (WinUSB)",
-    mi02IsoBadgeActive: "Direct WinUSB Active",
-    mi02IsoBadgeHid: "Shared HID Mode",
-    mi02IsoBadgeDisconn: "MI_02 Disconnected",
-    btnMi02InstallWinUsb: "Enable Isolation (0% Main Kbd)",
-    btnMi02RestoreHid: "Restore Default HID",
-    btnMi02Working: "Switching Driver...",
-    toastMi02UacCancelled: "Administrator UAC prompt was cancelled.",
-    badgeWinUsbDirect: "Direct WinUSB",
-    kindPassthrough: "Passthrough",
-    kindShortcut: "Key Shortcut",
-    kindShortcutTitle: "Key Shortcut (Record: Ctrl+R)",
-    kindMouse: "Mouse Action",
-    kindMedia: "Media Key",
-    kindLaunch: "Launch App",
-    kindBlock: "Block (Ignore)",
-    btnRevertOne: "Revert to Passthrough",
-    btnRevertOneTitle: "Revert this button to Passthrough (Ctrl+Backspace)",
-    btnTestAction: "Test Action",
-    btnTestActionTitle: "Execute the current draft action once for testing (Ctrl+T / Ctrl+Enter)",
-    btnSaveAction: "Save & Apply",
-    kbdHelpLabel: "Shortcuts",
-    kbdHelpList: [
-      [["Ctrl+1", "Ctrl+2", "Ctrl+3"], "Switch tab"],
-      [["Ctrl+Tab"], "Next tab (Shift: previous)"],
-      [["Ctrl+D"], "Detect remote button"],
-      [["Ctrl+R"], "Record shortcut"],
-      [["Ctrl+T"], "Test action (Ctrl+Enter)"],
-      [["Ctrl+S"], "Save & apply"],
-      [["Ctrl+Backspace"], "Revert button to Passthrough"],
-      [["Ctrl+P"], "Pause / resume"],
-      [["Ctrl+K"], "Clear monitor log"],
-      [["Esc"], "Cancel detect / recording"]
-    ],
-    btnSaveActionTitle: "Shortcut: Ctrl+S",
-    passthroughShort: "Passthrough",
-    blockShort: "Blocked",
-    launchPrefix: "Launch: ",
-    passthroughTitle: "Passthrough (Default)",
-    passthroughDescHtml: "Passes the remote's native hardware input directly to Windows without modification.<br>Zero-latency 0ms bypass identical to a standard keyboard or mouse.",
-    blockTitle: "Block Input (Ignore)",
-    blockDescHtml: "Swallows this button press so nothing happens.<br>You can restore native behavior anytime via Revert to Passthrough.",
-    recTitleActive: "Recording keyboard shortcut... Press desired keys (Esc to cancel)",
-    recTitleIdle: "Live Shortcut Recorder",
-    recHintActive: "Remapping is temporarily paused while recording.",
-    recHintIdle: "Click Record and press any key combo (incl. Hangul/Hanja & symbols).",
-    recBtnStop: "Stop Recording",
-    recBtnStopTitle: "Stop Recording (Esc to cancel)",
-    recBtnStart: "Record Shortcut",
-    recBtnStartTitle: "Record Shortcut (Ctrl+R)",
-    lblModifiers: "Modifiers",
-    lblMainKey: "Main Key (Manual)",
-    placeholderCustomKey: "Custom key (e.g. F15, A, VK_0x7C)",
-    lblMouseAction: "Mouse Action",
-    lblMediaKey: "Media Key",
-    lblLaunchPath: "Program Path",
-    placeholderLaunchPath: "e.g. C:\\Windows\\notepad.exe or wt.exe",
-    lblLaunchArgs: "Arguments (Optional)",
-    placeholderLaunchArgs: "e.g. --incognito",
-    lblQuickPresets: "Quick Presets",
-    presetNotepad: "Notepad",
-    presetCalc: "Calculator",
-    presetTaskmgr: "Task Manager",
-    profileMgmtTitle: "Profile Management",
-    profileActivePill: "Active",
-    profileSwitchBtn: "Switch",
-    profileCloneBtn: "Copy",
-    profileCloneTitle: "Clone all mappings from this profile into a new profile",
-    profileDeleteBtn: "Delete",
-    newProfilePlaceholder: "New profile name (e.g. YouTube, HTPC)",
-    addProfileBtn: "Add Profile",
-    profileSourceLabel: "Copy from",
-    profileSourceTitle: "Source profile to copy mappings from",
-    profileSourceEmptyOpt: "Empty Profile (Passthrough)",
-    profileSourceOptionFmt: (name, n) => `${name} (${n})`,
-    renameProfilePlaceholder: "New name for active profile",
-    renameProfileBtn: "Rename",
-    duplicateProfileBtn: "Duplicate",
-    duplicateSuffix: " Copy",
-    exportImportTitle: "Export / Import Settings (JSON)",
-    exportJsonBtn: "Export JSON File",
-    importJsonBtn: "Import JSON File",
-    configPathFmt: (p) => `Config file: ${p} (Hot-reloads immediately on save)`,
-    inMemoryPath: "(In-memory mode)",
-    targetDevicesTitle: "Target Device VID/PID List",
-    targetDevicesHintHtml: 'Supports both USB (<span class="mono">vid_1915&amp;pid_1025</span>) and BLE (<span class="mono">vid&amp;01620a_pid&amp;0407</span> — extracts lower 16-bit hex automatically).',
-    defaultPill: "Default",
-    newVidPidPlaceholder: "VID:PID (e.g. 1915:1025)",
-    newVidLabelPlaceholder: "Label (e.g. G10S Pro BLE)",
-    addTargetBtn: "Add Device",
-    defaultCustomLabel: "Custom Device",
-    notesTitle: "Notes",
-    notesBodyHtml: "• Elevated windows (e.g. Task Manager, some games) may ignore keystrokes injected by a non-elevated process due to Windows UIPI.<br>• While paused, 100% of remote inputs pass through untouched.",
-    devicesStatusTitle: "Connected Raw Input Devices",
-    onlyTargetDevs: "Target devices only",
-    refreshBtn: "Refresh",
-    thDevStatus: "Status",
-    thDevTransport: "Transport",
-    thDevType: "Type",
-    thDevVidPid: "VID:PID",
-    thDevInterface: "Interface",
-    thDevUsage: "Usage",
-    thDevPath: "Device Path",
-    noDevicesMsg: "No matching devices to display.",
-    badgeMatch: "Match",
-    badgeTarget: "Target",
-    badgeOther: "Other",
-    eventLogTitle: "Live HID / Raw Input Event Log",
-    autoScrollEvents: "Newest on top",
-    clearEventsBtn: "Clear Log",
-    clearEventsTitle: "Clear event log (Ctrl+K)",
-    thEvTime: "Timestamp",
-    thEvChannel: "Channel",
-    thEvRaw: "Raw / VK",
-    thEvButton: "Button",
-    thEvTarget: "Target",
-    thEvAction: "Applied Action",
-    noEventsMsg: "No events captured yet.",
-    toastReqFailFmt: (s) => `Request failed (${s})`,
-    toastRecCancelled: "Shortcut recording cancelled",
-    toastRecDoneFmt: (s) => `Recorded: ${s}`,
-    toastProfileSwitched: "Switched profile",
-    toastProfileSwitchedNameFmt: (n) => `Profile switched: ${n}`,
-    toastProfileDeleted: "Deleted profile",
-    toastTargetRemoved: "Removed target device",
-    toastDetectedFmt: (lbl) => `Detected: ${lbl}`,
-    toastSaved: "Saved and applied immediately",
-    toastTestExecuted: "Test action executed",
-    toastRevertedOne: "Reverted button to Passthrough",
-    toastResetAll: "Reset all buttons in active profile to Passthrough",
-    toastLearnStarted: "Press any remote button to select it (Esc / Ctrl+D to cancel)",
-    toastLearnCancelled: "Button detection cancelled.",
-    toastPaused: "Remapping paused (100% passthrough)",
-    toastResumed: "Remapping resumed",
-    toastAutostartOn: "Enabled Start with Windows",
-    toastAutostartOff: "Disabled Start with Windows",
-    toastEnterProfileName: "Please enter a profile name",
-    toastDuplicateProfile: "Profile name already exists",
-    toastProfileAddedFmt: (n) => `Added profile: ${n}`,
-    toastProfileClonedFromFmt: (src, dst) => `Created ${dst} copied from ${src}`,
-    toastEnterNewName: "Please enter a new name",
-    toastProfileRenamed: "Renamed profile",
-    toastProfileDuplicatedFmt: (n) => `Duplicated profile: ${n}`,
-    toastExported: "Exported config JSON",
-    toastImported: "Imported config and applied immediately",
-    toastImportFailedFmt: (m) => `Import failed: ${m}`,
-    toastEnterVidPid: "Please enter VID:PID (e.g. 1915:1025)",
-    toastTargetAdded: "Added target device",
-    toastInitFailFmt: (m) => `Initial load failed: ${m}`,
-    toastLangSwitched: "Switched language to English",
-    ctxCopyTriggerFmt: (trigLbl) => `Copy ${trigLbl}`,
-    ctxCopyAll: "Copy All Triggers",
-    ctxPaste: "Paste Settings",
-    ctxPasteTagAll: "All",
-    ctxResetTrigger: "Reset Current Trigger",
-    ctxResetAll: "Reset All on Button",
-    toastCtxCopiedTrigFmt: (btn, trig, act) => `Copied: ${btn} [${trig}] (${act})`,
-    toastCtxCopiedAllFmt: (btn, n) => `Copied all triggers from ${btn} (${n})`,
-    toastCtxPastedTrigFmt: (btn, trig) => `Pasted to ${btn} [${trig}]`,
-    toastCtxPastedAllFmt: (btn) => `Pasted all triggers to ${btn}`,
-    toastCtxPastedSkipLongFmt: (btn) => `Pasted to ${btn} (Long Press skipped — unsupported on this button)`,
-    toastCtxResetTrigFmt: (btn, trig) => `Reset ${btn} [${trig}] to Passthrough`,
-    toastCtxResetAllFmt: (btn) => `Reset all triggers on ${btn} to Passthrough`
-  }
-};
-
-let currentLang = "ko";
+let currentLang = INITIAL_LANG || "ko";
 let appStatus = null;
 let config = null;
 let buttonsMeta = [];
@@ -2505,58 +2160,146 @@ let initialWindowFitDone = false;
 let selectedCloneSource = "";
 let profileMutationBusy = false;
 let mi02OpBusy = false;
+let langSwitchBusy = false;
 let buttonClipboard = null;
 let ctxMenuBtnKey = null;
 const recentEvents = [];
 
-function t() {
-  return I18N[currentLang] || I18N.ko;
+function activeLocale() {
+  return localeCache[currentLang] || EN_LOCALE;
+}
+
+function L(key) {
+  const cur = activeLocale();
+  const val = cur && cur[key];
+  if (typeof val === "string" && val.length > 0) return val;
+  const fb = EN_LOCALE && EN_LOCALE[key];
+  return typeof fb === "string" ? fb : "";
+}
+
+function LN(section, key) {
+  const cur = activeLocale();
+  const sec = cur && cur[section];
+  const val = sec && sec[key];
+  if (typeof val === "string" && val.length > 0) return val;
+  const fb = EN_LOCALE && EN_LOCALE[section] && EN_LOCALE[section][key];
+  return typeof fb === "string" ? fb : "";
+}
+
+function fmt(key, vars) {
+  let out = L(key);
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      out = out.split("{" + k + "}").join(String(v ?? ""));
+    }
+  }
+  return out;
+}
+
+function findSupportedLangMeta(code) {
+  const list = (appStatus && Array.isArray(appStatus.supported_languages) && appStatus.supported_languages.length > 0)
+    ? appStatus.supported_languages
+    : (Array.isArray(SUPPORTED_LANGS) ? SUPPORTED_LANGS : []);
+  return list.find(l => l.code === code) || list[0] || { code: "ko", native_name: "한국어", english_name: "Korean", badge: "KO", dir: "ltr" };
+}
+
+function getSupportedLangList() {
+  if (appStatus && Array.isArray(appStatus.supported_languages) && appStatus.supported_languages.length > 0) {
+    return appStatus.supported_languages;
+  }
+  return Array.isArray(SUPPORTED_LANGS) ? SUPPORTED_LANGS : [];
+}
+
+async function ensureLocaleLoaded(langCode) {
+  const target = langCode || "ko";
+  if (localeCache[target]) {
+    return { code: target, locale: localeCache[target] };
+  }
+  const res = await api("GET", "/api/locale?lang=" + encodeURIComponent(target));
+  const canonical = res.language || target;
+  if (res.locale) {
+    localeCache[canonical] = res.locale;
+    localeCache[target] = res.locale;
+  }
+  return { code: canonical, locale: localeCache[canonical] || EN_LOCALE };
 }
 
 function localizeProfileName(name) {
-  if (currentLang === "en" && name === "기본") return "Default";
+  if (name === "기본") return L("defaultProfileName") || name;
   return name;
 }
 
 function localizeDeviceLabel(label) {
   const raw = String(label ?? "");
-  if (currentLang === "en") {
-    if (raw.trim() === "사용자 지정 장치") return "Custom Device";
-    return raw.replace(/2\.4G\s*어댑터/g, "2.4G Adapter");
+  const trimmed = raw.trim();
+  if (trimmed === "사용자 지정 장치" || trimmed === "Custom Device") {
+    return L("defaultCustomLabel") || raw;
   }
-  if (raw.trim() === "Custom Device") return "사용자 지정 장치";
-  return raw.replace(/2\.4G\s*Adapter/gi, "2.4G 어댑터");
+  const adapterLbl = L("adapter24gLabel");
+  if (!adapterLbl) return raw;
+  return raw
+    .replace(/2\.4G\s*어댑터/g, adapterLbl)
+    .replace(/2\.4G\s*Adapter/gi, adapterLbl);
 }
 
 function getButtonLabel(meta) {
   if (!meta) return "-";
-  return currentLang === "en" ? (meta.label_en || meta.label) : meta.label;
+  const locBtn = activeLocale()?.buttons?.[meta.key];
+  const enBtn = EN_LOCALE?.buttons?.[meta.key];
+  return (locBtn && locBtn.label) || (enBtn && enBtn.label) || meta.label || "-";
 }
 
 function getButtonChannel(meta) {
   if (!meta) return "-";
-  return currentLang === "en" ? (meta.channel_en || meta.channel) : meta.channel;
+  return translateEventChannel(meta.channel || meta.channel_en || "-");
 }
 
 function getButtonDesc(meta) {
   if (!meta) return "";
-  return currentLang === "en" ? (meta.description_en || meta.description) : meta.description;
+  const locBtn = activeLocale()?.buttons?.[meta.key];
+  const enBtn = EN_LOCALE?.buttons?.[meta.key];
+  return (locBtn && locBtn.description) || (enBtn && enBtn.description) || meta.description || "";
+}
+
+function getUnsupportedLabel(u) {
+  if (!u) return "";
+  const locU = activeLocale()?.unsupportedButtons?.[u.key];
+  const enU = EN_LOCALE?.unsupportedButtons?.[u.key];
+  return (locU && locU.label) || (enU && enU.label) || u.label || u.key;
+}
+
+function getUnsupportedReason(u) {
+  if (!u) return "";
+  const locU = activeLocale()?.unsupportedButtons?.[u.key];
+  const enU = EN_LOCALE?.unsupportedButtons?.[u.key];
+  return (locU && locU.reason) || (enU && enU.reason) || u.reason || "";
 }
 
 function translateEventChannel(ch) {
-  if (currentLang !== "en") return ch;
   const map = {
-    "Consumer (미번역)": "Consumer (Raw HID)",
-    "Consumer (VK 번역)": "Consumer (VK)",
-    "Consumer (VK)": "Consumer (VK)",
-    "GUI 테스트": "GUI Test"
+    "Consumer (미번역)": "consumer_raw",
+    "Consumer (Raw HID)": "consumer_raw",
+    "Consumer": "consumer_raw",
+    "Consumer (VK 번역)": "consumer_vk",
+    "Consumer (VK Translated)": "consumer_vk",
+    "Consumer (VK)": "consumer_vk",
+    "Keyboard (MI_02)": "keyboard",
+    "Keyboard": "keyboard",
+    "Mouse (MI_03&COL01)": "mouse",
+    "Mouse": "mouse",
+    "WinUSB (MI_02)": "winusb_mi02",
+    "GUI 테스트": "gui_test",
+    "GUI Test": "gui_test",
+    "Hook": "hook"
   };
-  return map[ch] || ch;
+  const key = map[ch];
+  return key ? (LN("channels", key) || ch) : ch;
 }
 
 function translateRawCode(raw) {
-  if (currentLang !== "en" || !raw) return raw;
-  return String(raw).replace("(미등록 키)", "(Unmapped Key)");
+  if (!raw) return raw;
+  const suffix = LN("monitorEvents", "unmappedKeySuffix");
+  return suffix ? String(raw).replace("(미등록 키)", suffix) : raw;
 }
 
 function translateEventAction(actStr) {
@@ -2564,10 +2307,10 @@ function translateEventAction(actStr) {
   let raw = String(actStr);
   let testPrefix = "";
   if (raw.startsWith("[테스트] ")) {
-    testPrefix = currentLang === "en" ? "[Test] " : "[테스트] ";
+    testPrefix = LN("monitorEvents", "testPrefix");
     raw = raw.slice(6);
   } else if (raw.startsWith("[테스트 오류] ")) {
-    testPrefix = currentLang === "en" ? "[Test Error] " : "[테스트 오류] ";
+    testPrefix = LN("monitorEvents", "testErrorPrefix");
     raw = raw.slice(9);
   }
   for (const tag of ["[1회] ", "[2연타] ", "[길게] ", "[Single] ", "[Double] ", "[Long] "]) {
@@ -2576,38 +2319,39 @@ function translateEventAction(actStr) {
       break;
     }
   }
-  if (currentLang !== "en") return testPrefix + raw;
-  if (raw.startsWith("단축키: ")) return testPrefix + "Shortcut: " + raw.slice(5);
-  if (raw.startsWith("실행: ")) return testPrefix + "Launch: " + raw.slice(4);
-  if (raw.startsWith("실행 오류: ")) return testPrefix + "Launch Error: " + raw.slice(7);
-  if (raw.startsWith("재전송 오류: ")) return testPrefix + "Replay Error: " + raw.slice(8);
+  if (raw.startsWith("단축키: ")) return testPrefix + LN("monitorEvents", "shortcutPrefix") + raw.slice(5);
+  if (raw.startsWith("실행: ")) return testPrefix + LN("monitorEvents", "launchPrefix") + raw.slice(4);
+  if (raw.startsWith("실행 오류: ")) return testPrefix + LN("monitorEvents", "launchErrorPrefix") + raw.slice(7);
+  if (raw.startsWith("재전송 오류: ")) return testPrefix + LN("monitorEvents", "replayErrorPrefix") + raw.slice(8);
+
   const exactMap = {
-    "원본 유지": "Passthrough",
-    "원본 유지 (재전송)": "Passthrough (Replayed)",
-    "입력 차단 (무시)": "Block Input (Ignore)",
-    "버튼 감지됨": "Button Detected",
-    "일시 정지 (원본 통과)": "Paused (Passthrough)",
-    "일시 정지 (무시)": "Paused (Ignored)",
-    "단축키 녹화 중 (무시)": "Recording Shortcut (Ignored)",
-    "단축키 녹화 중 (원본 통과)": "Recording Shortcut (Passthrough)",
-    "상관 타임아웃 (원본 통과)": "Correlation Timeout (Passthrough)",
-    "훅 설치 실패": "Hook Install Failed",
-    "마우스 좌클릭": "Left Click",
-    "마우스 우클릭": "Right Click",
-    "마우스 중클릭": "Middle Click",
-    "마우스 뒤로 (X1)": "Back (XButton1)",
-    "마우스 앞으로 (X2)": "Forward (XButton2)",
-    "마우스 휠 위": "Scroll Wheel Up",
-    "마우스 휠 아래": "Scroll Wheel Down",
-    "미디어 재생/일시정지": "Play / Pause",
-    "이전 트랙": "Previous Track",
-    "다음 트랙": "Next Track",
-    "미디어 정지": "Stop",
-    "볼륨 +": "Volume +",
-    "볼륨 -": "Volume -",
-    "음소거": "Mute"
+    "원본 유지": () => LN("monitorEvents", "passthrough"),
+    "원본 유지 (재전송)": () => LN("monitorEvents", "passthroughReplayed"),
+    "입력 차단 (무시)": () => LN("monitorEvents", "block"),
+    "버튼 감지됨": () => LN("monitorEvents", "detected"),
+    "일시 정지 (원본 통과)": () => LN("monitorEvents", "pausedPassthrough"),
+    "일시 정지 (무시)": () => LN("monitorEvents", "pausedIgnored"),
+    "단축키 녹화 중 (무시)": () => LN("monitorEvents", "recordingIgnored"),
+    "단축키 녹화 중 (원본 통과)": () => LN("monitorEvents", "recordingPassthrough"),
+    "상관 타임아웃 (원본 통과)": () => LN("monitorEvents", "corrTimeout"),
+    "훅 설치 실패": () => LN("monitorEvents", "hookInstallFailed"),
+    "마우스 좌클릭": () => LN("mouseActions", "left_click"),
+    "마우스 우클릭": () => LN("mouseActions", "right_click"),
+    "마우스 중클릭": () => LN("mouseActions", "middle_click"),
+    "마우스 뒤로 (X1)": () => LN("mouseActions", "xbutton1"),
+    "마우스 앞으로 (X2)": () => LN("mouseActions", "xbutton2"),
+    "마우스 휠 위": () => LN("mouseActions", "wheel_up"),
+    "마우스 휠 아래": () => LN("mouseActions", "wheel_down"),
+    "미디어 재생/일시정지": () => LN("mediaActions", "play_pause"),
+    "이전 트랙": () => LN("mediaActions", "prev_track"),
+    "다음 트랙": () => LN("mediaActions", "next_track"),
+    "미디어 정지": () => LN("mediaActions", "stop"),
+    "볼륨 +": () => LN("mediaActions", "volume_up"),
+    "볼륨 -": () => LN("mediaActions", "volume_down"),
+    "음소거": () => LN("mediaActions", "mute")
   };
-  return testPrefix + (exactMap[raw] || raw);
+  const resolver = exactMap[raw];
+  return testPrefix + (resolver ? (resolver() || raw) : raw);
 }
 
 function detectEventTrigger(ev) {
@@ -2622,169 +2366,286 @@ function detectEventTrigger(ev) {
 }
 
 function triggerLabelForMonitor(trig) {
-  const s = t();
-  if (trig === "double") return s.trigMonitorDouble;
-  if (trig === "long") return s.trigMonitorLong;
-  return s.trigMonitorSingle;
+  if (trig === "double") return L("trigMonitorDouble");
+  if (trig === "long") return L("trigMonitorLong");
+  return L("trigMonitorSingle");
+}
+
+function isLangDropdownOpen() {
+  const menu = document.getElementById("langDropdownMenu");
+  return !!(menu && !menu.hidden);
+}
+
+function getLangMenuOptions() {
+  return Array.from(document.querySelectorAll("#langMenuList .lang-option"));
+}
+
+function renderLangDropdown() {
+  const triggerBtn = document.getElementById("btnLangDropdown");
+  const triggerLabel = document.getElementById("langTriggerLabel");
+  const headerEl = document.getElementById("langMenuHeader");
+  const listEl = document.getElementById("langMenuList");
+  const curMeta = findSupportedLangMeta(currentLang);
+
+  if (triggerBtn) {
+    triggerBtn.title = L("langDropdownTitle");
+    triggerBtn.setAttribute("aria-label", L("langDropdownAria"));
+  }
+  if (triggerLabel) {
+    triggerLabel.textContent = curMeta.native_name;
+  }
+  if (headerEl) {
+    headerEl.textContent = L("langMenuHeader");
+  }
+  if (!listEl) return;
+
+  const langs = getSupportedLangList();
+  listEl.innerHTML = "";
+  for (const meta of langs) {
+    const selected = meta.code === currentLang;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "lang-option";
+    btn.setAttribute("role", "option");
+    btn.setAttribute("data-lang", meta.code);
+    btn.setAttribute("aria-selected", selected ? "true" : "false");
+    btn.innerHTML =
+      `<span class="lang-code-badge">${escapeHtml(meta.badge)}</span>` +
+      `<span class="lang-names">` +
+        `<span class="lang-native">${escapeHtml(meta.native_name)}</span>` +
+        `<span class="lang-en">${escapeHtml(meta.english_name)}</span>` +
+      `</span>` +
+      `<svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"></path></svg>`;
+    btn.onclick = async () => {
+      closeLangDropdown(false);
+      await switchLanguage(meta.code);
+    };
+    listEl.appendChild(btn);
+  }
+}
+
+function openLangDropdown(focusSelected) {
+  if (learnMode || recordingShortcut) return;
+  closeBtnContextMenu();
+  renderLangDropdown();
+  const trigger = document.getElementById("btnLangDropdown");
+  const menu = document.getElementById("langDropdownMenu");
+  if (!trigger || !menu) return;
+  menu.hidden = false;
+  trigger.setAttribute("aria-expanded", "true");
+  if (focusSelected) {
+    const opts = getLangMenuOptions();
+    const sel = opts.find(o => o.getAttribute("aria-selected") === "true") || opts[0];
+    if (sel) {
+      sel.focus();
+      sel.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
+function closeLangDropdown(restoreFocus) {
+  const trigger = document.getElementById("btnLangDropdown");
+  const menu = document.getElementById("langDropdownMenu");
+  if (menu) menu.hidden = true;
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus) trigger.focus();
+  }
+}
+
+function toggleLangDropdown() {
+  if (isLangDropdownOpen()) {
+    closeLangDropdown(false);
+  } else {
+    openLangDropdown(false);
+  }
+}
+
+function moveLangOptionFocus(deltaOrTarget) {
+  const opts = getLangMenuOptions();
+  if (opts.length === 0) return;
+  let nextIdx = 0;
+  if (deltaOrTarget === "first") {
+    nextIdx = 0;
+  } else if (deltaOrTarget === "last") {
+    nextIdx = opts.length - 1;
+  } else {
+    const activeIdx = opts.indexOf(document.activeElement);
+    const selIdx = opts.findIndex(o => o.getAttribute("aria-selected") === "true");
+    const baseIdx = activeIdx >= 0 ? activeIdx : (selIdx >= 0 ? selIdx : 0);
+    nextIdx = (baseIdx + deltaOrTarget + opts.length) % opts.length;
+  }
+  opts[nextIdx].focus();
+  opts[nextIdx].scrollIntoView({ block: "nearest" });
 }
 
 function applyStaticTranslations() {
-  const s = t();
+  const meta = findSupportedLangMeta(currentLang);
   document.documentElement.lang = currentLang;
-  document.title = s.pageTitle;
-  document.getElementById("brandSub").textContent = s.brandSub;
-  document.getElementById("topProfileSelect").title = s.profileSelectTitle;
-  document.getElementById("lblAutostart").textContent = s.autostartLabel;
-  document.getElementById("btnLangKo").classList.toggle("active", currentLang === "ko");
-  document.getElementById("btnLangEn").classList.toggle("active", currentLang === "en");
+  document.documentElement.dir = meta.dir || "ltr";
+  document.title = L("documentTitle");
+  renderLangDropdown();
 
-  document.getElementById("tabBtnRemap").textContent = s.tabRemap;
-  document.getElementById("tabBtnRemap").title = s.tabRemapTitle;
-  document.getElementById("tabBtnProfiles").textContent = s.tabProfiles;
-  document.getElementById("tabBtnProfiles").title = s.tabProfilesTitle;
-  document.getElementById("tabBtnMonitor").textContent = s.tabMonitor;
-  document.getElementById("tabBtnMonitor").title = s.tabMonitorTitle;
+  document.getElementById("brandSub").textContent = L("brandSub");
+  document.getElementById("topProfileSelect").title = L("profileSelectTitle");
+  document.getElementById("lblAutostart").textContent = L("autostartLabel");
 
-  document.getElementById("remotePanelTitle").textContent = s.remotePanelTitle;
-  document.getElementById("btnResetProfile").textContent = s.resetAllBtn;
-  document.getElementById("btnResetProfile").title = s.resetAllTitle;
-  document.getElementById("remotePassthroughHint").innerHTML = s.remotePassthroughHint;
+  document.getElementById("tabBtnRemap").textContent = L("tabRemap");
+  document.getElementById("tabBtnRemap").title = L("tabRemapTitle");
+  document.getElementById("tabBtnProfiles").textContent = L("tabProfiles");
+  document.getElementById("tabBtnProfiles").title = L("tabProfilesTitle");
+  document.getElementById("tabBtnMonitor").textContent = L("tabMonitor");
+  document.getElementById("tabBtnMonitor").title = L("tabMonitorTitle");
 
-  document.getElementById("variantSectionTitle").textContent = s.variantSectionTitle;
-  document.getElementById("activeMappingsTitle").textContent = s.activeMappingsTitle;
-  document.getElementById("unsupportedSectionTitle").textContent = s.unsupportedSectionTitle;
+  document.getElementById("remotePanelTitle").textContent = L("remotePanelTitle");
+  document.getElementById("btnResetProfile").textContent = L("resetAllBtn");
+  document.getElementById("btnResetProfile").title = L("resetAllTitle");
+  document.getElementById("remotePassthroughHint").innerHTML = L("remotePassthroughHintHtml");
 
-  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
+  document.getElementById("variantSectionTitle").textContent = L("variantSectionTitle");
+  document.getElementById("activeMappingsTitle").textContent = L("activeMappingsTitle");
+  document.getElementById("unsupportedSectionTitle").textContent = L("unsupportedSectionTitle");
+
   document.querySelectorAll("[data-btn-name]").forEach(el => {
     const key = el.getAttribute("data-btn-name");
-    if (!btnNames[key]) return;
-    const full = btnNames[key];
+    const full = getButtonDisplayName(key);
+    if (!full) return;
     const cut = full.indexOf(" (");
     if (cut > 0) {
-      // 괄호 보조 설명은 한 덩어리로 줄바꿈 (예: "뒤로가기" / "(자이로 ON 우클릭)")
       el.innerHTML = `<span>${escapeHtml(full.slice(0, cut))} <span class="b-sub">${escapeHtml(full.slice(cut + 1))}</span></span>`;
     } else {
       el.innerHTML = `<span>${escapeHtml(full)}</span>`;
     }
   });
 
-  document.getElementById("editorTitle").textContent = s.editorTitle;
-  document.getElementById("editorDirtyBadge").textContent = s.editorDirty;
-  document.getElementById("lblTrigSingle").textContent = s.trigSingle;
-  document.getElementById("lblTrigDouble").textContent = s.trigDouble;
-  document.getElementById("lblTrigLong").textContent = s.trigLong;
-  const trigTitles = { single: s.trigSingleTitle, double: s.trigDoubleTitle, long: s.trigLongTitle };
+  document.getElementById("editorTitle").textContent = L("editorTitle");
+  document.getElementById("editorDirtyBadge").textContent = L("editorDirty");
+  document.getElementById("lblTrigSingle").textContent = L("trigSingle");
+  document.getElementById("lblTrigDouble").textContent = L("trigDouble");
+  document.getElementById("lblTrigLong").textContent = L("trigLong");
+  const trigTitles = {
+    single: L("trigSingleTitle"),
+    double: L("trigDoubleTitle"),
+    long: L("trigLongTitle")
+  };
   document.querySelectorAll("[data-trigger]").forEach(btn => {
     const tr = btn.getAttribute("data-trigger");
     if (trigTitles[tr]) btn.title = trigTitles[tr];
   });
   const kindMap = {
-    passthrough: s.kindPassthrough,
-    shortcut: s.kindShortcut,
-    mouse: s.kindMouse,
-    media: s.kindMedia,
-    launch: s.kindLaunch,
-    block: s.kindBlock
+    passthrough: L("kindPassthrough"),
+    shortcut: L("kindShortcut"),
+    mouse: L("kindMouse"),
+    media: L("kindMedia"),
+    launch: L("kindLaunch"),
+    block: L("kindBlock")
   };
   document.querySelectorAll(".kind-btn").forEach(btn => {
     const k = btn.getAttribute("data-kind");
     if (kindMap[k]) btn.textContent = kindMap[k];
-    if (k === "shortcut") btn.title = s.kindShortcutTitle;
+    if (k === "shortcut") btn.title = L("kindShortcutTitle");
   });
-  document.getElementById("btnRevertOne").textContent = s.btnRevertOne;
-  document.getElementById("btnRevertOne").title = s.btnRevertOneTitle;
-  document.getElementById("btnTestAction").textContent = s.btnTestAction;
-  document.getElementById("btnTestAction").title = s.btnTestActionTitle;
+  document.getElementById("btnRevertOne").textContent = L("btnRevertOne");
+  document.getElementById("btnRevertOne").title = L("btnRevertOneTitle");
+  document.getElementById("btnTestAction").textContent = L("btnTestAction");
+  document.getElementById("btnTestAction").title = L("btnTestActionTitle");
   document.getElementById("btnSaveAction").innerHTML =
-    `${escapeHtml(s.btnSaveAction)}<span class="btn-kbd">Ctrl+S</span>`;
-  document.getElementById("kbdHelpLabel").textContent = s.kbdHelpLabel;
-  document.getElementById("kbdHelpPop").innerHTML = s.kbdHelpList.map(([keys, desc]) =>
+    `${escapeHtml(L("btnSaveAction"))}<span class="btn-kbd">Ctrl+S</span>`;
+  document.getElementById("btnSaveAction").title = L("btnSaveActionTitle");
+  document.getElementById("kbdHelpLabel").textContent = L("kbdHelpLabel");
+  const kbdHelpList = KBD_HELP_ROWS.map(row => [row.keys, LN("kbdHelp", row.key)]);
+  document.getElementById("kbdHelpPop").innerHTML = kbdHelpList.map(([keys, desc]) =>
     `<div class="kbd-row"><span>${escapeHtml(desc)}</span><span class="kbd-keys">${keys.map(k => `<kbd>${escapeHtml(k)}</kbd>`).join("")}</span></div>`
   ).join("");
-  document.getElementById("btnSaveAction").title = s.btnSaveActionTitle;
-  document.getElementById("btnPause").title = (appStatus && appStatus.paused) ? s.resumeBtnTitle : s.pauseBtnTitle;
+  document.getElementById("btnPause").title = (appStatus && appStatus.paused) ? L("resumeBtnTitle") : L("pauseBtnTitle");
 
-  document.getElementById("profileMgmtTitle").textContent = s.profileMgmtTitle;
-  document.getElementById("newProfileName").placeholder = s.newProfilePlaceholder;
-  document.getElementById("btnAddProfile").textContent = s.addProfileBtn;
-  document.getElementById("lblNewProfileSource").textContent = s.profileSourceLabel;
-  document.getElementById("newProfileSourceSelect").title = s.profileSourceTitle;
-  document.getElementById("renameProfileInput").placeholder = s.renameProfilePlaceholder;
-  document.getElementById("btnRenameProfile").textContent = s.renameProfileBtn;
-  document.getElementById("btnDuplicateProfile").textContent = s.duplicateProfileBtn;
-  document.getElementById("exportImportTitle").textContent = s.exportImportTitle;
-  document.getElementById("btnExportJson").textContent = s.exportJsonBtn;
-  document.getElementById("lblImportJson").textContent = s.importJsonBtn;
+  document.getElementById("profileMgmtTitle").textContent = L("profileMgmtTitle");
+  document.getElementById("newProfileName").placeholder = L("newProfilePlaceholder");
+  document.getElementById("btnAddProfile").textContent = L("addProfileBtn");
+  document.getElementById("lblNewProfileSource").textContent = L("profileSourceLabel");
+  document.getElementById("newProfileSourceSelect").title = L("profileSourceTitle");
+  document.getElementById("renameProfileInput").placeholder = L("renameProfilePlaceholder");
+  document.getElementById("btnRenameProfile").textContent = L("renameProfileBtn");
+  document.getElementById("btnDuplicateProfile").textContent = L("duplicateProfileBtn");
+  document.getElementById("exportImportTitle").textContent = L("exportImportTitle");
+  document.getElementById("btnExportJson").textContent = L("exportJsonBtn");
+  document.getElementById("lblImportJson").textContent = L("importJsonBtn");
 
-  document.getElementById("targetDevicesTitle").textContent = s.targetDevicesTitle;
-  document.getElementById("targetDevicesHint").innerHTML = s.targetDevicesHintHtml;
-  document.getElementById("newVidPid").placeholder = s.newVidPidPlaceholder;
-  document.getElementById("newVidLabel").placeholder = s.newVidLabelPlaceholder;
-  document.getElementById("btnAddTarget").textContent = s.addTargetBtn;
-  document.getElementById("mi02IsoTitle").textContent = s.mi02IsoTitle;
-  document.getElementById("btnMi02RestoreHid").textContent = s.btnMi02RestoreHid;
+  document.getElementById("targetDevicesTitle").textContent = L("targetDevicesTitle");
+  document.getElementById("targetDevicesHint").innerHTML = L("targetDevicesHintHtml");
+  document.getElementById("newVidPid").placeholder = L("newVidPidPlaceholder");
+  document.getElementById("newVidLabel").placeholder = L("newVidLabelPlaceholder");
+  document.getElementById("btnAddTarget").textContent = L("addTargetBtn");
+  document.getElementById("mi02IsoTitle").textContent = L("mi02IsoTitle");
+  document.getElementById("btnMi02RestoreHid").textContent = L("btnMi02RestoreHid");
   renderMi02IsolationBar();
-  document.getElementById("notesTitle").textContent = s.notesTitle;
-  document.getElementById("notesBody").innerHTML = s.notesBodyHtml;
-  document.getElementById("timingSettingsTitle").textContent = s.timingSettingsTitle;
-  document.getElementById("timingFastPathBadge").textContent = s.timingFastPathBadge;
-  document.getElementById("lblDoublePressMs").textContent = s.lblDoublePressMs;
-  document.getElementById("hintDoublePressRange").textContent = s.hintDoublePressRange;
-  document.getElementById("lblLongPressMs").textContent = s.lblLongPressMs;
-  document.getElementById("hintLongPressRange").textContent = s.hintLongPressRange;
-  document.getElementById("btnResetTiming").textContent = s.btnResetTiming;
-  document.getElementById("btnSaveTiming").textContent = s.btnSaveTiming;
+  document.getElementById("notesTitle").textContent = L("notesTitle");
+  document.getElementById("notesBody").innerHTML = L("notesBodyHtml");
+  document.getElementById("timingSettingsTitle").textContent = L("timingSettingsTitle");
+  document.getElementById("timingFastPathBadge").textContent = L("timingFastPathBadge");
+  document.getElementById("lblDoublePressMs").textContent = L("lblDoublePressMs");
+  document.getElementById("hintDoublePressRange").textContent = L("hintDoublePressRange");
+  document.getElementById("lblLongPressMs").textContent = L("lblLongPressMs");
+  document.getElementById("hintLongPressRange").textContent = L("hintLongPressRange");
+  document.getElementById("btnResetTiming").textContent = L("btnResetTiming");
+  document.getElementById("btnSaveTiming").textContent = L("btnSaveTiming");
 
-  document.getElementById("devicesStatusTitle").textContent = s.devicesStatusTitle;
-  document.getElementById("lblOnlyTargetDevs").textContent = s.onlyTargetDevs;
-  document.getElementById("btnRefreshDevices").textContent = s.refreshBtn;
-  document.getElementById("thDevStatus").textContent = s.thDevStatus;
-  document.getElementById("thDevTransport").textContent = s.thDevTransport;
-  document.getElementById("thDevType").textContent = s.thDevType;
-  document.getElementById("thDevVidPid").textContent = s.thDevVidPid;
-  document.getElementById("thDevInterface").textContent = s.thDevInterface;
-  document.getElementById("thDevUsage").textContent = s.thDevUsage;
-  document.getElementById("thDevPath").textContent = s.thDevPath;
+  document.getElementById("devicesStatusTitle").textContent = L("devicesStatusTitle");
+  document.getElementById("lblOnlyTargetDevs").textContent = L("onlyTargetDevs");
+  document.getElementById("btnRefreshDevices").textContent = L("refreshBtn");
+  document.getElementById("thDevStatus").textContent = L("thDevStatus");
+  document.getElementById("thDevTransport").textContent = L("thDevTransport");
+  document.getElementById("thDevType").textContent = L("thDevType");
+  document.getElementById("thDevVidPid").textContent = L("thDevVidPid");
+  document.getElementById("thDevInterface").textContent = L("thDevInterface");
+  document.getElementById("thDevUsage").textContent = L("thDevUsage");
+  document.getElementById("thDevPath").textContent = L("thDevPath");
 
-  document.getElementById("eventLogTitle").textContent = s.eventLogTitle;
-  document.getElementById("lblAutoScrollEvents").textContent = s.autoScrollEvents;
-  document.getElementById("btnClearEvents").textContent = s.clearEventsBtn;
-  document.getElementById("btnClearEvents").title = s.clearEventsTitle;
-  document.getElementById("thEvTime").textContent = s.thEvTime;
-  document.getElementById("thEvChannel").textContent = s.thEvChannel;
-  document.getElementById("thEvRaw").textContent = s.thEvRaw;
-  document.getElementById("thEvButton").textContent = s.thEvButton;
-  document.getElementById("thEvTarget").textContent = s.thEvTarget;
-  document.getElementById("thEvAction").textContent = s.thEvAction;
+  document.getElementById("eventLogTitle").textContent = L("eventLogTitle");
+  document.getElementById("lblAutoScrollEvents").textContent = L("autoScrollEvents");
+  document.getElementById("btnClearEvents").textContent = L("clearEventsBtn");
+  document.getElementById("btnClearEvents").title = L("clearEventsTitle");
+  document.getElementById("thEvTime").textContent = L("thEvTime");
+  document.getElementById("thEvChannel").textContent = L("thEvChannel");
+  document.getElementById("thEvRaw").textContent = L("thEvRaw");
+  document.getElementById("thEvButton").textContent = L("thEvButton");
+  document.getElementById("thEvTarget").textContent = L("thEvTarget");
+  document.getElementById("thEvAction").textContent = L("thEvAction");
   updateLearnBtn();
 }
 
 async function switchLanguage(nextLang) {
-  if (!config || (nextLang !== "ko" && nextLang !== "en")) return;
+  if (!config || langSwitchBusy || !nextLang) return;
   if (nextLang === currentLang && config.language === nextLang) return;
+  langSwitchBusy = true;
   const prevLang = currentLang;
   const prevDraft = cloneAction(draftAction);
-  currentLang = nextLang;
-  applyStaticTranslations();
-  renderAll();
-  renderDevicesFromCache();
-  renderEvents();
-
-  const next = JSON.parse(JSON.stringify(config));
-  next.language = nextLang;
   try {
+    const loaded = await ensureLocaleLoaded(nextLang);
+    const canonical = loaded.code;
+    if (canonical === currentLang && config.language === canonical) return;
+
+    currentLang = canonical;
+    applyStaticTranslations();
+    renderAll();
+    renderDevicesFromCache();
+    renderEvents();
+
+    const next = JSON.parse(JSON.stringify(config));
+    next.language = canonical;
     const res = await api("POST", "/api/config", next);
     config = res.config;
     appStatus.config = config;
     appStatus.language = config.language;
     appStatus.active_profile = config.active_profile;
-    currentLang = config.language === "en" ? "en" : "ko";
+    currentLang = (config && config.language) || canonical;
+    await ensureLocaleLoaded(currentLang);
     draftAction = prevDraft;
     applyStaticTranslations();
     renderAll();
     renderDevicesFromCache();
     renderEvents();
-    showToast(t().toastLangSwitched);
+    showToast(L("toastLangSwitched"));
   } catch (e) {
     currentLang = prevLang;
     draftAction = prevDraft;
@@ -2793,6 +2654,8 @@ async function switchLanguage(nextLang) {
     renderDevicesFromCache();
     renderEvents();
     showToast(e.message, true);
+  } finally {
+    langSwitchBusy = false;
   }
 }
 
@@ -2808,7 +2671,7 @@ async function api(method, path, bodyObj) {
   const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || t().toastReqFailFmt(res.status));
+    throw new Error(data.error || fmt("toastReqFailFmt", { status: res.status }));
   }
   return data;
 }
@@ -2828,27 +2691,24 @@ function getActiveProfileObj() {
 }
 
 function formatActionShort(act) {
-  const s = t();
-  if (!act || act.type === "passthrough") return s.passthroughShort;
-  if (act.type === "block") return s.blockShort;
+  if (!act || act.type === "passthrough") return L("passthroughShort");
+  if (act.type === "block") return L("blockShort");
   if (act.type === "shortcut") {
     const mods = (act.modifiers || []).map(m => m.charAt(0).toUpperCase() + m.slice(1));
     return [...mods, act.key].join(" + ");
   }
   if (act.type === "mouse") {
-    const f = (MOUSE_OPTIONS[currentLang] || MOUSE_OPTIONS.ko).find(x => x[0] === act.action);
-    return f ? f[1] : act.action;
+    return LN("mouseActions", act.action) || act.action;
   }
   if (act.type === "media") {
-    const f = (MEDIA_OPTIONS[currentLang] || MEDIA_OPTIONS.ko).find(x => x[0] === act.action);
-    return f ? f[1] : act.action;
+    return LN("mediaActions", act.action) || act.action;
   }
   if (act.type === "launch") {
     const p = act.program || "";
     const parts = p.split(/[\\/]/);
-    return s.launchPrefix + (parts[parts.length - 1] || p);
+    return L("launchPrefix") + (parts[parts.length - 1] || p);
   }
-  return s.passthroughShort;
+  return L("passthroughShort");
 }
 
 function cloneAction(act) {
@@ -2893,47 +2753,43 @@ function countProfileMappings(prof) {
 }
 
 function formatTriggerLabel(trig) {
-  const s = t();
-  if (trig === "double") return s.trigDouble;
-  if (trig === "long") return s.trigLong;
-  return s.trigSingle;
+  if (trig === "double") return L("trigDouble");
+  if (trig === "long") return L("trigLong");
+  return L("trigSingle");
 }
 
 function formatCombinedButtonSummary(prof, key) {
-  const s = t();
   const all = getButtonAllTriggers(prof, key);
   const parts = [];
   if (isMappedAction(all.single)) parts.push(formatActionShort(all.single));
-  if (isMappedAction(all.double)) parts.push(`${s.trigDoubleShort} ${formatActionShort(all.double)}`);
-  if (isMappedAction(all.long)) parts.push(`${s.trigLongShort} ${formatActionShort(all.long)}`);
-  return parts.length > 0 ? parts.join(" · ") : s.passthroughShort;
+  if (isMappedAction(all.double)) parts.push(`${L("trigDoubleShort")} ${formatActionShort(all.double)}`);
+  if (isMappedAction(all.long)) parts.push(`${L("trigLongShort")} ${formatActionShort(all.long)}`);
+  return parts.length > 0 ? parts.join(" · ") : L("passthroughShort");
 }
 
 function formatCombinedButtonSummaryHtml(prof, key) {
-  const s = t();
   const all = getButtonAllTriggers(prof, key);
   const parts = [];
   if (isMappedAction(all.single)) parts.push(escapeHtml(formatActionShort(all.single)));
   if (isMappedAction(all.double)) {
-    parts.push(`<span class="am-trig am-trig-double">${escapeHtml(s.trigDoubleShort)}</span>${escapeHtml(formatActionShort(all.double))}`);
+    parts.push(`<span class="am-trig am-trig-double">${escapeHtml(L("trigDoubleShort"))}</span>${escapeHtml(formatActionShort(all.double))}`);
   }
   if (isMappedAction(all.long)) {
-    parts.push(`<span class="am-trig am-trig-long">${escapeHtml(s.trigLongShort)}</span>${escapeHtml(formatActionShort(all.long))}`);
+    parts.push(`<span class="am-trig am-trig-long">${escapeHtml(L("trigLongShort"))}</span>${escapeHtml(formatActionShort(all.long))}`);
   }
   return parts.join(`<span class="am-sep">·</span>`);
 }
 
 function renderTopBar() {
   if (!appStatus || !config) return;
-  const s = t();
   const dot = document.getElementById("connDot");
   const ctxt = document.getElementById("connText");
   if (appStatus.target_device_count > 0) {
     dot.className = "dot ok";
-    ctxt.textContent = s.connectedFmt(appStatus.target_device_count);
+    ctxt.textContent = fmt("connectedFmt", { count: appStatus.target_device_count });
   } else {
     dot.className = "dot warn";
-    ctxt.textContent = s.noTargetDevice;
+    ctxt.textContent = L("noTargetDevice");
   }
 
   const sel = document.getElementById("topProfileSelect");
@@ -2941,39 +2797,38 @@ function renderTopBar() {
   for (const p of config.profiles) {
     const opt = document.createElement("option");
     opt.value = p.name;
-    opt.textContent = s.profileOptionFmt(localizeProfileName(p.name));
+    opt.textContent = fmt("profileOptionFmt", { name: localizeProfileName(p.name) });
     if (p.name === config.active_profile) opt.selected = true;
     sel.appendChild(opt);
   }
 
   const btnPause = document.getElementById("btnPause");
-  btnPause.textContent = appStatus.paused ? s.resumeBtn : s.pauseBtn;
-  btnPause.title = appStatus.paused ? s.resumeBtnTitle : s.pauseBtnTitle;
+  btnPause.textContent = appStatus.paused ? L("resumeBtn") : L("pauseBtn");
+  btnPause.title = appStatus.paused ? L("resumeBtnTitle") : L("pauseBtnTitle");
   btnPause.className = appStatus.paused ? "btn warn" : "btn";
 
   const prof = getActiveProfileObj();
   const mapCount = countProfileMappings(prof);
-  document.getElementById("mappingCountBadge").textContent = s.mappingCountFmt(mapCount);
+  document.getElementById("mappingCountBadge").textContent = fmt("mappingCountFmt", { count: mapCount });
 
   document.getElementById("chkAutostart").checked = !!appStatus.autostart;
   if (appStatus.config_path) {
-    const shownPath = (currentLang === "en" && appStatus.config_path === "(메모리 모드)")
-      ? s.inMemoryPath
+    const shownPath = (appStatus.config_path === "(메모리 모드)")
+      ? L("inMemoryPath")
       : appStatus.config_path;
-    document.getElementById("configPathHint").textContent = s.configPathFmt(shownPath);
+    document.getElementById("configPathHint").textContent = fmt("configPathFmt", { path: shownPath });
   }
 }
 
 function renderUnsupportedList() {
-  const s = t();
   const box = document.getElementById("unsupportedList");
   box.innerHTML = "";
   const list = appStatus?.unsupported_buttons || [];
   const cntEl = document.getElementById("unsupportedCount");
-  if (cntEl) cntEl.textContent = s.unsupportedCountFmt(list.length);
+  if (cntEl) cntEl.textContent = fmt("unsupportedCountFmt", { count: list.length });
   for (const u of list) {
-    const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
-    const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
+    const lbl = getUnsupportedLabel(u);
+    const reason = getUnsupportedReason(u);
     const div = document.createElement("div");
     div.className = "unsupported-item";
     div.setAttribute("data-unsupported-note", u.key);
@@ -2985,8 +2840,8 @@ function renderUnsupportedList() {
     const key = el.getAttribute("data-unsupported");
     const u = list.find(x => x.key === key);
     if (u) {
-      const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
-      const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
+      const lbl = getUnsupportedLabel(u);
+      const reason = getUnsupportedReason(u);
       el.title = `${lbl} — ${reason}`;
       el.setAttribute("aria-label", lbl);
     }
@@ -2994,13 +2849,11 @@ function renderUnsupportedList() {
 }
 
 function renderActiveMappingsSummary() {
-  const s = t();
   const listEl = document.getElementById("activeMappingsList");
   const cntEl = document.getElementById("activeMappingsCount");
   if (!listEl) return;
 
   const prof = getActiveProfileObj();
-  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
 
   const orderedKeys = [];
   const seen = new Set();
@@ -3012,7 +2865,7 @@ function renderActiveMappingsSummary() {
     const m = (prof && prof[field]) || {};
     for (const key of Object.keys(m)) {
       if (!seen.has(key)) {
-        orderedKeys.push({ key, label: btnNames[key] || key });
+        orderedKeys.push({ key, label: getButtonDisplayName(key) });
         seen.add(key);
       }
     }
@@ -3032,16 +2885,18 @@ function renderActiveMappingsSummary() {
     }
   }
 
-  if (cntEl) cntEl.textContent = s.activeMappingsCountFmt(totalTriggers);
+  if (cntEl) cntEl.textContent = fmt("activeMappingsCountFmt", { count: totalTriggers });
   listEl.innerHTML = "";
   if (entries.length === 0) {
     const empty = document.createElement("div");
     empty.className = "active-mappings-empty";
-    empty.textContent = s.activeMappingsEmpty;
+    empty.textContent = L("activeMappingsEmpty");
     listEl.appendChild(empty);
     return;
   }
 
+  const dblShort = L("trigDoubleShort");
+  const longShort = L("trigLongShort");
   for (const entry of entries) {
     const chip = document.createElement("button");
     chip.type = "button";
@@ -3049,10 +2904,10 @@ function renderActiveMappingsSummary() {
     chip.setAttribute("data-btn-ctx", entry.key);
     const partsHtml = entry.items.map(it => {
       if (it.trig === "double") {
-        return `<span data-chip-trig="double"><span class="am-trig am-trig-double">${escapeHtml(s.trigDoubleShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span></span>`;
+        return `<span data-chip-trig="double"><span class="am-trig am-trig-double">${escapeHtml(dblShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span></span>`;
       }
       if (it.trig === "long") {
-        return `<span data-chip-trig="long"><span class="am-trig am-trig-long">${escapeHtml(s.trigLongShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span></span>`;
+        return `<span data-chip-trig="long"><span class="am-trig am-trig-long">${escapeHtml(longShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span></span>`;
       }
       return `<span data-chip-trig="single"><span class="am-act">${escapeHtml(it.text)}</span></span>`;
     }).join(`<span class="am-sep">·</span>`);
@@ -3071,15 +2926,13 @@ function renderActiveMappingsSummary() {
 
 function renderRemoteGrid() {
   const prof = getActiveProfileObj();
-  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
 
   document.querySelectorAll("[data-btn]").forEach(el => {
     const key = el.getAttribute("data-btn");
     const all = getButtonAllTriggers(prof, key);
     const isMapped = isMappedAction(all.single) || isMappedAction(all.double) || isMappedAction(all.long);
     const combined = formatCombinedButtonSummary(prof, key);
-    const meta = buttonsMeta.find(b => b.key === key);
-    const btnLbl = meta ? getButtonLabel(meta) : (btnNames[key] || key);
+    const btnLbl = getButtonDisplayName(key);
 
     el.classList.toggle("mapped", isMapped);
     el.classList.toggle("selected", key === selectedButtonKey);
@@ -3182,7 +3035,6 @@ function updateDirtyIndicator() {
 }
 
 function renderEditor() {
-  const s = t();
   selectedTrigger = resolveTriggerForButton(selectedButtonKey, selectedTrigger);
   const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
   const prof = getActiveProfileObj();
@@ -3202,10 +3054,10 @@ function renderEditor() {
         noteEl.style.display = "block";
         if (appStatus && appStatus.mi02_winusb_active) {
           noteEl.className = "editor-note isolated";
-          noteEl.textContent = s.keyboardIsolatedNote;
+          noteEl.textContent = L("keyboardIsolatedNote");
         } else {
           noteEl.className = "editor-note";
-          noteEl.innerHTML = `${escapeHtml(s.keyboardSharedNote)} <button type="button" class="editor-note-link" id="linkGotoWinUsb">${escapeHtml(s.keyboardSharedGotoWinUsb)}</button>`;
+          noteEl.innerHTML = `${escapeHtml(L("keyboardSharedNote"))} <button type="button" class="editor-note-link" id="linkGotoWinUsb">${escapeHtml(L("keyboardSharedGotoWinUsb"))}</button>`;
           const lnk = document.getElementById("linkGotoWinUsb");
           if (lnk) {
             lnk.onclick = () => {
@@ -3224,7 +3076,7 @@ function renderEditor() {
       }
     }
   } else {
-    document.getElementById("metaDesc").textContent = s.metaDescPlaceholder;
+    document.getElementById("metaDesc").textContent = L("metaDescPlaceholder");
     if (noteEl) noteEl.style.display = "none";
   }
 
@@ -3245,8 +3097,10 @@ function renderEditor() {
     trigNoteEl.innerHTML = "";
   }
 
-  document.getElementById("editorCurrentBadge").textContent =
-    s.editorCurrentFmt(formatTriggerLabel(selectedTrigger), formatActionShort(savedAct));
+  document.getElementById("editorCurrentBadge").textContent = fmt("editorCurrentFmt", {
+    trig: formatTriggerLabel(selectedTrigger),
+    action: formatActionShort(savedAct)
+  });
   updateDirtyIndicator();
 
   document.querySelectorAll(".kind-btn").forEach(btn => {
@@ -3259,14 +3113,14 @@ function renderEditor() {
   if (draftAction.type === "passthrough") {
     area.innerHTML = `
       <div style="padding:8px 2px;">
-        <strong>${escapeHtml(s.passthroughTitle)}</strong>
-        <p class="hint" style="margin-top:6px;">${s.passthroughDescHtml}</p>
+        <strong>${escapeHtml(L("passthroughTitle"))}</strong>
+        <p class="hint" style="margin-top:6px;">${L("passthroughDescHtml")}</p>
       </div>`;
   } else if (draftAction.type === "block") {
     area.innerHTML = `
       <div style="padding:8px 2px;">
-        <strong>${escapeHtml(s.blockTitle)}</strong>
-        <p class="hint" style="margin-top:6px;">${s.blockDescHtml}</p>
+        <strong>${escapeHtml(L("blockTitle"))}</strong>
+        <p class="hint" style="margin-top:6px;">${L("blockDescHtml")}</p>
       </div>`;
   } else if (draftAction.type === "shortcut") {
     const mods = new Set(draftAction.modifiers || []);
@@ -3274,18 +3128,18 @@ function renderEditor() {
     recBox.className = "record-box" + (recordingShortcut ? " recording" : "");
     recBox.innerHTML = `
       <div>
-        <strong>${escapeHtml(recordingShortcut ? s.recTitleActive : s.recTitleIdle)}</strong>
-        <div class="hint">${escapeHtml(recordingShortcut ? s.recHintActive : s.recHintIdle)}</div>
+        <strong>${escapeHtml(recordingShortcut ? L("recTitleActive") : L("recTitleIdle"))}</strong>
+        <div class="hint">${escapeHtml(recordingShortcut ? L("recHintActive") : L("recHintIdle"))}</div>
       </div>
-      <button class="btn ${recordingShortcut ? "active-toggle" : "primary"}" id="btnToggleRecord" title="${escapeHtml(recordingShortcut ? s.recBtnStopTitle : s.recBtnStartTitle)}">
-        ${escapeHtml(recordingShortcut ? s.recBtnStop : s.recBtnStart)}
+      <button class="btn ${recordingShortcut ? "active-toggle" : "primary"}" id="btnToggleRecord" title="${escapeHtml(recordingShortcut ? L("recBtnStopTitle") : L("recBtnStartTitle"))}">
+        ${escapeHtml(recordingShortcut ? L("recBtnStop") : L("recBtnStart"))}
       </button>
     `;
     area.appendChild(recBox);
 
     const modRow = document.createElement("div");
     modRow.className = "field-row";
-    modRow.innerHTML = `<span class="field-label">${escapeHtml(s.lblModifiers)}</span>`;
+    modRow.innerHTML = `<span class="field-label">${escapeHtml(L("lblModifiers"))}</span>`;
     const checks = document.createElement("div");
     checks.className = "mod-checks";
     for (const [mKey, mLabel] of [["ctrl","Ctrl"],["shift","Shift"],["alt","Alt"],["win","Win"]]) {
@@ -3308,15 +3162,14 @@ function renderEditor() {
 
     const keyRow = document.createElement("div");
     keyRow.className = "field-row";
-    keyRow.innerHTML = `<span class="field-label">${escapeHtml(s.lblMainKey)}</span>`;
+    keyRow.innerHTML = `<span class="field-label">${escapeHtml(L("lblMainKey"))}</span>`;
     const sel = document.createElement("select");
     const curKey = draftAction.key || "F13";
-    const keyLabels = KEY_OPTION_LABELS[currentLang] || KEY_OPTION_LABELS.ko;
     let matchedInList = false;
     for (const k of SPECIAL_KEYS) {
       const opt = document.createElement("option");
       opt.value = k;
-      opt.textContent = keyLabels[k] || k;
+      opt.textContent = LN("keyLabels", k) || k;
       if (k.toUpperCase() === curKey.toUpperCase()) {
         opt.selected = true;
         matchedInList = true;
@@ -3338,7 +3191,7 @@ function renderEditor() {
     const txtKey = document.createElement("input");
     txtKey.type = "text";
     txtKey.value = curKey;
-    txtKey.placeholder = s.placeholderCustomKey;
+    txtKey.placeholder = L("placeholderCustomKey");
     txtKey.style.width = "190px";
     txtKey.oninput = () => {
       draftAction.key = txtKey.value;
@@ -3355,12 +3208,12 @@ function renderEditor() {
   } else if (draftAction.type === "mouse") {
     const row = document.createElement("div");
     row.className = "field-row";
-    row.innerHTML = `<span class="field-label">${escapeHtml(s.lblMouseAction)}</span>`;
+    row.innerHTML = `<span class="field-label">${escapeHtml(L("lblMouseAction"))}</span>`;
     const sel = document.createElement("select");
-    for (const [val, lbl] of (MOUSE_OPTIONS[currentLang] || MOUSE_OPTIONS.ko)) {
+    for (const val of MOUSE_ACTION_KEYS) {
       const opt = document.createElement("option");
       opt.value = val;
-      opt.textContent = lbl;
+      opt.textContent = LN("mouseActions", val) || val;
       if ((draftAction.action || "left_click") === val) opt.selected = true;
       sel.appendChild(opt);
     }
@@ -3370,12 +3223,12 @@ function renderEditor() {
   } else if (draftAction.type === "media") {
     const row = document.createElement("div");
     row.className = "field-row";
-    row.innerHTML = `<span class="field-label">${escapeHtml(s.lblMediaKey)}</span>`;
+    row.innerHTML = `<span class="field-label">${escapeHtml(L("lblMediaKey"))}</span>`;
     const sel = document.createElement("select");
-    for (const [val, lbl] of (MEDIA_OPTIONS[currentLang] || MEDIA_OPTIONS.ko)) {
+    for (const val of MEDIA_ACTION_KEYS) {
       const opt = document.createElement("option");
       opt.value = val;
-      opt.textContent = lbl;
+      opt.textContent = LN("mediaActions", val) || val;
       if ((draftAction.action || "play_pause") === val) opt.selected = true;
       sel.appendChild(opt);
     }
@@ -3385,18 +3238,18 @@ function renderEditor() {
   } else if (draftAction.type === "launch") {
     area.innerHTML = `
       <div class="field-row">
-        <span class="field-label">${escapeHtml(s.lblLaunchPath)}</span>
-        <input type="text" id="launchProg" style="flex:1;" placeholder="${escapeHtml(s.placeholderLaunchPath)}">
+        <span class="field-label">${escapeHtml(L("lblLaunchPath"))}</span>
+        <input type="text" id="launchProg" style="flex:1;" placeholder="${escapeHtml(L("placeholderLaunchPath"))}">
       </div>
       <div class="field-row">
-        <span class="field-label">${escapeHtml(s.lblLaunchArgs)}</span>
-        <input type="text" id="launchArgs" style="flex:1;" placeholder="${escapeHtml(s.placeholderLaunchArgs)}">
+        <span class="field-label">${escapeHtml(L("lblLaunchArgs"))}</span>
+        <input type="text" id="launchArgs" style="flex:1;" placeholder="${escapeHtml(L("placeholderLaunchArgs"))}">
       </div>
       <div class="field-row">
-        <span class="field-label">${escapeHtml(s.lblQuickPresets)}</span>
-        <button class="btn" type="button" data-preset="notepad.exe">${escapeHtml(s.presetNotepad)}</button>
-        <button class="btn" type="button" data-preset="calc.exe">${escapeHtml(s.presetCalc)}</button>
-        <button class="btn" type="button" data-preset="taskmgr.exe">${escapeHtml(s.presetTaskmgr)}</button>
+        <span class="field-label">${escapeHtml(L("lblQuickPresets"))}</span>
+        <button class="btn" type="button" data-preset="notepad.exe">${escapeHtml(L("presetNotepad"))}</button>
+        <button class="btn" type="button" data-preset="calc.exe">${escapeHtml(L("presetCalc"))}</button>
+        <button class="btn" type="button" data-preset="taskmgr.exe">${escapeHtml(L("presetTaskmgr"))}</button>
       </div>
     `;
     const pIn = document.getElementById("launchProg");
@@ -3418,6 +3271,7 @@ function renderEditor() {
 
 async function startShortcutRecording() {
   closeBtnContextMenu();
+  closeLangDropdown(false);
   if (isEditableTextTarget(document.activeElement)) {
     document.activeElement.blur();
   }
@@ -3435,6 +3289,7 @@ async function stopShortcutRecording() {
 
 async function startLearnMode() {
   closeBtnContextMenu();
+  closeLangDropdown(false);
   if (learnToggleBusy || learnMode) return;
   learnToggleBusy = true;
   try {
@@ -3448,7 +3303,7 @@ async function startLearnMode() {
     if (learnMode) {
       const evRes = await api("GET", "/api/events?since=" + lastEventSeq);
       lastDetectedSeq = evRes.last_detected_seq || 0;
-      showToast(t().toastLearnStarted);
+      showToast(L("toastLearnStarted"));
     }
   } catch (e) {
     showToast(e.message, true);
@@ -3466,7 +3321,7 @@ async function stopLearnMode(showCancelToast = true) {
     if (appStatus) appStatus.learn_mode = learnMode;
     updateLearnBtn();
     if (!learnMode && showCancelToast) {
-      showToast(t().toastLearnCancelled);
+      showToast(L("toastLearnCancelled"));
     }
   } catch (e) {
     showToast(e.message, true);
@@ -3484,11 +3339,12 @@ async function triggerRecordShortcutHotkey() {
   const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
   if (unsupported || !meta) {
     if (unsupported) {
-      const lbl = currentLang === "en" ? (unsupported.label_en || unsupported.label) : unsupported.label;
-      const reason = currentLang === "en" ? (unsupported.reason_en || unsupported.reason) : unsupported.reason;
-      showToast(t().unsupportedToastFmt(lbl, reason));
+      showToast(fmt("unsupportedToastFmt", {
+        label: getUnsupportedLabel(unsupported),
+        reason: getUnsupportedReason(unsupported)
+      }));
     } else {
-      showToast(t().metaDescPlaceholder, true);
+      showToast(L("metaDescPlaceholder"), true);
     }
     return;
   }
@@ -3592,7 +3448,7 @@ window.addEventListener("keydown", async (e) => {
     e.stopPropagation();
     if (e.repeat) return;
     if (isPlainEscEvent(e)) {
-      showToast(t().toastRecCancelled);
+      showToast(L("toastRecCancelled"));
       await stopShortcutRecording();
       return;
     }
@@ -3604,7 +3460,7 @@ window.addEventListener("keydown", async (e) => {
     if (e.altKey) mods.push("alt");
     if (e.metaKey) mods.push("win");
     draftAction = { type: "shortcut", modifiers: mods, key: keyName };
-    showToast(t().toastRecDoneFmt(formatActionShort(draftAction)));
+    showToast(fmt("toastRecDoneFmt", { action: formatActionShort(draftAction) }));
     await stopShortcutRecording();
     return;
   }
@@ -3616,6 +3472,15 @@ window.addEventListener("keydown", async (e) => {
       if (!e.repeat) {
         await stopLearnMode(true);
       }
+    }
+    return;
+  }
+
+  if (isLangDropdownOpen() && isPlainEscEvent(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) {
+      closeLangDropdown(true);
     }
     return;
   }
@@ -3746,9 +3611,13 @@ window.addEventListener("keydown", async (e) => {
 
 window.addEventListener("blur", () => {
   closeBtnContextMenu();
+  closeLangDropdown(false);
   if (recordingShortcut) stopShortcutRecording();
 });
-window.addEventListener("resize", closeBtnContextMenu);
+window.addEventListener("resize", () => {
+  closeBtnContextMenu();
+  closeLangDropdown(false);
+});
 window.addEventListener("scroll", closeBtnContextMenu, { capture: true });
 window.addEventListener("beforeunload", () => {
   longPollRunning = false;
@@ -3764,7 +3633,7 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-function applyServerConfig(res, toastMsg, syncDraft) {
+async function applyServerConfig(res, toastMsg, syncDraft) {
   config = res.config;
   appStatus.config = config;
   appStatus.language = config.language;
@@ -3772,7 +3641,11 @@ function applyServerConfig(res, toastMsg, syncDraft) {
   if (typeof res.state_version === "number") {
     stateVersion = res.state_version;
   }
-  currentLang = config.language === "en" ? "en" : "ko";
+  const nextLang = (config && config.language) || "ko";
+  if (nextLang && !localeCache[nextLang]) {
+    try { await ensureLocaleLoaded(nextLang); } catch (_) {}
+  }
+  currentLang = nextLang;
   applyStaticTranslations();
   if (syncDraft) {
     const prof = getActiveProfileObj();
@@ -3784,12 +3657,12 @@ function applyServerConfig(res, toastMsg, syncDraft) {
 
 async function saveConfigToServer(nextCfg, toastMsg, syncDraft) {
   const res = await api("POST", "/api/config", nextCfg);
-  applyServerConfig(res, toastMsg, syncDraft);
+  await applyServerConfig(res, toastMsg, syncDraft);
 }
 
 function generateUniqueCopyName(sourceStoredName) {
   const existing = new Set((config?.profiles || []).map(p => p.name));
-  const base = localizeProfileName(sourceStoredName) + t().duplicateSuffix;
+  const base = localizeProfileName(sourceStoredName) + L("duplicateSuffix");
   if (!existing.has(base)) return base;
   let n = 2;
   while (existing.has(`${base} ${n}`)) n++;
@@ -3799,20 +3672,22 @@ function generateUniqueCopyName(sourceStoredName) {
 function renderProfileSourceSelect() {
   const sel = document.getElementById("newProfileSourceSelect");
   if (!sel || !config) return;
-  const s = t();
   if (selectedCloneSource && !config.profiles.some(p => p.name === selectedCloneSource)) {
     selectedCloneSource = "";
   }
   sel.innerHTML = "";
   const emptyOpt = document.createElement("option");
   emptyOpt.value = "";
-  emptyOpt.textContent = s.profileSourceEmptyOpt;
+  emptyOpt.textContent = L("profileSourceEmptyOpt");
   sel.appendChild(emptyOpt);
 
   for (const p of config.profiles) {
     const opt = document.createElement("option");
     opt.value = p.name;
-    opt.textContent = s.profileSourceOptionFmt(localizeProfileName(p.name), countProfileMappings(p));
+    opt.textContent = fmt("profileSourceOptionFmt", {
+      name: localizeProfileName(p.name),
+      count: countProfileMappings(p)
+    });
     sel.appendChild(opt);
   }
   sel.value = selectedCloneSource;
@@ -3827,7 +3702,7 @@ async function cloneProfileViaApi(name, sourceName, activate, toastMsg) {
       source: sourceName ? sourceName : null,
       activate: activate !== false
     });
-    applyServerConfig(res, toastMsg, true);
+    await applyServerConfig(res, toastMsg, true);
     return res;
   } finally {
     profileMutationBusy = false;
@@ -3842,7 +3717,6 @@ function getMi02IsolationState() {
 function renderMi02IsolationBar() {
   const bar = document.getElementById("mi02IsolationBar");
   if (!bar) return;
-  const s = t();
   const iso = getMi02IsolationState();
   const badge = document.getElementById("mi02IsoBadge");
   const btnInstall = document.getElementById("btnMi02InstallWinUsb");
@@ -3850,22 +3724,22 @@ function renderMi02IsolationBar() {
   if (badge) {
     if (iso === "winusb_active") {
       badge.className = "pill pill-ok";
-      badge.textContent = s.mi02IsoBadgeActive;
+      badge.textContent = L("mi02IsoBadgeActive");
     } else if (iso === "hid_shared") {
       badge.className = "pill pill-accent";
-      badge.textContent = s.mi02IsoBadgeHid;
+      badge.textContent = L("mi02IsoBadgeHid");
     } else {
       badge.className = "pill";
-      badge.textContent = s.mi02IsoBadgeDisconn;
+      badge.textContent = L("mi02IsoBadgeDisconn");
     }
   }
   if (btnInstall) {
-    btnInstall.textContent = mi02OpBusy ? s.btnMi02Working : s.btnMi02InstallWinUsb;
+    btnInstall.textContent = mi02OpBusy ? L("btnMi02Working") : L("btnMi02InstallWinUsb");
     btnInstall.className = iso === "winusb_active" ? "btn" : "btn primary";
     btnInstall.disabled = mi02OpBusy || iso !== "hid_shared";
   }
   if (btnRestore) {
-    btnRestore.textContent = s.btnMi02RestoreHid;
+    btnRestore.textContent = L("btnMi02RestoreHid");
     btnRestore.className = iso === "winusb_active" ? "btn primary" : "btn";
     btnRestore.disabled = mi02OpBusy || iso === "disconnected";
   }
@@ -3873,7 +3747,6 @@ function renderMi02IsolationBar() {
 
 function renderProfilesTab() {
   if (!config) return;
-  const s = t();
   renderProfileSourceSelect();
   renderMi02IsolationBar();
   const list = document.getElementById("profileList");
@@ -3887,13 +3760,13 @@ function renderProfilesTab() {
     row.innerHTML = `
       <div class="list-item-main">
         <strong title="${escapeHtml(dispName)}">${escapeHtml(dispName)}</strong>
-        <span class="hint">${escapeHtml(s.mappingCountFmt(count))}</span>
-        ${isAct ? `<span class="pill pill-accent">${escapeHtml(s.profileActivePill)}</span>` : ''}
+        <span class="hint">${escapeHtml(fmt("mappingCountFmt", { count }))}</span>
+        ${isAct ? `<span class="pill pill-accent">${escapeHtml(L("profileActivePill"))}</span>` : ''}
       </div>
       <div class="list-item-actions">
-        ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">${escapeHtml(s.profileSwitchBtn)}</button>`}
-        <button class="btn" data-clone="${escapeHtml(p.name)}" title="${escapeHtml(s.profileCloneTitle)}">${escapeHtml(s.profileCloneBtn)}</button>
-        ${config.profiles.length > 1 ? `<button class="btn danger" data-del="${escapeHtml(p.name)}">${escapeHtml(s.profileDeleteBtn)}</button>` : ''}
+        ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">${escapeHtml(L("profileSwitchBtn"))}</button>`}
+        <button class="btn" data-clone="${escapeHtml(p.name)}" title="${escapeHtml(L("profileCloneTitle"))}">${escapeHtml(L("profileCloneBtn"))}</button>
+        ${config.profiles.length > 1 ? `<button class="btn danger" data-del="${escapeHtml(p.name)}">${escapeHtml(L("profileDeleteBtn"))}</button>` : ''}
       </div>
     `;
     list.appendChild(row);
@@ -3903,7 +3776,7 @@ function renderProfilesTab() {
       try {
         await api("POST", "/api/profile/switch", { name: b.getAttribute("data-sw") });
         await loadStatus();
-        showToast(t().toastProfileSwitched);
+        showToast(L("toastProfileSwitched"));
       } catch (e) { showToast(e.message, true); }
     };
   });
@@ -3917,7 +3790,7 @@ function renderProfilesTab() {
           newName,
           sourceName,
           true,
-          t().toastProfileClonedFromFmt(dispSrc, newName)
+          fmt("toastProfileClonedFromFmt", { src: dispSrc, dst: newName })
         );
       } catch (e) { showToast(e.message, true); }
     };
@@ -3933,7 +3806,7 @@ function renderProfilesTab() {
       if (selectedCloneSource === targetName) {
         selectedCloneSource = "";
       }
-      try { await saveConfigToServer(next, t().toastProfileDeleted, true); }
+      try { await saveConfigToServer(next, L("toastProfileDeleted"), true); }
       catch (e) { showToast(e.message, true); }
     };
   });
@@ -3950,7 +3823,7 @@ function renderProfilesTab() {
         <span class="hint">${escapeHtml(dispLabel)}</span>
       </div>
       <div class="list-item-actions">
-        ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">${escapeHtml(s.profileDeleteBtn)}</button>` : `<span class="pill">${escapeHtml(s.defaultPill)}</span>`}
+        ${config.target_devices.length > 1 ? `<button class="btn danger" data-del-vp="${escapeHtml(td.vid_pid)}">${escapeHtml(L("profileDeleteBtn"))}</button>` : `<span class="pill">${escapeHtml(L("defaultPill"))}</span>`}
       </div>
     `;
     tList.appendChild(row);
@@ -3961,7 +3834,7 @@ function renderProfilesTab() {
       const next = JSON.parse(JSON.stringify(config));
       next.target_devices = next.target_devices.filter(x => x.vid_pid !== vp);
       try {
-        await saveConfigToServer(next, t().toastTargetRemoved);
+        await saveConfigToServer(next, L("toastTargetRemoved"));
         await refreshDevices();
       } catch (e) { showToast(e.message, true); }
     };
@@ -3979,20 +3852,19 @@ function renderProfilesTab() {
 
 function renderDevicesFromCache() {
   if (!lastDevicesRes) return;
-  const s = t();
   const onlyTargets = document.getElementById("chkOnlyTargetDevs").checked;
   const tbody = document.getElementById("deviceTableBody");
   tbody.innerHTML = "";
   const filtered = (lastDevicesRes.devices || []).filter(d => !onlyTargets || d.is_target);
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="hint" style="text-align:center;padding:16px;">${escapeHtml(s.noDevicesMsg)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="hint" style="text-align:center;padding:16px;">${escapeHtml(L("noDevicesMsg"))}</td></tr>`;
     return;
   }
   for (const d of filtered) {
     const tr = document.createElement("tr");
     const statusPill = d.winusb_direct
-      ? `<span class="pill pill-ok">${escapeHtml(s.badgeWinUsbDirect)}</span>`
-      : (d.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeMatch)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`);
+      ? `<span class="pill pill-ok">${escapeHtml(L("badgeWinUsbDirect"))}</span>`
+      : (d.is_target ? `<span class="pill pill-ok">${escapeHtml(L("badgeMatch"))}</span>` : `<span class="pill">${escapeHtml(L("badgeOther"))}</span>`);
     tr.innerHTML = `
       <td class="col-status">${statusPill}</td>
       <td class="col-transport">${escapeHtml(d.transport)}</td>
@@ -4022,13 +3894,12 @@ async function refreshDevices() {
 }
 
 function renderEvents() {
-  const s = t();
   const tbody = document.getElementById("eventTableBody");
   tbody.innerHTML = "";
   const topFirst = document.getElementById("chkAutoScrollEvents").checked;
   const list = topFirst ? [...recentEvents].reverse() : recentEvents;
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="hint" style="text-align:center;padding:16px;">${escapeHtml(s.noEventsMsg)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="hint" style="text-align:center;padding:16px;">${escapeHtml(L("noEventsMsg"))}</td></tr>`;
     return;
   }
   for (const ev of list) {
@@ -4044,7 +3915,7 @@ function renderEvents() {
       <td class="col-channel">${escapeHtml(translateEventChannel(ev.channel))}</td>
       <td class="col-raw mono">${escapeHtml(translateRawCode(ev.raw_code))}</td>
       <td class="col-btn">${escapeHtml(btnLbl)}</td>
-      <td class="col-target">${ev.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeTarget)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
+      <td class="col-target">${ev.is_target ? `<span class="pill pill-ok">${escapeHtml(L("badgeTarget"))}</span>` : `<span class="pill">${escapeHtml(L("badgeOther"))}</span>`}</td>
       <td class="col-action">${trigBadge}${escapeHtml(translateEventAction(ev.applied_action))}</td>
     `;
     tbody.appendChild(tr);
@@ -4075,7 +3946,9 @@ async function pollOnce(waitMs) {
     if (learnMode && data.last_detected_button) {
       selectButton(data.last_detected_button, true);
       const bMeta = buttonsMeta.find(b => b.key === data.last_detected_button);
-      showToast(t().toastDetectedFmt(bMeta ? getButtonLabel(bMeta) : data.last_detected_button));
+      showToast(fmt("toastDetectedFmt", {
+        label: bMeta ? getButtonLabel(bMeta) : data.last_detected_button
+      }));
     }
   }
   if (typeof data.state_version === "number" && data.state_version !== stateVersion) {
@@ -4161,8 +4034,11 @@ function renderAll() {
 async function loadStatus(preserveDraft) {
   appStatus = await api("GET", "/api/status");
   config = appStatus.config;
-  const lang = (config && config.language) || appStatus.language || "ko";
-  currentLang = lang === "en" ? "en" : "ko";
+  const lang = (config && config.language) || appStatus.language || INITIAL_LANG || "ko";
+  if (!localeCache[lang]) {
+    try { await ensureLocaleLoaded(lang); } catch (_) {}
+  }
+  currentLang = localeCache[lang] ? lang : "en";
   buttonsMeta = appStatus.buttons || [];
   learnMode = !!appStatus.learn_mode;
   if (typeof appStatus.state_version === "number") {
@@ -4179,9 +4055,8 @@ async function loadStatus(preserveDraft) {
 
 function updateLearnBtn() {
   const btn = document.getElementById("btnLearnMode");
-  const s = t();
-  btn.textContent = learnMode ? s.learnBtnActive : s.learnBtnIdle;
-  btn.title = learnMode ? s.learnBtnActiveTitle : s.learnBtnTitle;
+  btn.textContent = learnMode ? L("learnBtnActive") : L("learnBtnIdle");
+  btn.title = learnMode ? L("learnBtnActiveTitle") : L("learnBtnTitle");
   btn.className = learnMode ? "btn active-toggle" : "btn";
 }
 
@@ -4193,9 +4068,53 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
-// 이벤트 바인딩
-document.getElementById("btnLangKo").onclick = () => switchLanguage("ko");
-document.getElementById("btnLangEn").onclick = () => switchLanguage("en");
+// 언어 드롭다운 바인딩
+const langTriggerEl = document.getElementById("btnLangDropdown");
+const langMenuEl = document.getElementById("langDropdownMenu");
+if (langTriggerEl) {
+  langTriggerEl.onclick = (e) => {
+    e.stopPropagation();
+    toggleLangDropdown();
+  };
+  langTriggerEl.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      openLangDropdown(true);
+    } else if (e.key === "Escape" && isLangDropdownOpen()) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeLangDropdown(true);
+    }
+  });
+}
+if (langMenuEl) {
+  langMenuEl.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      moveLangOptionFocus(1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      moveLangOptionFocus(-1);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      e.stopPropagation();
+      moveLangOptionFocus("first");
+    } else if (e.key === "End") {
+      e.preventDefault();
+      e.stopPropagation();
+      moveLangOptionFocus("last");
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeLangDropdown(true);
+    } else if (e.key === "Tab") {
+      closeLangDropdown(false);
+    }
+  });
+}
 
 const TAB_ORDER = ["remap", "profiles", "monitor"];
 
@@ -4214,6 +4133,7 @@ function cycleTab(delta) {
 
 function switchTab(tName) {
   closeBtnContextMenu();
+  closeLangDropdown(false);
   if (isEditableTextTarget(document.activeElement)) {
     document.activeElement.blur();
   }
@@ -4235,10 +4155,13 @@ document.querySelectorAll("[data-btn]").forEach(el => {
 });
 
 function getButtonDisplayName(btnKey) {
+  const locLbl = activeLocale()?.buttons?.[btnKey]?.label;
+  if (locLbl) return locLbl;
+  const enLbl = EN_LOCALE?.buttons?.[btnKey]?.label;
+  if (enLbl) return enLbl;
   const meta = buttonsMeta.find(b => b.key === btnKey);
-  if (meta) return getButtonLabel(meta);
-  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
-  return btnNames[btnKey] || btnKey;
+  if (meta) return meta.label;
+  return btnKey;
 }
 
 function closeBtnContextMenu() {
@@ -4249,11 +4172,11 @@ function closeBtnContextMenu() {
 
 function openBtnContextMenu(btnKey, clientX, clientY) {
   if (learnMode || recordingShortcut || !config || !btnKey) return;
+  closeLangDropdown(false);
   const menu = document.getElementById("btnContextMenu");
   if (!menu) return;
 
   ctxMenuBtnKey = btnKey;
-  const s = t();
   const prof = getActiveProfileObj();
   const all = getButtonAllTriggers(prof, btnKey);
   const curTrig = resolveTriggerForButton(btnKey, selectedTrigger);
@@ -4265,7 +4188,7 @@ function openBtnContextMenu(btnKey, clientX, clientY) {
   let pasteTagHtml = "";
   if (buttonClipboard) {
     const tagTxt = buttonClipboard.mode === "all_triggers"
-      ? s.ctxPasteTagAll
+      ? L("ctxPasteTagAll")
       : formatTriggerLabel(buttonClipboard.sourceTrigger);
     pasteTagHtml = `<span class="ctx-menu-tag">${escapeHtml(tagTxt)}</span>`;
   }
@@ -4273,20 +4196,20 @@ function openBtnContextMenu(btnKey, clientX, clientY) {
   menu.innerHTML = `
     <div class="ctx-menu-header">${escapeHtml(btnLbl)}</div>
     <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="copy-trigger">
-      <span>${escapeHtml(s.ctxCopyTriggerFmt(formatTriggerLabel(curTrig)))}</span>
+      <span>${escapeHtml(fmt("ctxCopyTriggerFmt", { trig: formatTriggerLabel(curTrig) }))}</span>
     </button>
     <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="copy-all">
-      <span>${escapeHtml(s.ctxCopyAll)}</span>
+      <span>${escapeHtml(L("ctxCopyAll"))}</span>
     </button>
     <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="paste" ${buttonClipboard ? "" : "disabled"}>
-      <span>${escapeHtml(s.ctxPaste)}</span>${pasteTagHtml}
+      <span>${escapeHtml(L("ctxPaste"))}</span>${pasteTagHtml}
     </button>
     <div class="ctx-menu-divider" role="separator"></div>
     <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="reset-trigger" ${hasCurMap ? "" : "disabled"}>
-      <span>${escapeHtml(s.ctxResetTrigger)}</span>
+      <span>${escapeHtml(L("ctxResetTrigger"))}</span>
     </button>
     <button type="button" class="ctx-menu-item danger" role="menuitem" data-ctx-action="reset-all" ${hasAnyMap ? "" : "disabled"}>
-      <span>${escapeHtml(s.ctxResetAll)}</span>
+      <span>${escapeHtml(L("ctxResetAll"))}</span>
     </button>
   `;
 
@@ -4312,7 +4235,6 @@ async function handleBtnContextAction(action) {
   closeBtnContextMenu();
   if (!btnKey || !config) return;
 
-  const s = t();
   const prof = getActiveProfileObj();
   const all = getButtonAllTriggers(prof, btnKey);
   const curTrig = resolveTriggerForButton(btnKey, selectedTrigger);
@@ -4325,7 +4247,11 @@ async function handleBtnContextAction(action) {
       sourceTrigger: curTrig,
       action: act
     };
-    showToast(s.toastCtxCopiedTrigFmt(btnLbl, formatTriggerLabel(curTrig), formatActionShort(act)));
+    showToast(fmt("toastCtxCopiedTrigFmt", {
+      btn: btnLbl,
+      trig: formatTriggerLabel(curTrig),
+      action: formatActionShort(act)
+    }));
     return;
   }
 
@@ -4338,7 +4264,7 @@ async function handleBtnContextAction(action) {
     };
     const count = ["single", "double", "long"].filter(k => isMappedAction(triggers[k])).length;
     buttonClipboard = { mode: "all_triggers", triggers };
-    showToast(s.toastCtxCopiedAllFmt(btnLbl, count));
+    showToast(fmt("toastCtxCopiedAllFmt", { btn: btnLbl, count }));
     return;
   }
 
@@ -4357,7 +4283,10 @@ async function handleBtnContextAction(action) {
       const act = cloneAction(buttonClipboard.action);
       if (act.type === "passthrough") delete targetProf[mapKey][btnKey];
       else targetProf[mapKey][btnKey] = act;
-      toastMsg = s.toastCtxPastedTrigFmt(btnLbl, formatTriggerLabel(curTrig));
+      toastMsg = fmt("toastCtxPastedTrigFmt", {
+        btn: btnLbl,
+        trig: formatTriggerLabel(curTrig)
+      });
     } else {
       const tr = buttonClipboard.triggers;
       for (const trig of ["single", "double"]) {
@@ -4370,11 +4299,11 @@ async function handleBtnContextAction(action) {
         const act = cloneAction(tr.long);
         if (act.type === "passthrough") delete targetProf.long_press_mappings[btnKey];
         else targetProf.long_press_mappings[btnKey] = act;
-        toastMsg = s.toastCtxPastedAllFmt(btnLbl);
+        toastMsg = fmt("toastCtxPastedAllFmt", { btn: btnLbl });
       } else {
         toastMsg = isMappedAction(tr.long)
-          ? s.toastCtxPastedSkipLongFmt(btnLbl)
-          : s.toastCtxPastedAllFmt(btnLbl);
+          ? fmt("toastCtxPastedSkipLongFmt", { btn: btnLbl })
+          : fmt("toastCtxPastedAllFmt", { btn: btnLbl });
       }
     }
     try {
@@ -4387,7 +4316,11 @@ async function handleBtnContextAction(action) {
     const mapKey = getTriggerMapKey(curTrig);
     delete targetProf[mapKey][btnKey];
     try {
-      await saveConfigToServer(next, s.toastCtxResetTrigFmt(btnLbl, formatTriggerLabel(curTrig)), true);
+      await saveConfigToServer(
+        next,
+        fmt("toastCtxResetTrigFmt", { btn: btnLbl, trig: formatTriggerLabel(curTrig) }),
+        true
+      );
     } catch (e) { showToast(e.message, true); }
     return;
   }
@@ -4397,7 +4330,7 @@ async function handleBtnContextAction(action) {
     delete targetProf.double_press_mappings[btnKey];
     delete targetProf.long_press_mappings[btnKey];
     try {
-      await saveConfigToServer(next, s.toastCtxResetAllFmt(btnLbl), true);
+      await saveConfigToServer(next, fmt("toastCtxResetAllFmt", { btn: btnLbl }), true);
     } catch (e) { showToast(e.message, true); }
   }
 }
@@ -4434,10 +4367,17 @@ document.addEventListener("contextmenu", (e) => {
 
 document.addEventListener("mousedown", (e) => {
   const menu = document.getElementById("btnContextMenu");
-  if (!menu || menu.hidden) return;
-  const inMenu = e.target && e.target.closest ? e.target.closest("#btnContextMenu") : null;
-  if (!inMenu) {
-    closeBtnContextMenu();
+  if (menu && !menu.hidden) {
+    const inMenu = e.target && e.target.closest ? e.target.closest("#btnContextMenu") : null;
+    if (!inMenu) {
+      closeBtnContextMenu();
+    }
+  }
+  if (isLangDropdownOpen()) {
+    const inLang = e.target && e.target.closest ? e.target.closest("#langDropdown") : null;
+    if (!inLang) {
+      closeLangDropdown(false);
+    }
   }
 });
 
@@ -4450,9 +4390,9 @@ document.querySelectorAll("[data-unsupported]").forEach(el => {
     const key = el.getAttribute("data-unsupported");
     const u = (appStatus?.unsupported_buttons || []).find(x => x.key === key);
     if (u) {
-      const lbl = currentLang === "en" ? (u.label_en || u.label) : u.label;
-      const reason = currentLang === "en" ? (u.reason_en || u.reason) : u.reason;
-      showToast(t().unsupportedToastFmt(lbl, reason));
+      const lbl = getUnsupportedLabel(u);
+      const reason = getUnsupportedReason(u);
+      showToast(fmt("unsupportedToastFmt", { label: lbl, reason }));
     }
     const det = document.getElementById("unsupportedDetails");
     if (det) det.open = true;
@@ -4503,7 +4443,7 @@ document.getElementById("btnSaveAction").onclick = async () => {
     prof[mapKey][selectedButtonKey] = draftAction;
   }
   try {
-    await saveConfigToServer(next, t().toastSaved);
+    await saveConfigToServer(next, L("toastSaved"));
   } catch (e) {
     showToast(e.message, true);
   }
@@ -4515,7 +4455,7 @@ document.getElementById("btnTestAction").onclick = async () => {
       trigger: selectedTrigger,
       action: draftAction
     });
-    showToast(res.message || t().toastTestExecuted, !res.executed);
+    showToast(res.message || L("toastTestExecuted"), !res.executed);
   } catch (e) {
     showToast(e.message, true);
   }
@@ -4529,7 +4469,7 @@ document.getElementById("btnRevertOne").onclick = async () => {
   const mapKey = getTriggerMapKey(selectedTrigger);
   if (prof && prof[mapKey]) delete prof[mapKey][selectedButtonKey];
   try {
-    await saveConfigToServer(next, t().toastRevertedOne);
+    await saveConfigToServer(next, L("toastRevertedOne"));
   } catch (e) {
     showToast(e.message, true);
   }
@@ -4546,7 +4486,7 @@ document.getElementById("btnResetProfile").onclick = async () => {
   }
   draftAction = { type: "passthrough" };
   try {
-    await saveConfigToServer(next, t().toastResetAll);
+    await saveConfigToServer(next, L("toastResetAll"));
   } catch (e) {
     showToast(e.message, true);
   }
@@ -4564,7 +4504,7 @@ document.getElementById("topProfileSelect").onchange = async (e) => {
   try {
     await api("POST", "/api/profile/switch", { name: e.target.value });
     await loadStatus();
-    showToast(t().toastProfileSwitchedNameFmt(localizeProfileName(e.target.value)));
+    showToast(fmt("toastProfileSwitchedNameFmt", { name: localizeProfileName(e.target.value) }));
   } catch (err) { showToast(err.message, true); }
 };
 
@@ -4574,7 +4514,7 @@ document.getElementById("btnPause").onclick = async () => {
     const res = await api("POST", "/api/pause", { paused: !appStatus.paused });
     appStatus.paused = !!res.paused;
     renderTopBar();
-    showToast(appStatus.paused ? t().toastPaused : t().toastResumed);
+    showToast(appStatus.paused ? L("toastPaused") : L("toastResumed"));
   } catch (e) { showToast(e.message, true); }
 };
 
@@ -4583,7 +4523,7 @@ document.getElementById("chkAutostart").onchange = async (e) => {
     const res = await api("POST", "/api/autostart", { enabled: e.target.checked });
     appStatus.autostart = !!res.autostart;
     renderTopBar();
-    showToast(appStatus.autostart ? t().toastAutostartOn : t().toastAutostartOff);
+    showToast(appStatus.autostart ? L("toastAutostartOn") : L("toastAutostartOff"));
   } catch (err) {
     e.target.checked = !e.target.checked;
     showToast(err.message, true);
@@ -4592,12 +4532,11 @@ document.getElementById("chkAutostart").onchange = async (e) => {
 
 async function addProfileFromForm() {
   if (!config) return;
-  const s = t();
   const nameInput = document.getElementById("newProfileName");
   const sourceSel = document.getElementById("newProfileSourceSelect");
   const name = nameInput.value.trim();
-  if (!name) return showToast(s.toastEnterProfileName, true);
-  if (config.profiles.some(p => p.name === name)) return showToast(s.toastDuplicateProfile, true);
+  if (!name) return showToast(L("toastEnterProfileName"), true);
+  if (config.profiles.some(p => p.name === name)) return showToast(L("toastDuplicateProfile"), true);
 
   let sourceName = sourceSel ? sourceSel.value : "";
   if (sourceName && !config.profiles.some(p => p.name === sourceName)) {
@@ -4606,8 +4545,8 @@ async function addProfileFromForm() {
     if (sourceSel) sourceSel.value = "";
   }
   const toastMsg = sourceName
-    ? s.toastProfileClonedFromFmt(localizeProfileName(sourceName), name)
-    : s.toastProfileAddedFmt(name);
+    ? fmt("toastProfileClonedFromFmt", { src: localizeProfileName(sourceName), dst: name })
+    : fmt("toastProfileAddedFmt", { name });
   try {
     const res = await cloneProfileViaApi(name, sourceName, true, toastMsg);
     if (res) nameInput.value = "";
@@ -4630,19 +4569,18 @@ document.getElementById("newProfileSourceSelect").onchange = (e) => {
 };
 
 document.getElementById("btnRenameProfile").onclick = async () => {
-  const s = t();
   const newName = document.getElementById("renameProfileInput").value.trim();
-  if (!newName) return showToast(s.toastEnterNewName, true);
+  if (!newName) return showToast(L("toastEnterNewName"), true);
   const next = JSON.parse(JSON.stringify(config));
   const cur = next.active_profile;
   if (cur !== newName && next.profiles.some(p => p.name === newName)) {
-    return showToast(s.toastDuplicateProfile, true);
+    return showToast(L("toastDuplicateProfile"), true);
   }
   const p = next.profiles.find(x => x.name === cur);
   if (p) p.name = newName;
   next.active_profile = newName;
   try {
-    await saveConfigToServer(next, t().toastProfileRenamed);
+    await saveConfigToServer(next, L("toastProfileRenamed"));
     if (selectedCloneSource === cur) {
       selectedCloneSource = newName;
       renderProfileSourceSelect();
@@ -4653,14 +4591,13 @@ document.getElementById("btnRenameProfile").onclick = async () => {
 
 document.getElementById("btnDuplicateProfile").onclick = async () => {
   if (!config) return;
-  const s = t();
   const sourceName = config.active_profile;
   const customName = document.getElementById("renameProfileInput").value.trim();
   const newName = customName || generateUniqueCopyName(sourceName);
-  if (config.profiles.some(p => p.name === newName)) return showToast(s.toastDuplicateProfile, true);
+  if (config.profiles.some(p => p.name === newName)) return showToast(L("toastDuplicateProfile"), true);
   const toastMsg = customName
-    ? s.toastProfileDuplicatedFmt(newName)
-    : s.toastProfileClonedFromFmt(localizeProfileName(sourceName), newName);
+    ? fmt("toastProfileDuplicatedFmt", { name: newName })
+    : fmt("toastProfileClonedFromFmt", { src: localizeProfileName(sourceName), dst: newName });
   try {
     const res = await cloneProfileViaApi(newName, sourceName, true, toastMsg);
     if (res) document.getElementById("renameProfileInput").value = "";
@@ -4677,7 +4614,7 @@ document.getElementById("btnExportJson").onclick = async () => {
     a.download = "g10s-remapper-config.json";
     a.click();
     URL.revokeObjectURL(url);
-    showToast(t().toastExported);
+    showToast(L("toastExported"));
   } catch (e) { showToast(e.message, true); }
 };
 
@@ -4688,31 +4625,22 @@ document.getElementById("fileImportJson").onchange = async (e) => {
     const txt = await file.text();
     const parsed = JSON.parse(txt);
     const res = await api("POST", "/api/config/import", parsed);
-    config = res.config;
-    appStatus.config = config;
-    appStatus.language = config.language;
-    appStatus.active_profile = config.active_profile;
-    currentLang = config.language === "en" ? "en" : "ko";
-    applyStaticTranslations();
-    draftAction = cloneAction(getSavedTriggerAction(getActiveProfileObj(), selectedButtonKey, selectedTrigger));
-    renderAll();
-    showToast(t().toastImported);
+    await applyServerConfig(res, L("toastImported"), true);
   } catch (err) {
-    showToast(t().toastImportFailedFmt(err.message), true);
+    showToast(fmt("toastImportFailedFmt", { msg: err.message }), true);
   } finally {
     e.target.value = "";
   }
 };
 
 document.getElementById("btnAddTarget").onclick = async () => {
-  const s = t();
   const vp = document.getElementById("newVidPid").value.trim();
-  const lbl = document.getElementById("newVidLabel").value.trim() || s.defaultCustomLabel;
-  if (!vp) return showToast(s.toastEnterVidPid, true);
+  const lbl = document.getElementById("newVidLabel").value.trim() || L("defaultCustomLabel");
+  if (!vp) return showToast(L("toastEnterVidPid"), true);
   const next = JSON.parse(JSON.stringify(config));
   next.target_devices.push({ vid_pid: vp, label: lbl });
   try {
-    await saveConfigToServer(next, t().toastTargetAdded);
+    await saveConfigToServer(next, L("toastTargetAdded"));
     document.getElementById("newVidPid").value = "";
     document.getElementById("newVidLabel").value = "";
     await refreshDevices();
@@ -4732,7 +4660,7 @@ async function runMi02IsolationAction(endpoint) {
       }
     }
     if (res.cancelled) {
-      showToast(res.message || t().toastMi02UacCancelled, true);
+      showToast(res.message || L("toastMi02UacCancelled"), true);
     } else {
       await loadStatus(isEditorDirty() ? cloneAction(draftAction) : null);
       await refreshDevices();
@@ -4752,21 +4680,20 @@ document.getElementById("btnMi02RestoreHid").onclick = () => runMi02IsolationAct
 
 document.getElementById("btnSaveTiming").onclick = async () => {
   if (!config) return;
-  const s = t();
   const dbl = Number(document.getElementById("inputDoublePressMs").value);
   const lng = Number(document.getElementById("inputLongPressMs").value);
   if (
     !Number.isInteger(dbl) || dbl < 150 || dbl > 600 ||
     !Number.isInteger(lng) || lng < 250 || lng > 1500
   ) {
-    showToast(s.toastTimingInvalid, true);
+    showToast(L("toastTimingInvalid"), true);
     return;
   }
   const next = JSON.parse(JSON.stringify(config));
   next.double_press_ms = dbl;
   next.long_press_ms = lng;
   try {
-    await saveConfigToServer(next, s.toastTimingSavedFmt(dbl, lng));
+    await saveConfigToServer(next, fmt("toastTimingSavedFmt", { double: dbl, long: lng }));
   } catch (e) {
     showToast(e.message, true);
   }
@@ -4774,14 +4701,13 @@ document.getElementById("btnSaveTiming").onclick = async () => {
 
 document.getElementById("btnResetTiming").onclick = async () => {
   if (!config) return;
-  const s = t();
   document.getElementById("inputDoublePressMs").value = "280";
   document.getElementById("inputLongPressMs").value = "450";
   const next = JSON.parse(JSON.stringify(config));
   next.double_press_ms = 280;
   next.long_press_ms = 450;
   try {
-    await saveConfigToServer(next, s.toastTimingSavedFmt(280, 450));
+    await saveConfigToServer(next, fmt("toastTimingSavedFmt", { double: 280, long: 450 }));
   } catch (e) {
     showToast(e.message, true);
   }
@@ -4894,6 +4820,8 @@ async function fitAppWindowOnce() {
   }
 }
 
+applyStaticTranslations();
+
 (async function init() {
   try {
     await loadStatus();
@@ -4902,7 +4830,7 @@ async function fitAppWindowOnce() {
     await pollOnce(0);
     startLongPollLoop();
   } catch (e) {
-    showToast(t().toastInitFailFmt(e.message), true);
+    showToast(fmt("toastInitFailFmt", { msg: e.message }), true);
   }
 })();
 </script>

@@ -102,6 +102,7 @@ impl MouseAction {
         }
     }
 
+    #[allow(dead_code)]
     pub fn label_en(self) -> &'static str {
         match self {
             MouseAction::LeftClick => "Left Click",
@@ -164,6 +165,7 @@ impl MediaAction {
         }
     }
 
+    #[allow(dead_code)]
     pub fn label_en(self) -> &'static str {
         match self {
             MediaAction::PlayPause => "Play / Pause",
@@ -252,6 +254,7 @@ impl Action {
         }
     }
 
+    #[allow(dead_code)]
     pub fn describe_en(&self) -> String {
         match self {
             Action::Passthrough => "Passthrough".to_string(),

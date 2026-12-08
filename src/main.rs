@@ -10,6 +10,7 @@ mod device_match;
 mod hid_parser;
 mod hook_engine;
 mod http_server;
+mod i18n;
 mod icon_art;
 mod json;
 mod raw_input;
@@ -259,13 +260,52 @@ fn run_self_test() -> ExitCode {
         .get("language")
         .and_then(|v| v.as_str())
         .unwrap_or("");
+    let has_langs = parsed
+        .get("supported_languages")
+        .and_then(|v| v.as_array())
+        .map(|a| a.len() == i18n::SUPPORTED_LANGUAGES.len())
+        .unwrap_or(false);
     let has_mi02_fields = parsed.get("mi02_winusb_active").and_then(|v| v.as_bool()).is_some()
         && parsed
             .get("mi02_isolation_state")
             .and_then(|v| v.as_str())
             .is_some();
-    if status_lang != "ko" || !has_mi02_fields {
-        eprintln!("[실패] /api/status 초기 language('ko') 또는 mi02 격리 필드 검증 오류");
+    if status_lang != "ko" || !has_langs || !has_mi02_fields {
+        eprintln!("[실패] /api/status 초기 language('ko'), supported_languages 또는 mi02 격리 필드 검증 오류");
+        cleanup_self_test(&state, srv, worker_handle);
+        return ExitCode::FAILURE;
+    }
+    let (loc_unauth, _) = match loopback_http_call(port, "GET", "/api/locale?lang=en", None, None) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[실패] 미인증 /api/locale 호출 실패: {}", e);
+            cleanup_self_test(&state, srv, worker_handle);
+            return ExitCode::FAILURE;
+        }
+    };
+    let (loc_bad, _) =
+        match loopback_http_call(port, "GET", "/api/locale?lang=jp", Some(&token), None) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] 잘못된 /api/locale 호출 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    let (loc_ok, loc_body) =
+        match loopback_http_call(port, "GET", "/api/locale?lang=ja", Some(&token), None) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] /api/locale?lang=ja 호출 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    if loc_unauth != 401 || loc_bad != 400 || loc_ok != 200 || !loc_body.contains("\"ja\"") {
+        eprintln!(
+            "[실패] /api/locale 검증 오류 (unauth={}, bad={}, ok={})",
+            loc_unauth, loc_bad, loc_ok
+        );
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -318,8 +358,17 @@ fn run_self_test() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-    if html_code != 200 || !html_body.contains("G10S Remapper") || html_body.contains("__G10S_TOKEN__") {
-        eprintln!("[실패] 내장 한국어 UI HTML 토큰 치환 검증 실패");
+    if html_code != 200
+        || !html_body.contains("G10S Remapper — ")
+        || html_body.contains("__G10S_TOKEN__")
+        || html_body.contains("__G10S_INITIAL_LOCALE__")
+        || html_body.contains("__G10S_EN_LOCALE__")
+        || html_body.contains("__G10S_SUPPORTED_LANGS__")
+        || html_body.contains("__G10S_INITIAL_LANG__")
+        || html_body.contains("__G10S_HTML_LANG__")
+        || html_body.contains("__G10S_DOC_TITLE__")
+    {
+        eprintln!("[실패] 내장 다중언어 UI HTML 토큰 치환 검증 실패");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }

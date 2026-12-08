@@ -11,7 +11,7 @@ use crate::json::{parse_json, to_json_pretty, JsonValue};
 use crate::trigger_engine::{ButtonTriggers, TimingConfig, TriggerKind};
 
 pub const CURRENT_CONFIG_VERSION: u32 = 1;
-pub const DEFAULT_LANGUAGE: &str = "ko";
+pub const DEFAULT_LANGUAGE: &str = crate::i18n::DEFAULT_LANGUAGE;
 pub const DEFAULT_DOUBLE_PRESS_MS: u32 = 280;
 pub const MIN_DOUBLE_PRESS_MS: u32 = 150;
 pub const MAX_DOUBLE_PRESS_MS: u32 = 600;
@@ -20,41 +20,38 @@ pub const MIN_LONG_PRESS_MS: u32 = 250;
 pub const MAX_LONG_PRESS_MS: u32 = 1500;
 
 pub fn normalize_language(raw: &str) -> Result<String, String> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "ko" => Ok("ko".to_string()),
-        "en" => Ok("en".to_string()),
-        _ => Err(format!(
-            "지원하지 않는 언어 설정: '{}' ('ko' 또는 'en'만 지원)",
-            raw
-        )),
+    crate::i18n::normalize_language(raw)
+}
+
+pub fn localized_device_label_for_lang(label: &str, lang: &str) -> String {
+    let trimmed = label.trim();
+    if trimmed == "사용자 지정 장치" || trimmed == "Custom Device" {
+        return crate::i18n::tr(lang, "defaultCustomLabel").to_string();
     }
+    let adapter_lbl = crate::i18n::tr(lang, "adapter24gLabel");
+    label
+        .replace("2.4G 어댑터", adapter_lbl)
+        .replace("2.4G Adapter", adapter_lbl)
+        .replace("2.4G adapter", adapter_lbl)
 }
 
 // Rust-side mirror of UI's localizeDeviceLabel; exercised directly by unit tests.
 #[allow(dead_code)]
 pub fn localized_device_label(label: &str, is_english: bool) -> String {
-    let trimmed = label.trim();
-    if is_english {
-        if trimmed == "사용자 지정 장치" {
-            return "Custom Device".to_string();
-        }
-        label.replace("2.4G 어댑터", "2.4G Adapter")
-    } else {
-        if trimmed == "Custom Device" {
-            return "사용자 지정 장치".to_string();
-        }
-        label
-            .replace("2.4G Adapter", "2.4G 어댑터")
-            .replace("2.4G adapter", "2.4G 어댑터")
-    }
+    localized_device_label_for_lang(label, if is_english { "en" } else { "ko" })
 }
 
-pub fn localized_profile_name<'a>(name: &'a str, is_english: bool) -> &'a str {
-    if is_english && name == "기본" {
-        "Default"
+pub fn localized_profile_name_for_lang<'a>(name: &'a str, lang: &str) -> &'a str {
+    if name == "기본" {
+        crate::i18n::tr(lang, "defaultProfileName")
     } else {
         name
     }
+}
+
+#[allow(dead_code)]
+pub fn localized_profile_name<'a>(name: &'a str, is_english: bool) -> &'a str {
+    localized_profile_name_for_lang(name, if is_english { "en" } else { "ko" })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -286,6 +283,7 @@ fn parse_timing_ms(v: &JsonValue, field: &str, default_val: u32) -> Result<u32, 
 }
 
 impl Config {
+    #[allow(dead_code)]
     pub fn is_english(&self) -> bool {
         self.language == "en"
     }
@@ -564,7 +562,7 @@ impl Config {
             None | Some(JsonValue::Null) => DEFAULT_LANGUAGE.to_string(),
             Some(val) => {
                 let s = val.as_str().ok_or_else(|| {
-                    "language 필드는 문자열('ko' 또는 'en')이어야 합니다".to_string()
+                    "language 필드는 지원 언어 코드 문자열이어야 합니다".to_string()
                 })?;
                 normalize_language(s)?
             }
@@ -1109,6 +1107,43 @@ mod tests {
                 new_name
             );
             assert_eq!(cfg, snapshot, "config mutated on failed clone_profile");
+        }
+    }
+
+    #[test]
+    fn all_10_languages_roundtrip_and_localize_without_mutating_config() {
+        let alias_cases = [
+            ("ko-KR", "ko"),
+            ("en_US", "en"),
+            ("ja-JP", "ja"),
+            ("zh_CN", "zh-CN"),
+            ("zh-Hans-SG", "zh-CN"),
+            ("zh-HK", "zh-TW"),
+            ("es-MX", "es"),
+            ("de-DE", "de"),
+            ("fr-CA", "fr"),
+            ("pt", "pt-BR"),
+            ("ru-RU", "ru"),
+        ];
+        for (raw, expected) in alias_cases {
+            let payload = format!(
+                r#"{{"version":1,"language":"{}","active_profile":"기본","profiles":[{{"name":"기본","mappings":{{"consumer_mic":{{"type":"block"}}}}}}]}}"#,
+                raw
+            );
+            let cfg = Config::from_json_str(&payload).unwrap();
+            assert_eq!(cfg.language, expected);
+            assert_eq!(cfg.active_profile, "기본");
+            assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G 어댑터)");
+            assert_eq!(cfg.active_mappings_map().len(), 1);
+
+            let roundtrip = Config::from_json_str(&cfg.to_json_pretty()).unwrap();
+            assert_eq!(roundtrip.language, expected);
+            assert_eq!(roundtrip.active_profile, "기본");
+
+            let loc_prof = localized_profile_name_for_lang(&cfg.active_profile, expected);
+            assert!(!loc_prof.is_empty());
+            let loc_dev = localized_device_label_for_lang(&cfg.target_devices[0].label, expected);
+            assert!(loc_dev.starts_with("G10S Pro BT ("));
         }
     }
 }

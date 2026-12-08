@@ -11,6 +11,7 @@ use crate::actions::{Action, WorkerMsg};
 use crate::buttons::{ALL_BUTTONS, UNSUPPORTED_BUTTONS};
 use crate::config::Config;
 use crate::device_match::extract_vid_pid_from_path;
+use crate::i18n;
 use crate::icon_art;
 use crate::json::{parse_json, to_json_compact, JsonValue};
 use crate::state::AppState;
@@ -353,6 +354,32 @@ fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
     None
 }
 
+fn decode_query_value(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'+' {
+            out.push(b' ');
+            i += 1;
+        } else if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex_str) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(b) = u8::from_str_radix(hex_str, 16) {
+                    out.push(b);
+                    i += 3;
+                    continue;
+                }
+            }
+            out.push(bytes[i]);
+            i += 1;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn is_allowed_loopback_host(host_header: &str, expected_port: u16) -> bool {
     let h = host_header.trim().to_ascii_lowercase();
     if expected_port == 0 {
@@ -390,13 +417,30 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/") => {
             state.touch_ui_heartbeat();
-            let rendered = UI_HTML.replace("__G10S_TOKEN__", &state.auth_token);
+            let lang = state.config.read().unwrap().language.clone();
+            let doc_title = i18n::escape_html_text(i18n::tr(&lang, "documentTitle"));
+            let initial_locale =
+                i18n::escape_json_for_inline_script(&i18n::locale_json_compact(&lang));
+            let en_locale =
+                i18n::escape_json_for_inline_script(&i18n::locale_json_compact("en"));
+            let supported_langs = i18n::escape_json_for_inline_script(&to_json_compact(
+                &i18n::supported_languages_json(),
+            ));
+            let rendered = UI_HTML
+                .replace("__G10S_TOKEN__", &state.auth_token)
+                .replace("__G10S_HTML_LANG__", &lang)
+                .replace("__G10S_DOC_TITLE__", &doc_title)
+                .replace("__G10S_INITIAL_LANG__", &lang)
+                .replace("__G10S_INITIAL_LOCALE__", &initial_locale)
+                .replace("__G10S_EN_LOCALE__", &en_locale)
+                .replace("__G10S_SUPPORTED_LANGS__", &supported_langs);
             HttpResponse::html(rendered)
         }
         ("GET", "/assets/g10s-pro-bt.png") => HttpResponse::png(REMOTE_IMG_PNG),
         ("GET", "/assets/app-icon-256.png") => HttpResponse::png(app_icon_256_png()),
         ("GET", "/assets/app-icon-64.png") => HttpResponse::png(app_icon_64_png()),
         ("GET", "/assets/app-icon.ico") => HttpResponse::ico(app_icon_ico()),
+        ("GET", "/api/locale") => handle_get_locale(&req.query),
         ("GET", "/api/status") => {
             state.touch_ui_heartbeat();
             state.check_watchdogs();
@@ -448,6 +492,28 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
         }
         _ => HttpResponse::json_err(404, "존재하지 않는 API 경로입니다"),
     }
+}
+
+fn handle_get_locale(query: &str) -> HttpResponse {
+    let Some(raw) = query_param(query, "lang") else {
+        return HttpResponse::json_err(400, "'lang' 쿼리 파라미터가 필요합니다");
+    };
+    let decoded = decode_query_value(raw);
+    let code = match i18n::normalize_language(&decoded) {
+        Ok(c) => c,
+        Err(e) => return HttpResponse::json_err(400, &e),
+    };
+    let meta = i18n::language_meta(&code);
+    let locale = i18n::locale_json_value(&code).clone();
+    HttpResponse::json(
+        200,
+        &JsonValue::object(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("language", JsonValue::String(code)),
+            ("meta", i18n::language_meta_json(meta)),
+            ("locale", locale),
+        ]),
+    )
 }
 
 fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
@@ -539,13 +605,9 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
         Ok(a) => a,
         Err(e) => return HttpResponse::json_err(400, &e),
     };
-    let is_en = state.config.read().unwrap().is_english();
+    let lang = state.config.read().unwrap().language.clone();
     if action.is_passthrough() || matches!(action, Action::Block) {
-        let msg = if is_en {
-            "Passthrough / Block actions have no input to inject"
-        } else {
-            "원본 유지/차단 동작은 별도 주입할 입력이 없습니다"
-        };
+        let msg = i18n::tr(&lang, "apiTestNoInject");
         return HttpResponse::json(
             200,
             &JsonValue::object(vec![
@@ -555,28 +617,12 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
             ]),
         );
     }
-    let desc = if is_en {
-        action.describe_en()
-    } else {
-        action.describe_ko()
-    };
+    let desc = i18n::describe_action(&lang, &action);
     let trig_prefix = trigger
-        .map(|t| {
-            format!(
-                "{} ",
-                if is_en {
-                    t.monitor_tag_en()
-                } else {
-                    t.monitor_tag_ko()
-                }
-            )
-        })
+        .map(|t| format!("{} ", i18n::trigger_monitor_tag(&lang, t)))
         .unwrap_or_default();
-    let msg = if is_en {
-        format!("Test action executed: {}{}", trig_prefix, desc)
-    } else {
-        format!("동작 테스트 실행: {}{}", trig_prefix, desc)
-    };
+    let detail = format!("{}{}", trig_prefix, desc);
+    let msg = i18n::tr_fmt(&lang, "apiTestExecutedFmt", &[("detail", &detail)]);
     let _ = state
         .worker_tx
         .send(WorkerMsg::TestAction { action, trigger });
@@ -658,6 +704,7 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             ),
             ("autostart", JsonValue::Bool(autostart)),
             ("language", JsonValue::String(cfg.language.clone())),
+            ("supported_languages", i18n::supported_languages_json()),
             (
                 "active_profile",
                 JsonValue::String(cfg.active_profile.clone()),
@@ -1028,15 +1075,15 @@ impl Drop for Mi02IoPauseGuard<'_> {
 }
 
 fn handle_mi02_driver_action(state: &AppState, install_winusb: bool) -> HttpResponse {
+    let lang = state.config.read().unwrap().language.clone();
     if state
         .mi02_op_in_progress
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
     {
-        return HttpResponse::json_err(409, "MI_02 드라이버 전환 작업이 이미 진행 중입니다");
+        return HttpResponse::json_err(409, i18n::tr(&lang, "apiMi02Busy"));
     }
     let _guard = Mi02OpGuard(&state.mi02_op_in_progress);
-    let is_en = state.config.read().unwrap().is_english();
     let was_active = state.is_mi02_winusb_active();
 
     let outcome = {
@@ -1055,11 +1102,7 @@ fn handle_mi02_driver_action(state: &AppState, install_winusb: bool) -> HttpResp
                 }
             }
             state.refresh_mi02_presence();
-            let msg = if is_en {
-                "Administrator UAC prompt was cancelled.".to_string()
-            } else {
-                "관리자 권한(UAC) 승인을 취소했습니다.".to_string()
-            };
+            let msg = i18n::tr(&lang, "toastMi02UacCancelled").to_string();
             HttpResponse::json(
                 200,
                 &JsonValue::object(vec![
@@ -1087,7 +1130,8 @@ fn handle_mi02_driver_action(state: &AppState, install_winusb: bool) -> HttpResp
                 }
             }
             state.refresh_mi02_presence();
-            HttpResponse::json_err(500, &err)
+            let msg = i18n::localize_mi02_error(&lang, &err);
+            HttpResponse::json_err(500, &msg)
         }
         ElevatedCliOutcome::Succeeded(msg) => {
             state.notify_winusb_rescan();
@@ -1099,6 +1143,7 @@ fn handle_mi02_driver_action(state: &AppState, install_winusb: bool) -> HttpResp
             }
             state.refresh_devices();
             state.bump_state_version();
+            let localized_msg = i18n::localize_mi02_success(&lang, install_winusb, &msg);
             HttpResponse::json(
                 200,
                 &JsonValue::object(vec![
@@ -1112,7 +1157,7 @@ fn handle_mi02_driver_action(state: &AppState, install_winusb: bool) -> HttpResp
                         "mi02_isolation_state",
                         JsonValue::String(state.mi02_isolation_state().to_string()),
                     ),
-                    ("message", JsonValue::String(msg)),
+                    ("message", JsonValue::String(localized_msg)),
                 ]),
             )
         }
@@ -1732,6 +1777,35 @@ mod tests {
                 needle
             );
         }
+
+        // v0.7.0 10개 언어 확장형 i18n · 오르카 스타일 드롭다운 · 다중 문자셋 폰트 스택 · FOUC 방지 인라인 주입 가드
+        for needle in [
+            "id=\"langDropdown\"",
+            "id=\"btnLangDropdown\"",
+            "id=\"langDropdownMenu\"",
+            "id=\"langMenuList\"",
+            "aria-haspopup=\"listbox\"",
+            "__G10S_HTML_LANG__",
+            "__G10S_DOC_TITLE__",
+            "__G10S_INITIAL_LANG__",
+            "__G10S_INITIAL_LOCALE__",
+            "__G10S_EN_LOCALE__",
+            "__G10S_SUPPORTED_LANGS__",
+            "/api/locale?lang=",
+            "Segoe UI Variable Text",
+            "Yu Gothic UI",
+            "Microsoft YaHei UI",
+            "Microsoft JhengHei UI",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing v0.7.0 guard: {}",
+                needle
+            );
+        }
+        assert!(!UI_HTML.contains("btnLangKo"));
+        assert!(!UI_HTML.contains("btnLangEn"));
+        assert!(!UI_HTML.contains("currentLang === \"en\""));
     }
 
     #[test]
@@ -2233,6 +2307,241 @@ mod tests {
         assert_eq!(rico.content_type, "image/x-icon");
         assert_eq!(&rico.body[0..4], &[0, 0, 1, 0]);
         assert_eq!(u16::from_le_bytes([rico.body[4], rico.body[5]]), 7);
+
+        srv.stop();
+    }
+
+    #[test]
+    fn http_api_locale_endpoint_auth_and_all_10_languages() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "loc_secret_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        // 1. 인증 실패 (토큰 없음 / 오토큰 -> 401)
+        let (unauth, _) =
+            loopback_http_call(port, "GET", "/api/locale?lang=ja", None, None).unwrap();
+        assert_eq!(unauth, 401);
+        let (wrong_tok, _) =
+            loopback_http_call(port, "GET", "/api/locale?lang=ja", Some("bad_tok"), None).unwrap();
+        assert_eq!(wrong_tok, 401);
+
+        // 2. Host 검증 -> 403
+        let bad_host = HttpRequest {
+            method: "GET".to_string(),
+            path: "/api/locale".to_string(),
+            query: "lang=ja&t=loc_secret_tok".to_string(),
+            headers: vec![("host".to_string(), "evil.example:80".to_string())],
+            body: Vec::new(),
+        };
+        assert_eq!(route_request(&bad_host, &state).status_code, 403);
+
+        // 3. 잘못된/누락 lang -> 400
+        for bad_q in [
+            "/api/locale",
+            "/api/locale?lang=",
+            "/api/locale?lang=jp",
+            "/api/locale?lang=invalid",
+        ] {
+            let (code, _) =
+                loopback_http_call(port, "GET", bad_q, Some("loc_secret_tok"), None).unwrap();
+            assert_eq!(code, 400, "expected 400 for {}", bad_q);
+        }
+
+        // 4. 10개 공식 언어 및 지역 별칭 -> 200 + language/meta/locale 검증
+        for meta in crate::i18n::SUPPORTED_LANGUAGES {
+            let path = format!("/api/locale?lang={}", meta.code);
+            let (code, body) =
+                loopback_http_call(port, "GET", &path, Some("loc_secret_tok"), None).unwrap();
+            assert_eq!(code, 200, "expected 200 for {}", meta.code);
+            let parsed = parse_json(&body).unwrap();
+            assert_eq!(parsed.get("ok").and_then(|v| v.as_bool()), Some(true));
+            assert_eq!(
+                parsed.get("language").and_then(|v| v.as_str()),
+                Some(meta.code)
+            );
+            assert_eq!(
+                parsed
+                    .get("meta")
+                    .and_then(|m| m.get("native_name"))
+                    .and_then(|v| v.as_str()),
+                Some(meta.native_name)
+            );
+            assert!(
+                parsed
+                    .get("locale")
+                    .and_then(|l| l.get("documentTitle"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.starts_with("G10S Remapper — "))
+                    .unwrap_or(false),
+                "locale {} missing G10S Remapper documentTitle prefix",
+                meta.code
+            );
+        }
+
+        for (alias, canonical) in [
+            ("zh-Hans", "zh-CN"),
+            ("zh-Hant", "zh-TW"),
+            ("pt", "pt-BR"),
+            ("ko_KR", "ko"),
+        ] {
+            let path = format!("/api/locale?lang={}", alias);
+            let (code, body) =
+                loopback_http_call(port, "GET", &path, Some("loc_secret_tok"), None).unwrap();
+            assert_eq!(code, 200);
+            let parsed = parse_json(&body).unwrap();
+            assert_eq!(
+                parsed.get("language").and_then(|v| v.as_str()),
+                Some(canonical)
+            );
+        }
+
+        srv.stop();
+    }
+
+    #[test]
+    fn http_api_status_exposes_10_supported_languages() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "st_lang_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        let (code, body) =
+            loopback_http_call(port, "GET", "/api/status", Some("st_lang_tok"), None).unwrap();
+        assert_eq!(code, 200);
+        let parsed = parse_json(&body).unwrap();
+        let langs = parsed
+            .get("supported_languages")
+            .and_then(|v| v.as_array())
+            .expect("supported_languages array missing in /api/status");
+        let codes: Vec<&str> = langs
+            .iter()
+            .filter_map(|item| item.get("code").and_then(|v| v.as_str()))
+            .collect();
+        assert_eq!(
+            codes,
+            vec![
+                "ko", "en", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru"
+            ]
+        );
+
+        srv.stop();
+    }
+
+    #[test]
+    fn html_root_injects_initial_locale_without_placeholders_across_languages() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "ssr_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        for code in ["ko", "en", "ja", "zh-CN", "ru"] {
+            {
+                let mut cfg = state.config.write().unwrap();
+                cfg.language = code.to_string();
+            }
+            let req = HttpRequest {
+                method: "GET".to_string(),
+                path: "/".to_string(),
+                query: "t=ssr_tok".to_string(),
+                headers: vec![("host".to_string(), format!("127.0.0.1:{}", port))],
+                body: Vec::new(),
+            };
+            let resp = route_request(&req, &state);
+            assert_eq!(resp.status_code, 200);
+            let html = String::from_utf8(resp.body).unwrap();
+            let expected_lang_attr = format!("<html lang=\"{}\">", code);
+            assert!(
+                html.contains(&expected_lang_attr),
+                "missing {} for {}",
+                expected_lang_attr,
+                code
+            );
+            assert!(
+                html.contains("<title>G10S Remapper — "),
+                "missing G10S Remapper title prefix for {}",
+                code
+            );
+            assert!(
+                !html.contains("__G10S_"),
+                "unreplaced __G10S_ placeholder in rendered HTML for {}",
+                code
+            );
+            let expected_init_lang = format!("const INITIAL_LANG = \"{}\";", code);
+            assert!(
+                html.contains(&expected_init_lang),
+                "missing INITIAL_LANG injection for {}",
+                code
+            );
+        }
+
+        srv.stop();
+    }
+
+    #[test]
+    fn http_api_all_10_languages_config_roundtrip_preserves_mappings() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "rt10_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        for meta in crate::i18n::SUPPORTED_LANGUAGES {
+            let ver_before = state.state_version.load(Ordering::Acquire);
+            let payload = format!(
+                r#"{{
+                    "version": 1,
+                    "language": "{}",
+                    "active_profile": "기본",
+                    "target_devices": [{{"vid_pid": "1915:1025", "label": "G10S"}}],
+                    "profiles": [{{
+                        "name": "기본",
+                        "mappings": {{
+                            "consumer_mic": {{ "type": "shortcut", "modifiers": ["ctrl"], "key": "K" }}
+                        }}
+                    }}]
+                }}"#,
+                meta.code
+            );
+            let (code, body) = loopback_http_call(
+                port,
+                "POST",
+                "/api/config",
+                Some("rt10_tok"),
+                Some(&payload),
+            )
+            .unwrap();
+            assert_eq!(code, 200, "POST /api/config failed for {}", meta.code);
+            let res_json = parse_json(&body).unwrap();
+            assert_eq!(
+                res_json
+                    .get("config")
+                    .and_then(|c| c.get("language"))
+                    .and_then(|v| v.as_str()),
+                Some(meta.code)
+            );
+            assert!(state.state_version.load(Ordering::Acquire) > ver_before);
+            assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
+        }
 
         srv.stop();
     }
