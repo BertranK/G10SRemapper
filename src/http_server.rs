@@ -386,6 +386,10 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             resp
         }
         ("POST", "/api/profile/switch") => handle_profile_switch(&req.body, state),
+        ("POST", "/api/profile/clone") => {
+            state.touch_ui_heartbeat();
+            handle_profile_clone(&req.body, state)
+        }
         ("POST", "/api/pause") => handle_pause(&req.body, state),
         ("POST", "/api/recording") => handle_recording(&req.body, state),
         ("POST", "/api/learn") => {
@@ -699,6 +703,74 @@ fn handle_profile_switch(body: &[u8], state: &AppState) -> HttpResponse {
         &JsonValue::object(vec![
             ("ok", JsonValue::Bool(true)),
             ("active_profile", JsonValue::String(cfg.active_profile)),
+        ]),
+    )
+}
+
+fn handle_profile_clone(body: &[u8], state: &AppState) -> HttpResponse {
+    let text = match parse_body_str(body) {
+        Ok(s) => s,
+        Err(r) => return r,
+    };
+    let val = match parse_json(text) {
+        Ok(v) => v,
+        Err(e) => return HttpResponse::json_err(400, &e),
+    };
+    if val.as_object().is_none() {
+        return HttpResponse::json_err(400, "JSON 객체 본문이 필요합니다");
+    }
+    let Some(name) = val.get("name").and_then(|x| x.as_str()) else {
+        return HttpResponse::json_err(400, "'name' 문자열 필드가 필요합니다");
+    };
+    let source = match val.get("source") {
+        None | Some(JsonValue::Null) => None,
+        Some(JsonValue::String(s)) => {
+            if s.is_empty() {
+                None
+            } else {
+                Some(s.as_str())
+            }
+        }
+        Some(_) => {
+            return HttpResponse::json_err(400, "'source' 필드는 문자열 또는 null이어야 합니다");
+        }
+    };
+    let activate = match val.get("activate") {
+        None | Some(JsonValue::Null) => true,
+        Some(JsonValue::Bool(b)) => *b,
+        Some(_) => return HttpResponse::json_err(400, "'activate' 필드는 불리언이어야 합니다"),
+    };
+
+    let mut cfg = state.config.read().unwrap().clone();
+    if let Err(e) = cfg.clone_profile(source, name, activate) {
+        return HttpResponse::json_err(400, &e);
+    }
+    if let Err(e) = state.apply_config(cfg.clone(), true) {
+        return HttpResponse::json_err(500, &e);
+    }
+
+    let created_name = name.trim().to_string();
+    HttpResponse::json(
+        200,
+        &JsonValue::object(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("name", JsonValue::String(created_name)),
+            (
+                "source",
+                match source {
+                    Some(s) => JsonValue::String(s.to_string()),
+                    None => JsonValue::Null,
+                },
+            ),
+            (
+                "active_profile",
+                JsonValue::String(cfg.active_profile.clone()),
+            ),
+            (
+                "state_version",
+                JsonValue::Number(state.state_version.load(Ordering::Acquire) as f64),
+            ),
+            ("config", cfg.to_json()),
         ]),
     )
 }
@@ -1392,6 +1464,28 @@ mod tests {
             );
         }
         assert_eq!(UI_HTML.matches("<nav class=\"tabs\">").count(), 1);
+
+        // v0.5.2 프로필 원본 선택 복사 / 행 1클릭 복제 / 트리거 유지 / 롱프레스 숨김 / 컨텍스트 메뉴 가드
+        for needle in [
+            "id=\"newProfileSourceSelect\"",
+            "/api/profile/clone",
+            "data-clone",
+            "generateUniqueCopyName",
+            "NO_LONG_PRESS_BUTTONS",
+            "isLongPressSupported",
+            ".trigger-seg.two-col",
+            ".trigger-seg-btn[hidden]",
+            "id=\"btnContextMenu\"",
+            "openBtnContextMenu",
+            "closeBtnContextMenu",
+            ".ctx-menu[hidden]",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing v0.5.2 guard: {}",
+                needle
+            );
+        }
     }
 
     #[test]
@@ -1494,5 +1588,221 @@ mod tests {
         assert_eq!(ta_bad, 400);
 
         srv.stop();
+    }
+
+    #[test]
+    fn http_api_profile_clone_auth_validation_and_deep_copy() {
+        use crate::buttons::ButtonId;
+        let mut temp_dir = std::env::temp_dir();
+        temp_dir.push(format!("g10s_http_clone_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let cfg_path = temp_dir.join("config.json");
+
+        let mut init_cfg = Config::default();
+        init_cfg
+            .active_profile_mut()
+            .set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Single,
+                Action::Shortcut {
+                    modifiers: vec![crate::actions::Modifier::Ctrl],
+                    key: "E".to_string(),
+                },
+            )
+            .unwrap();
+        init_cfg
+            .active_profile_mut()
+            .set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Double,
+                Action::Shortcut {
+                    modifiers: vec![],
+                    key: "Enter".to_string(),
+                },
+            )
+            .unwrap();
+        init_cfg
+            .active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long, Action::Block)
+            .unwrap();
+
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            init_cfg,
+            Some(cfg_path.clone()),
+            "clone_secret_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        // 1. 미인증 및 오인증 401 차단
+        let (unauth_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/profile/clone",
+            None,
+            Some(r#"{"name":"새프로필","source":"기본","activate":true}"#),
+        )
+        .unwrap();
+        assert_eq!(unauth_code, 401);
+
+        let (wrong_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/profile/clone",
+            Some("wrong_tok"),
+            Some(r#"{"name":"새프로필","source":"기본","activate":true}"#),
+        )
+        .unwrap();
+        assert_eq!(wrong_code, 401);
+
+        // 2. 잘못된 JSON / 필드 타입 / 중복 이름 / 없는 원본 400 거부 및 상태 무변경
+        let ver_before = state.state_version.load(Ordering::Acquire);
+        for bad_body in [
+            "{",
+            "[]",
+            r#"{"source":"기본"}"#,
+            r#"{"name":123,"source":"기본"}"#,
+            r#"{"name":"   ","source":"기본"}"#,
+            r#"{"name":"기본","source":null}"#,
+            r#"{"name":"새프로필","source":"없는원본"}"#,
+            r#"{"name":"새프로필","source":123}"#,
+            r#"{"name":"새프로필","source":"기본","activate":"yes"}"#,
+        ] {
+            let (code, _) = loopback_http_call(
+                port,
+                "POST",
+                "/api/profile/clone",
+                Some("clone_secret_tok"),
+                Some(bad_body),
+            )
+            .unwrap();
+            assert_eq!(code, 400, "expected 400 for payload: {}", bad_body);
+        }
+        assert_eq!(state.config.read().unwrap().profiles.len(), 1);
+        assert_eq!(state.config.read().unwrap().active_profile, "기본");
+        assert_eq!(state.state_version.load(Ordering::Acquire), ver_before);
+
+        // 3. source 생략 + activate=false -> 빈 프로필 생성, 활성 프로필 & hook_mask 유지
+        let (empty_inact_code, empty_inact_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/profile/clone",
+            Some("clone_secret_tok"),
+            Some(r#"{"name":"빈비활성","activate":false}"#),
+        )
+        .unwrap();
+        assert_eq!(empty_inact_code, 200);
+        let parsed_empty_inact = parse_json(&empty_inact_body).unwrap();
+        assert_eq!(
+            parsed_empty_inact.get("active_profile").and_then(|v| v.as_str()),
+            Some("기본")
+        );
+        assert_eq!(state.config.read().unwrap().active_profile, "기본");
+        assert!(state.hook_mask.contains_vk(0x5D));
+
+        // 4. source="" + activate=true -> 빈 프로필 전환, hook_mask 해제, state_version 증가
+        let ver_before_empty = state.state_version.load(Ordering::Acquire);
+        let (empty_act_code, empty_act_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/profile/clone",
+            Some("clone_secret_tok"),
+            Some(r#"{"name":"빈활성","source":"","activate":true}"#),
+        )
+        .unwrap();
+        assert_eq!(empty_act_code, 200);
+        let parsed_empty_act = parse_json(&empty_act_body).unwrap();
+        assert_eq!(
+            parsed_empty_act.get("active_profile").and_then(|v| v.as_str()),
+            Some("빈활성")
+        );
+        assert!(!state.hook_mask.contains_vk(0x5D));
+        assert!(state.state_version.load(Ordering::Acquire) > ver_before_empty);
+
+        // 5. 원본 "기본" 깊은 복사 + activate=true -> 3종 트리거 복제, hook_mask 재활성, 디스크 저장 일치
+        let (clone_code, clone_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/profile/clone",
+            Some("clone_secret_tok"),
+            Some(r#"{"name":"복제테스트","source":"기본","activate":true}"#),
+        )
+        .unwrap();
+        assert_eq!(clone_code, 200);
+        let parsed_clone = parse_json(&clone_body).unwrap();
+        assert_eq!(
+            parsed_clone.get("name").and_then(|v| v.as_str()),
+            Some("복제테스트")
+        );
+        assert_eq!(
+            parsed_clone.get("source").and_then(|v| v.as_str()),
+            Some("기본")
+        );
+        assert_eq!(
+            parsed_clone.get("active_profile").and_then(|v| v.as_str()),
+            Some("복제테스트")
+        );
+        assert!(state.hook_mask.contains_vk(0x5D));
+
+        {
+            let cfg_guard = state.config.read().unwrap();
+            let orig = cfg_guard.profiles.iter().find(|p| p.name == "기본").unwrap();
+            let copy = cfg_guard.profiles.iter().find(|p| p.name == "복제테스트").unwrap();
+            assert_eq!(copy.mappings, orig.mappings);
+            assert_eq!(copy.double_press_mappings, orig.double_press_mappings);
+            assert_eq!(copy.long_press_mappings, orig.long_press_mappings);
+        }
+
+        // 디스크 atomic save 확인
+        let (disk_cfg, disk_warn) = Config::load_or_default(&cfg_path).unwrap();
+        assert!(disk_warn.is_none());
+        assert_eq!(disk_cfg, *state.config.read().unwrap());
+
+        // 6. 복제본 수정 후 원본 "기본" 불변 확인
+        let mut modified_cfg = state.config.read().unwrap().clone();
+        modified_cfg
+            .active_profile_mut()
+            .set_trigger_action(ButtonId::KeyMenu, TriggerKind::Single, Action::Passthrough)
+            .unwrap();
+        modified_cfg
+            .active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long, Action::Passthrough)
+            .unwrap();
+        let (save_code, _) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("clone_secret_tok"),
+            Some(&modified_cfg.to_json_pretty()),
+        )
+        .unwrap();
+        assert_eq!(save_code, 200);
+        assert!(!state.active_triggers.read().unwrap().contains_key(&ButtonId::ConsumerOk));
+
+        let final_cfg = state.config.read().unwrap();
+        let orig_after = final_cfg.profiles.iter().find(|p| p.name == "기본").unwrap();
+        assert_eq!(
+            orig_after.get_trigger_action(ButtonId::KeyMenu, TriggerKind::Single),
+            &Action::Shortcut {
+                modifiers: vec![crate::actions::Modifier::Ctrl],
+                key: "E".to_string(),
+            }
+        );
+        assert_eq!(
+            orig_after.get_trigger_action(ButtonId::KeyMenu, TriggerKind::Double),
+            &Action::Shortcut {
+                modifiers: vec![],
+                key: "Enter".to_string(),
+            }
+        );
+        assert_eq!(
+            orig_after.get_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long),
+            &Action::Block
+        );
+
+        srv.stop();
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

@@ -32,6 +32,10 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
   - **Software Long-Press & Timing Controls**: Buttons that emit press/release events to Windows (`OK`, `Mic`, `Play / Pause`, etc.) fire their Long Press action immediately once held for `long_press_ms`. Customize `double_press_ms` (default `280ms`, `150–600ms`) and `long_press_ms` (default `450ms`, `250–1500ms`) under **Profiles & Settings**.
   - Toggle **`한국어 | EN`** in the header bar at any time to switch 100% of the Web GUI (including `2.4G 어댑터` ↔ `2.4G Adapter` and `기본` ↔ `Default` display), Windows system tray tooltip, and tray context menu live without mutating saved mappings.
 - **UI Polish (v0.5.1)**: Unifies the trigger color language (`Single` = blue · `Double` = yellow · `Long` = orange) across the trigger segment dots, on-remote mapping chips, summary chips, and monitor badges, and renders `2×`/`Long` color tags on the remote overlay chips. A subtle **`⌨ Shortcuts`** chip at the right end of the tab row reveals all 11 GUI shortcuts in a hover/focus popover (no extra window height), and Korean/English layouts now share pixel-identical heights.
+- **Profile Copy-From-Source · One-Click Row Clone · Button Context Menu · Trigger UX (v0.5.2)**:
+  - **Copy-from-Source & One-Click Row Clone**: Under **Profiles & Settings**, choose **`Copy from`** (`Empty Profile (Passthrough)` or any existing profile with mapping counts) to deep-copy `Single`, `Double`, and `Long` trigger maps into a new profile, or click **`Copy`** directly on any profile row to clone it immediately with an auto-generated unique name (`Copy`, `Copy 2`).
+  - **Trigger Tab Persistence & Long-Press Segment Hiding**: Switching between buttons now preserves your selected trigger slot (e.g., staying in **Double Press** while mapping multiple keys in sequence). Buttons whose hardware/firmware cannot emit software long-press signals (`Light / Menu`, `Back (Short)`, `Back (Long · Home)`) hide the **Long Press** tab cleanly (showing an equal 2-column **Single Press** | **Double Press** bar) to avoid confusion.
+  - **Right-Click Button Context Menu**: Right-click any supported remote hotspot, secondary variant card, or summary chip to open a macOS-style dark context menu for 1-click **`Copy <Trigger>`**, **`Copy All Triggers`**, **`Paste Settings`**, **`Reset Current Trigger`**, and **`Reset All on Button`** (automatically suppressed while Detect Mode or Shortcut Recording is active).
   - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
 
 ---
@@ -70,7 +74,7 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 
 ### 2. Selecting a Button (Click or `Detect Button`)
 
-- Click any physical button directly on the **G10S Pro BT Layout** product image on the left, or choose **`Back (Long · Home)`**, **`OK (Gyro ON · Left)`**, or **`Back (Gyro ON · Right)`** in the compact bar directly below it:
+- Click any physical button directly on the **G10S Pro BT Layout** product image on the left, or choose **`Back (Long · Home)`**, **`OK (Gyro ON · Left)`**, or **`Back (Gyro ON · Right)`** in the compact bar directly below it. You can also **right-click** any supported button, variant card, or summary chip to open a quick context menu for copying, pasting, or resetting that trigger or all triggers on the button.
   - **Blue outline + pill badge**: Button currently has an active remapping.
   - **Yellow outline**: Button currently selected in the editor.
   - Editing a Keyboard (`MI_02`) button shows a note reminding you that in driverless mode, mapping it also applies to the same key on your main keyboard while mapped (`0%` impact when `Passthrough`).
@@ -81,8 +85,8 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 
 ![Button Action Editor and Shortcut Recorder](docs/screenshots/gui-editor-ko.png)
 
-1. Choose the trigger slot at the top of **Button Action Editor** (**`Single Press`**, **`Double Press`**, or **`Long Press`** — mapped slots display a blue/amber dot indicator):
-   - **`Light / Menu` example**: Save `Ctrl + E` under **Single Press** and `Enter` under **Double Press** (if you click **Long Press** on `Light / Menu`, the editor warns that remote firmware uses holds for LED backlighting and gives a 1-click button to jump to **Double Press**).
+1. Choose the trigger slot at the top of **Button Action Editor** (**`Single Press`**, **`Double Press`**, or **`Long Press`** — mapped slots display a blue/yellow/orange dot indicator). Your active trigger tab persists when clicking between buttons, and buttons that do not support software long-press at the hardware/firmware level (`Light / Menu`, `Back (Short)`, `Back (Long · Home)`) hide the **Long Press** slot to show a clean 2-way **Single** | **Double** bar.
+   - **`Light / Menu` example**: Save `Ctrl + E` under **Single Press** and `Enter` under **Double Press** to unlock two actions even though remote firmware uses long-press internally for LED backlighting.
 2. Choose an action type:
    - **Passthrough** / **Key Shortcut** / **Mouse Action** / **Media Key** / **Launch App** / **Block (Ignore)**
 3. For **Key Shortcut**, click **`Record Shortcut`** and press your desired key combination directly (supports `Hangul`, `Hanja`, `F1`–`F24`, punctuation, and `Esc` to cancel), or configure **Modifiers** (`Ctrl`, `Shift`, `Alt`, `Win`) and **Main Key (Manual)** / `VK_0x...` hex codes manually.
@@ -95,7 +99,7 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 ![Live Input Monitor and Connected Devices](docs/screenshots/gui-monitor-devices-ko.png)
 
 - **Revert to Passthrough**: Click **`Revert to Passthrough`** to restore a single button's native behavior, or **`Reset All`** to clear all mappings in the active profile.
-- **Profiles & Settings Tab**: Create, rename, duplicate, switch, or delete per-app/per-workflow profiles, export/import `config.json`, manage custom `VID:PID` entries, and tune **Multi-Trigger Timing Settings** (`double_press_ms` `150–600ms`, `long_press_ms` `250–1500ms`).
+- **Profiles & Settings Tab**: Create a new empty profile or pick a **`Copy from`** source profile to deep-copy all 3 trigger maps (`Single`, `Double`, `Long`), 1-click **`Copy`** any profile row with automatic unique naming, rename/switch/delete profiles, export/import `config.json`, manage custom `VID:PID` entries, and tune **Multi-Trigger Timing Settings** (`double_press_ms` `150–600ms`, `long_press_ms` `250–1500ms`).
 - **Live Input Monitor Tab**: Inspect all enumerated Raw Input interfaces (`MI_02`, `MI_03&Col01`, `MI_03&Col02`) and monitor live HID/VK events along with `[Single]` / `[Double]` / `[Long]` trigger tags, target match status, and applied actions.
 
 ### 5. Switching Between 한국어 and English

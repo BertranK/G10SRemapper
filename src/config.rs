@@ -427,6 +427,42 @@ impl Config {
         }
     }
 
+    pub fn clone_profile(
+        &mut self,
+        source_name: Option<&str>,
+        new_name: &str,
+        activate: bool,
+    ) -> Result<(), String> {
+        let target = new_name.trim();
+        if target.is_empty() {
+            return Err("프로필 이름을 입력하세요".to_string());
+        }
+        if self.profiles.iter().any(|p| p.name == target) {
+            return Err(format!("이미 존재하는 프로필 이름입니다: '{}'", target));
+        }
+        let new_profile = match source_name {
+            None => Profile::empty_default(target),
+            Some(src_name) => {
+                let src = self
+                    .profiles
+                    .iter()
+                    .find(|p| p.name == src_name)
+                    .ok_or_else(|| format!("존재하지 않는 원본 프로필: '{}'", src_name))?;
+                Profile {
+                    name: target.to_string(),
+                    mappings: src.mappings.clone(),
+                    double_press_mappings: src.double_press_mappings.clone(),
+                    long_press_mappings: src.long_press_mappings.clone(),
+                }
+            }
+        };
+        self.profiles.push(new_profile);
+        if activate {
+            self.active_profile = target.to_string();
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     pub fn add_profile(&mut self, name: &str) -> Result<(), String> {
         let t = name.trim();
@@ -464,27 +500,7 @@ impl Config {
 
     #[cfg(test)]
     pub fn duplicate_profile(&mut self, source_name: &str, new_name: &str) -> Result<(), String> {
-        let t = new_name.trim();
-        if t.is_empty() {
-            return Err("복제할 프로필 이름을 입력하세요".to_string());
-        }
-        if self.profiles.iter().any(|p| p.name == t) {
-            return Err(format!("이미 존재하는 프로필 이름입니다: '{}'", t));
-        }
-        let src = self
-            .profiles
-            .iter()
-            .find(|p| p.name == source_name)
-            .ok_or_else(|| format!("존재하지 않는 원본 프로필: '{}'", source_name))?
-            .clone();
-        self.profiles.push(Profile {
-            name: t.to_string(),
-            mappings: src.mappings,
-            double_press_mappings: src.double_press_mappings,
-            long_press_mappings: src.long_press_mappings,
-        });
-        self.active_profile = t.to_string();
-        Ok(())
+        self.clone_profile(Some(source_name), new_name, true)
     }
 
     #[cfg(test)]
@@ -943,6 +959,156 @@ mod tests {
             r#"{"version":1,"double_press_ms":-10,"long_press_ms":450,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
         ] {
             assert!(Config::from_json_str(bad).is_err(), "expected error for {}", bad);
+        }
+    }
+
+    #[test]
+    fn clone_profile_deep_copies_all_three_triggers_and_isolates_mutations() {
+        let mut cfg = Config::default();
+        cfg.add_profile("원본프로필").unwrap();
+        {
+            let orig = cfg.active_profile_mut();
+            orig.set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Single,
+                Action::Shortcut {
+                    modifiers: vec![crate::actions::Modifier::Ctrl],
+                    key: "E".to_string(),
+                },
+            )
+            .unwrap();
+            orig.set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Double,
+                Action::Shortcut {
+                    modifiers: vec![],
+                    key: "Enter".to_string(),
+                },
+            )
+            .unwrap();
+            orig.set_trigger_action(
+                ButtonId::ConsumerOk,
+                TriggerKind::Long,
+                Action::Launch {
+                    program: "notepad.exe".to_string(),
+                    args: "--new".to_string(),
+                },
+            )
+            .unwrap();
+        }
+
+        cfg.clone_profile(Some("원본프로필"), " 복사본 ", true).unwrap();
+        assert_eq!(cfg.active_profile, "복사본");
+        assert_eq!(cfg.profiles.len(), 3);
+
+        let orig_ref = cfg.profiles.iter().find(|p| p.name == "원본프로필").unwrap();
+        let copy_ref = cfg.profiles.iter().find(|p| p.name == "복사본").unwrap();
+        assert_eq!(copy_ref.mappings, orig_ref.mappings);
+        assert_eq!(copy_ref.double_press_mappings, orig_ref.double_press_mappings);
+        assert_eq!(copy_ref.long_press_mappings, orig_ref.long_press_mappings);
+
+        // 복사본 수정/제거가 원본에 영향을 주지 않아야 함
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::KeyMenu, TriggerKind::Single, Action::Passthrough)
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::KeyMenu, TriggerKind::Double, Action::Block)
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::ConsumerMic,
+                TriggerKind::Long,
+                Action::Media {
+                    action: crate::actions::MediaAction::Mute,
+                },
+            )
+            .unwrap();
+
+        let orig_after_copy_edit = cfg.profiles.iter().find(|p| p.name == "원본프로필").unwrap();
+        assert_eq!(
+            orig_after_copy_edit.get_trigger_action(ButtonId::KeyMenu, TriggerKind::Single),
+            &Action::Shortcut {
+                modifiers: vec![crate::actions::Modifier::Ctrl],
+                key: "E".to_string(),
+            }
+        );
+        assert_eq!(
+            orig_after_copy_edit.get_trigger_action(ButtonId::KeyMenu, TriggerKind::Double),
+            &Action::Shortcut {
+                modifiers: vec![],
+                key: "Enter".to_string(),
+            }
+        );
+        assert_eq!(
+            orig_after_copy_edit.get_trigger_action(ButtonId::ConsumerMic, TriggerKind::Long),
+            &Action::Passthrough
+        );
+
+        // 반대로 원본 수정/제거도 복사본에 영향을 주지 않아야 함
+        cfg.switch_profile("원본프로필").unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long, Action::Passthrough)
+            .unwrap();
+        let copy_after_orig_edit = cfg.profiles.iter().find(|p| p.name == "복사본").unwrap();
+        assert_eq!(
+            copy_after_orig_edit.get_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long),
+            &Action::Launch {
+                program: "notepad.exe".to_string(),
+                args: "--new".to_string(),
+            }
+        );
+        assert_eq!(
+            copy_after_orig_edit.get_trigger_action(ButtonId::KeyMenu, TriggerKind::Double),
+            &Action::Block
+        );
+    }
+
+    #[test]
+    fn clone_profile_empty_and_activate_flag() {
+        let mut cfg = Config::default();
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::KeyDel, TriggerKind::Single, Action::Block)
+            .unwrap();
+
+        cfg.clone_profile(None, "빈비활성", false).unwrap();
+        assert_eq!(cfg.active_profile, "기본");
+        let inactive = cfg.profiles.iter().find(|p| p.name == "빈비활성").unwrap();
+        assert!(inactive.mappings.is_empty());
+        assert!(inactive.double_press_mappings.is_empty());
+        assert!(inactive.long_press_mappings.is_empty());
+
+        cfg.clone_profile(None, "빈활성", true).unwrap();
+        assert_eq!(cfg.active_profile, "빈활성");
+        let active = cfg.active_profile_ref();
+        assert!(active.mappings.is_empty());
+        assert!(active.double_press_mappings.is_empty());
+        assert!(active.long_press_mappings.is_empty());
+    }
+
+    #[test]
+    fn clone_profile_rejects_invalid_inputs_without_mutating_state() {
+        let mut cfg = Config::default();
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::KeyMenu, TriggerKind::Double, Action::Block)
+            .unwrap();
+        let snapshot = cfg.clone();
+
+        for (src, new_name, activate) in [
+            (None, "", true),
+            (None, "   ", false),
+            (Some("기본"), "", true),
+            (None, "기본", true),
+            (Some("기본"), " 기본 ", false),
+            (Some("없는프로필"), "새이름", true),
+            (Some(""), "새이름", true),
+        ] {
+            assert!(
+                cfg.clone_profile(src, new_name, activate).is_err(),
+                "expected error for src={:?}, new_name={:?}",
+                src,
+                new_name
+            );
+            assert_eq!(cfg, snapshot, "config mutated on failed clone_profile");
         }
     }
 }

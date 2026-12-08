@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G10S Remapper — 리모컨 버튼 리매퍼</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
@@ -950,6 +951,12 @@
     background: rgba(118, 118, 128, 0.22);
     border: 1px solid rgba(255, 255, 255, 0.06);
   }
+  .trigger-seg.two-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trigger-seg-btn[hidden] {
+    display: none;
+  }
   .trigger-seg-btn {
     display: inline-flex;
     align-items: center;
@@ -1161,12 +1168,40 @@
   }
   .profile-card .section-sub {
     margin-top: auto;
-    padding-top: 11px;
+    padding-top: 10px;
+    min-height: 124px;
   }
-  /* v0.5.1: 우측 대상 장치 카드의 빈 공간은 장치 리스트가 흡수해 좌우 구분선 y를 맞춤 */
+  /* v0.5.1 / v0.5.2: 좌/우 프로필·대상 장치 카드의 남는 높이는 리스트가 흡수해 구분선 y를 맞춤 */
+  .profile-card #profileList,
   .profile-card #targetList {
     flex: 1 1 auto;
     min-height: 0;
+  }
+  .profile-add-row {
+    flex-wrap: nowrap;
+    margin-bottom: 5px;
+  }
+  .profile-source-row {
+    flex-wrap: nowrap;
+    margin-bottom: 9px;
+  }
+  .profile-edit-row {
+    flex-wrap: nowrap;
+  }
+  .profile-source-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1.2;
+  }
+  #newProfileSourceSelect {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .timing-card {
     grid-column: 1 / -1;
@@ -1215,7 +1250,7 @@
     border-radius: 12px;
     overflow-x: hidden;
     overflow-y: auto;
-    max-height: clamp(120px, calc(100vh - 510px), 240px);
+    max-height: clamp(112px, calc(100vh - 548px), 240px);
     margin-bottom: 10px;
   }
   .list-item {
@@ -1227,7 +1262,7 @@
     flex-shrink: 0;
     background: transparent;
     border-bottom: 1px solid var(--border);
-    padding: 9px 12px;
+    padding: 8px 11px;
   }
   .list-item:last-child { border-bottom: none; }
   .list-item.active { background: rgba(10, 132, 255, 0.12); }
@@ -1240,11 +1275,33 @@
     flex: 1;
     overflow-wrap: anywhere;
   }
+  #profileList .list-item-main {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 7px;
+  }
+  #profileList .list-item-main strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #profileList .list-item-main .hint {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   .list-item-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
     flex-shrink: 0;
+  }
+  .list-item-actions .btn {
+    padding: 4.5px 9px;
+    font-size: 12px;
+    border-radius: 8px;
   }
 
   /* Tab 3: Live Input Monitor Stack & Tables */
@@ -1340,6 +1397,97 @@
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
   }
+  /* Apple Frosted-Dark Button Context Menu */
+  .ctx-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 950;
+    min-width: 224px;
+    max-width: 280px;
+    padding: 5px;
+    border-radius: 11px;
+    background: rgba(36, 36, 38, 0.96);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ctx-menu[hidden] {
+    display: none;
+  }
+  .ctx-menu-header {
+    padding: 4px 9px 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+  }
+  .ctx-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 6.5px 9px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .ctx-menu-item:hover:not(:disabled),
+  .ctx-menu-item:focus-visible:not(:disabled) {
+    background: var(--accent);
+    color: #FFFFFF;
+    outline: none;
+  }
+  .ctx-menu-item.danger {
+    color: #FF6961;
+  }
+  .ctx-menu-item.danger:hover:not(:disabled),
+  .ctx-menu-item.danger:focus-visible:not(:disabled) {
+    background: rgba(255, 69, 58, 0.88);
+    color: #FFFFFF;
+  }
+  .ctx-menu-item:disabled {
+    color: var(--muted-2);
+    opacity: 0.45;
+    cursor: default;
+  }
+  .ctx-menu-tag {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+  .ctx-menu-item:hover:not(:disabled) .ctx-menu-tag {
+    background: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+  }
+  .ctx-menu-divider {
+    height: 1px;
+    margin: 3px 4px;
+    background: var(--border);
+  }
+
   .toast {
     position: fixed;
     right: 20px;
@@ -1413,7 +1561,7 @@
           </div>
         </div>
         <div class="hint" id="remotePassthroughHint" style="margin-bottom:6px;font-size:11.5px;">
-          초기 상태는 전 키 <strong>원본 유지</strong>입니다. 이미지 위 버튼을 눌러 동작을 지정하세요.
+          전 키 <strong>원본 유지</strong> 기본 · 클릭해 편집 · 우클릭 복사/초기화
         </div>
 
         <div class="remote-shell">
@@ -1544,11 +1692,15 @@
       <div class="card profile-card">
         <div class="card-title"><span id="profileMgmtTitle">프로필 관리</span></div>
         <div class="list-box" id="profileList"></div>
-        <div class="field-row">
+        <div class="field-row profile-add-row">
           <input type="text" id="newProfileName" placeholder="새 프로필 이름 (예: 유튜브, OTT)" style="flex:1 1 160px;min-width:0;">
           <button class="btn primary" id="btnAddProfile">프로필 추가</button>
         </div>
-        <div class="field-row">
+        <div class="field-row profile-source-row">
+          <label class="profile-source-label" for="newProfileSourceSelect" id="lblNewProfileSource">복사 원본</label>
+          <select id="newProfileSourceSelect" title="새 프로필에 복사할 원본 프로필"></select>
+        </div>
+        <div class="field-row profile-edit-row">
           <input type="text" id="renameProfileInput" placeholder="선택/현재 프로필 새 이름" style="flex:1 1 160px;min-width:0;">
           <button class="btn" id="btnRenameProfile">이름 변경</button>
           <button class="btn" id="btnDuplicateProfile">복제</button>
@@ -1680,6 +1832,7 @@
   </section>
 </div>
 
+<div class="ctx-menu" id="btnContextMenu" role="menu" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1817,7 +1970,7 @@ const I18N = {
     learnBtnActiveTitle: "감지 중 — 종료하려면 클릭하거나 Ctrl+D / Esc를 누르세요",
     resetAllBtn: "전체 원본 복구",
     resetAllTitle: "현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구",
-    remotePassthroughHint: "초기 상태는 전 키 <strong>원본 유지</strong>입니다. 이미지 위 버튼을 눌러 동작을 지정하세요.",
+    remotePassthroughHint: "전 키 <strong>원본 유지</strong> 기본 · 클릭해 편집 · 우클릭 복사/초기화",
     variantSectionTitle: "길게 누르기 / 자이로 ON 모드 버튼",
     activeMappingsTitle: "현재 적용 중인 매핑 요약",
     activeMappingsCountFmt: (n) => `${n}개`,
@@ -1912,9 +2065,15 @@ const I18N = {
     profileMgmtTitle: "프로필 관리",
     profileActivePill: "활성",
     profileSwitchBtn: "전환",
+    profileCloneBtn: "복제",
+    profileCloneTitle: "이 프로필의 모든 매핑을 복제해 새 프로필로 추가",
     profileDeleteBtn: "삭제",
     newProfilePlaceholder: "새 프로필 이름 (예: 유튜브, OTT)",
     addProfileBtn: "프로필 추가",
+    profileSourceLabel: "복사 원본",
+    profileSourceTitle: "새 프로필에 복사할 원본 프로필",
+    profileSourceEmptyOpt: "빈 프로필 (원본 유지)",
+    profileSourceOptionFmt: (name, n) => `${name} (${n}개)`,
     renameProfilePlaceholder: "선택/현재 프로필 새 이름",
     renameProfileBtn: "이름 변경",
     duplicateProfileBtn: "복제",
@@ -1979,6 +2138,7 @@ const I18N = {
     toastEnterProfileName: "프로필 이름을 입력하세요",
     toastDuplicateProfile: "이미 있는 프로필 이름입니다",
     toastProfileAddedFmt: (n) => `새 프로필 추가: ${n}`,
+    toastProfileClonedFromFmt: (src, dst) => `${src} → ${dst} 복사 추가됨`,
     toastEnterNewName: "새 이름을 입력하세요",
     toastProfileRenamed: "프로필 이름 변경 완료",
     toastProfileDuplicatedFmt: (n) => `프로필 복제: ${n}`,
@@ -1988,7 +2148,20 @@ const I18N = {
     toastEnterVidPid: "VID:PID를 입력하세요 (예: 1915:1025)",
     toastTargetAdded: "대상 장치 추가됨",
     toastInitFailFmt: (m) => `초기 로드 실패: ${m}`,
-    toastLangSwitched: "언어를 한국어로 전환했습니다"
+    toastLangSwitched: "언어를 한국어로 전환했습니다",
+    ctxCopyTriggerFmt: (trigLbl) => `현재 탭(${trigLbl}) 복사`,
+    ctxCopyAll: "버튼 전체 설정 복사",
+    ctxPaste: "복사한 설정 붙여넣기",
+    ctxPasteTagAll: "전체",
+    ctxResetTrigger: "현재 탭 초기화 (원본 유지)",
+    ctxResetAll: "이 버튼 전체 초기화",
+    toastCtxCopiedTrigFmt: (btn, trig, act) => `복사됨: ${btn} [${trig}] (${act})`,
+    toastCtxCopiedAllFmt: (btn, n) => `복사됨: ${btn} 전체 설정 (${n}개)`,
+    toastCtxPastedTrigFmt: (btn, trig) => `붙여넣기 적용됨: ${btn} [${trig}]`,
+    toastCtxPastedAllFmt: (btn) => `버튼 전체 설정 붙여넣기 완료: ${btn}`,
+    toastCtxPastedSkipLongFmt: (btn) => `붙여넣기 완료: ${btn} (길게 누르기 미지원 버튼이므로 1회·2연타만 적용)`,
+    toastCtxResetTrigFmt: (btn, trig) => `${btn} [${trig}] 원본 유지로 초기화됨`,
+    toastCtxResetAllFmt: (btn) => `${btn} 전체 매핑 초기화됨 (원본 유지)`
   },
   en: {
     pageTitle: "G10S Remapper — Remote Button Remapper",
@@ -2017,7 +2190,7 @@ const I18N = {
     learnBtnActiveTitle: "Listening — click or press Ctrl+D / Esc to cancel",
     resetAllBtn: "Reset All",
     resetAllTitle: "Clear all mappings in the active profile and revert to passthrough",
-    remotePassthroughHint: "All keys stay <strong>Passthrough</strong> by default. Click any button to remap.",
+    remotePassthroughHint: "<strong>Passthrough</strong> default · Click to edit · Right-click copy/reset",
     variantSectionTitle: "Long-Press & Gyro ON Mode Buttons",
     activeMappingsTitle: "Active Mappings Summary",
     activeMappingsCountFmt: (n) => n === 1 ? "1 active" : `${n} active`,
@@ -2112,9 +2285,15 @@ const I18N = {
     profileMgmtTitle: "Profile Management",
     profileActivePill: "Active",
     profileSwitchBtn: "Switch",
+    profileCloneBtn: "Copy",
+    profileCloneTitle: "Clone all mappings from this profile into a new profile",
     profileDeleteBtn: "Delete",
     newProfilePlaceholder: "New profile name (e.g. YouTube, HTPC)",
     addProfileBtn: "Add Profile",
+    profileSourceLabel: "Copy from",
+    profileSourceTitle: "Source profile to copy mappings from",
+    profileSourceEmptyOpt: "Empty Profile (Passthrough)",
+    profileSourceOptionFmt: (name, n) => `${name} (${n})`,
     renameProfilePlaceholder: "New name for active profile",
     renameProfileBtn: "Rename",
     duplicateProfileBtn: "Duplicate",
@@ -2179,6 +2358,7 @@ const I18N = {
     toastEnterProfileName: "Please enter a profile name",
     toastDuplicateProfile: "Profile name already exists",
     toastProfileAddedFmt: (n) => `Added profile: ${n}`,
+    toastProfileClonedFromFmt: (src, dst) => `Created ${dst} copied from ${src}`,
     toastEnterNewName: "Please enter a new name",
     toastProfileRenamed: "Renamed profile",
     toastProfileDuplicatedFmt: (n) => `Duplicated profile: ${n}`,
@@ -2188,7 +2368,20 @@ const I18N = {
     toastEnterVidPid: "Please enter VID:PID (e.g. 1915:1025)",
     toastTargetAdded: "Added target device",
     toastInitFailFmt: (m) => `Initial load failed: ${m}`,
-    toastLangSwitched: "Switched language to English"
+    toastLangSwitched: "Switched language to English",
+    ctxCopyTriggerFmt: (trigLbl) => `Copy ${trigLbl}`,
+    ctxCopyAll: "Copy All Triggers",
+    ctxPaste: "Paste Settings",
+    ctxPasteTagAll: "All",
+    ctxResetTrigger: "Reset Current Trigger",
+    ctxResetAll: "Reset All on Button",
+    toastCtxCopiedTrigFmt: (btn, trig, act) => `Copied: ${btn} [${trig}] (${act})`,
+    toastCtxCopiedAllFmt: (btn, n) => `Copied all triggers from ${btn} (${n})`,
+    toastCtxPastedTrigFmt: (btn, trig) => `Pasted to ${btn} [${trig}]`,
+    toastCtxPastedAllFmt: (btn) => `Pasted all triggers to ${btn}`,
+    toastCtxPastedSkipLongFmt: (btn) => `Pasted to ${btn} (Long Press skipped — unsupported on this button)`,
+    toastCtxResetTrigFmt: (btn, trig) => `Reset ${btn} [${trig}] to Passthrough`,
+    toastCtxResetAllFmt: (btn) => `Reset all triggers on ${btn} to Passthrough`
   }
 };
 
@@ -2209,6 +2402,10 @@ let longPollRunning = false;
 let longPollController = null;
 let lastDevicesRes = null;
 let initialWindowFitDone = false;
+let selectedCloneSource = "";
+let profileMutationBusy = false;
+let buttonClipboard = null;
+let ctxMenuBtnKey = null;
 const recentEvents = [];
 
 function t() {
@@ -2409,6 +2606,8 @@ function applyStaticTranslations() {
   document.getElementById("profileMgmtTitle").textContent = s.profileMgmtTitle;
   document.getElementById("newProfileName").placeholder = s.newProfilePlaceholder;
   document.getElementById("btnAddProfile").textContent = s.addProfileBtn;
+  document.getElementById("lblNewProfileSource").textContent = s.profileSourceLabel;
+  document.getElementById("newProfileSourceSelect").title = s.profileSourceTitle;
   document.getElementById("renameProfileInput").placeholder = s.renameProfilePlaceholder;
   document.getElementById("btnRenameProfile").textContent = s.renameProfileBtn;
   document.getElementById("btnDuplicateProfile").textContent = s.duplicateProfileBtn;
@@ -2620,14 +2819,6 @@ function formatCombinedButtonSummaryHtml(prof, key) {
   return parts.join(`<span class="am-sep">·</span>`);
 }
 
-function firstMappedTriggerForButton(prof, key) {
-  const all = getButtonAllTriggers(prof, key);
-  if (isMappedAction(all.single)) return "single";
-  if (isMappedAction(all.double)) return "double";
-  if (isMappedAction(all.long)) return "long";
-  return "single";
-}
-
 function renderTopBar() {
   if (!appStatus || !config) return;
   const s = t();
@@ -2751,20 +2942,25 @@ function renderActiveMappingsSummary() {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "active-map-chip" + (entry.key === selectedButtonKey ? " selected" : "");
+    chip.setAttribute("data-btn-ctx", entry.key);
     const partsHtml = entry.items.map(it => {
       if (it.trig === "double") {
-        return `<span class="am-trig am-trig-double">${escapeHtml(s.trigDoubleShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span>`;
+        return `<span data-chip-trig="double"><span class="am-trig am-trig-double">${escapeHtml(s.trigDoubleShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span></span>`;
       }
       if (it.trig === "long") {
-        return `<span class="am-trig am-trig-long">${escapeHtml(s.trigLongShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span>`;
+        return `<span data-chip-trig="long"><span class="am-trig am-trig-long">${escapeHtml(s.trigLongShort)}</span> <span class="am-act">${escapeHtml(it.text)}</span></span>`;
       }
-      return `<span class="am-act">${escapeHtml(it.text)}</span>`;
+      return `<span data-chip-trig="single"><span class="am-act">${escapeHtml(it.text)}</span></span>`;
     }).join(`<span class="am-sep">·</span>`);
     chip.innerHTML =
       `<span class="am-btn">${escapeHtml(entry.label)}</span>` +
       `<span class="am-arrow" aria-hidden="true">→</span>` +
       partsHtml;
-    chip.onclick = () => selectButton(entry.key, false, entry.items[0].trig);
+    chip.onclick = (e) => {
+      const part = e.target && e.target.closest ? e.target.closest("[data-chip-trig]") : null;
+      const trig = part ? part.getAttribute("data-chip-trig") : entry.items[0].trig;
+      selectButton(entry.key, false, trig);
+    };
     listEl.appendChild(chip);
   }
 }
@@ -2799,11 +2995,30 @@ function renderRemoteGrid() {
   renderActiveMappingsSummary();
 }
 
+const NO_LONG_PRESS_BUTTONS = new Set([
+  "key_menu",
+  "consumer_back_short",
+  "consumer_back_long"
+]);
+
+function isLongPressSupported(key) {
+  return !NO_LONG_PRESS_BUTTONS.has(key);
+}
+
+function resolveTriggerForButton(key, trig) {
+  const candidate = ["single", "double", "long"].includes(trig) ? trig : "single";
+  if (candidate === "long" && !isLongPressSupported(key)) {
+    return "single";
+  }
+  return candidate;
+}
+
 function selectButton(key, flash, preferredTrigger) {
   stopShortcutRecording();
   selectedButtonKey = key;
   const prof = getActiveProfileObj();
-  selectedTrigger = preferredTrigger || firstMappedTriggerForButton(prof, key);
+  const nextTrig = preferredTrigger || selectedTrigger || "single";
+  selectedTrigger = resolveTriggerForButton(key, nextTrig);
   const current = getSavedTriggerAction(prof, key, selectedTrigger);
   draftAction = cloneAction(current);
   renderRemoteGrid();
@@ -2819,6 +3034,7 @@ function selectButton(key, flash, preferredTrigger) {
 
 function selectTrigger(trig) {
   if (!["single", "double", "long"].includes(trig)) return;
+  if (trig === "long" && !isLongPressSupported(selectedButtonKey)) return;
   stopShortcutRecording();
   selectedTrigger = trig;
   const prof = getActiveProfileObj();
@@ -2863,6 +3079,7 @@ function updateDirtyIndicator() {
 
 function renderEditor() {
   const s = t();
+  selectedTrigger = resolveTriggerForButton(selectedButtonKey, selectedTrigger);
   const meta = buttonsMeta.find(b => b.key === selectedButtonKey);
   const prof = getActiveProfileObj();
   const allTrigs = getButtonAllTriggers(prof, selectedButtonKey);
@@ -2885,30 +3102,21 @@ function renderEditor() {
     if (noteEl) noteEl.style.display = "none";
   }
 
+  const allowLong = isLongPressSupported(selectedButtonKey);
+  const segEl = document.getElementById("triggerSegment");
+  if (segEl) segEl.classList.toggle("two-col", !allowLong);
   document.querySelectorAll("[data-trigger]").forEach(btn => {
     const tr = btn.getAttribute("data-trigger");
+    if (tr === "long") {
+      btn.hidden = !allowLong;
+    }
     btn.classList.toggle("active", tr === selectedTrigger);
     btn.classList.toggle("has-map", isMappedAction(allTrigs[tr]));
   });
 
   if (trigNoteEl) {
-    if (selectedButtonKey === "key_menu" && selectedTrigger === "long") {
-      trigNoteEl.style.display = "flex";
-      trigNoteEl.innerHTML =
-        `<span style="flex:1 1 220px;">${escapeHtml(s.menuLongHwNote)}</span>` +
-        `<button type="button" class="btn warn" id="btnJumpToDouble">${escapeHtml(s.menuLongSwitchBtn)}</button>`;
-      document.getElementById("btnJumpToDouble").onclick = () => selectTrigger("double");
-      if (noteEl) noteEl.style.display = "none";
-    } else if (selectedButtonKey === "consumer_back_long" && selectedTrigger === "long") {
-      trigNoteEl.style.display = "flex";
-      trigNoteEl.innerHTML =
-        `<span style="flex:1 1 220px;">${escapeHtml(s.backLongHwNote)}</span>` +
-        `<button type="button" class="btn" id="btnJumpToSingle">${escapeHtml(s.backLongSwitchBtn)}</button>`;
-      document.getElementById("btnJumpToSingle").onclick = () => selectTrigger("single");
-    } else {
-      trigNoteEl.style.display = "none";
-      trigNoteEl.innerHTML = "";
-    }
+    trigNoteEl.style.display = "none";
+    trigNoteEl.innerHTML = "";
   }
 
   document.getElementById("editorCurrentBadge").textContent =
@@ -3083,6 +3291,7 @@ function renderEditor() {
 }
 
 async function startShortcutRecording() {
+  closeBtnContextMenu();
   if (isEditableTextTarget(document.activeElement)) {
     document.activeElement.blur();
   }
@@ -3099,6 +3308,7 @@ async function stopShortcutRecording() {
 }
 
 async function startLearnMode() {
+  closeBtnContextMenu();
   if (learnToggleBusy || learnMode) return;
   learnToggleBusy = true;
   try {
@@ -3284,6 +3494,16 @@ window.addEventListener("keydown", async (e) => {
     return;
   }
 
+  const ctxMenuEl = document.getElementById("btnContextMenu");
+  if (ctxMenuEl && !ctxMenuEl.hidden && isPlainEscEvent(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) {
+      closeBtnContextMenu();
+    }
+    return;
+  }
+
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && matchKeyCode(e, "KeyS", "s")) {
     e.preventDefault();
     e.stopPropagation();
@@ -3398,7 +3618,12 @@ window.addEventListener("keydown", async (e) => {
   }
 }, { capture: true });
 
-window.addEventListener("blur", () => { if (recordingShortcut) stopShortcutRecording(); });
+window.addEventListener("blur", () => {
+  closeBtnContextMenu();
+  if (recordingShortcut) stopShortcutRecording();
+});
+window.addEventListener("resize", closeBtnContextMenu);
+window.addEventListener("scroll", closeBtnContextMenu, { capture: true });
 window.addEventListener("beforeunload", () => {
   longPollRunning = false;
   if (longPollController) {
@@ -3413,12 +3638,14 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-async function saveConfigToServer(nextCfg, toastMsg, syncDraft) {
-  const res = await api("POST", "/api/config", nextCfg);
+function applyServerConfig(res, toastMsg, syncDraft) {
   config = res.config;
   appStatus.config = config;
   appStatus.language = config.language;
   appStatus.active_profile = config.active_profile;
+  if (typeof res.state_version === "number") {
+    stateVersion = res.state_version;
+  }
   currentLang = config.language === "en" ? "en" : "ko";
   applyStaticTranslations();
   if (syncDraft) {
@@ -3429,9 +3656,62 @@ async function saveConfigToServer(nextCfg, toastMsg, syncDraft) {
   if (toastMsg) showToast(toastMsg);
 }
 
+async function saveConfigToServer(nextCfg, toastMsg, syncDraft) {
+  const res = await api("POST", "/api/config", nextCfg);
+  applyServerConfig(res, toastMsg, syncDraft);
+}
+
+function generateUniqueCopyName(sourceStoredName) {
+  const existing = new Set((config?.profiles || []).map(p => p.name));
+  const base = localizeProfileName(sourceStoredName) + t().duplicateSuffix;
+  if (!existing.has(base)) return base;
+  let n = 2;
+  while (existing.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
+function renderProfileSourceSelect() {
+  const sel = document.getElementById("newProfileSourceSelect");
+  if (!sel || !config) return;
+  const s = t();
+  if (selectedCloneSource && !config.profiles.some(p => p.name === selectedCloneSource)) {
+    selectedCloneSource = "";
+  }
+  sel.innerHTML = "";
+  const emptyOpt = document.createElement("option");
+  emptyOpt.value = "";
+  emptyOpt.textContent = s.profileSourceEmptyOpt;
+  sel.appendChild(emptyOpt);
+
+  for (const p of config.profiles) {
+    const opt = document.createElement("option");
+    opt.value = p.name;
+    opt.textContent = s.profileSourceOptionFmt(localizeProfileName(p.name), countProfileMappings(p));
+    sel.appendChild(opt);
+  }
+  sel.value = selectedCloneSource;
+}
+
+async function cloneProfileViaApi(name, sourceName, activate, toastMsg) {
+  if (profileMutationBusy) return null;
+  profileMutationBusy = true;
+  try {
+    const res = await api("POST", "/api/profile/clone", {
+      name,
+      source: sourceName ? sourceName : null,
+      activate: activate !== false
+    });
+    applyServerConfig(res, toastMsg, true);
+    return res;
+  } finally {
+    profileMutationBusy = false;
+  }
+}
+
 function renderProfilesTab() {
   if (!config) return;
   const s = t();
+  renderProfileSourceSelect();
   const list = document.getElementById("profileList");
   list.innerHTML = "";
   for (const p of config.profiles) {
@@ -3442,12 +3722,13 @@ function renderProfilesTab() {
     row.className = "list-item" + (isAct ? " active" : "");
     row.innerHTML = `
       <div class="list-item-main">
-        <strong>${escapeHtml(dispName)}</strong>
+        <strong title="${escapeHtml(dispName)}">${escapeHtml(dispName)}</strong>
         <span class="hint">${escapeHtml(s.mappingCountFmt(count))}</span>
         ${isAct ? `<span class="pill pill-accent">${escapeHtml(s.profileActivePill)}</span>` : ''}
       </div>
       <div class="list-item-actions">
         ${isAct ? '' : `<button class="btn" data-sw="${escapeHtml(p.name)}">${escapeHtml(s.profileSwitchBtn)}</button>`}
+        <button class="btn" data-clone="${escapeHtml(p.name)}" title="${escapeHtml(s.profileCloneTitle)}">${escapeHtml(s.profileCloneBtn)}</button>
         ${config.profiles.length > 1 ? `<button class="btn danger" data-del="${escapeHtml(p.name)}">${escapeHtml(s.profileDeleteBtn)}</button>` : ''}
       </div>
     `;
@@ -3462,6 +3743,21 @@ function renderProfilesTab() {
       } catch (e) { showToast(e.message, true); }
     };
   });
+  list.querySelectorAll("[data-clone]").forEach(b => {
+    b.onclick = async () => {
+      const sourceName = b.getAttribute("data-clone");
+      const newName = generateUniqueCopyName(sourceName);
+      const dispSrc = localizeProfileName(sourceName);
+      try {
+        await cloneProfileViaApi(
+          newName,
+          sourceName,
+          true,
+          t().toastProfileClonedFromFmt(dispSrc, newName)
+        );
+      } catch (e) { showToast(e.message, true); }
+    };
+  });
   list.querySelectorAll("[data-del]").forEach(b => {
     b.onclick = async () => {
       const targetName = b.getAttribute("data-del");
@@ -3469,6 +3765,9 @@ function renderProfilesTab() {
       next.profiles = next.profiles.filter(x => x.name !== targetName);
       if (next.active_profile === targetName && next.profiles.length > 0) {
         next.active_profile = next.profiles[0].name;
+      }
+      if (selectedCloneSource === targetName) {
+        selectedCloneSource = "";
       }
       try { await saveConfigToServer(next, t().toastProfileDeleted, true); }
       catch (e) { showToast(e.message, true); }
@@ -3688,6 +3987,7 @@ async function loadStatus(preserveDraft) {
     stateVersion = appStatus.state_version;
   }
   applyStaticTranslations();
+  selectedTrigger = resolveTriggerForButton(selectedButtonKey, selectedTrigger);
   const prof = getActiveProfileObj();
   const current = getSavedTriggerAction(prof, selectedButtonKey, selectedTrigger);
   draftAction = preserveDraft ? preserveDraft : cloneAction(current);
@@ -3731,6 +4031,7 @@ function cycleTab(delta) {
 }
 
 function switchTab(tName) {
+  closeBtnContextMenu();
   if (isEditableTextTarget(document.activeElement)) {
     document.activeElement.blur();
   }
@@ -3749,6 +4050,213 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 
 document.querySelectorAll("[data-btn]").forEach(el => {
   el.onclick = () => selectButton(el.getAttribute("data-btn"), false);
+});
+
+function getButtonDisplayName(btnKey) {
+  const meta = buttonsMeta.find(b => b.key === btnKey);
+  if (meta) return getButtonLabel(meta);
+  const btnNames = REMOTE_BUTTON_LABELS[currentLang] || REMOTE_BUTTON_LABELS.ko;
+  return btnNames[btnKey] || btnKey;
+}
+
+function closeBtnContextMenu() {
+  const menu = document.getElementById("btnContextMenu");
+  if (menu) menu.hidden = true;
+  ctxMenuBtnKey = null;
+}
+
+function openBtnContextMenu(btnKey, clientX, clientY) {
+  if (learnMode || recordingShortcut || !config || !btnKey) return;
+  const menu = document.getElementById("btnContextMenu");
+  if (!menu) return;
+
+  ctxMenuBtnKey = btnKey;
+  const s = t();
+  const prof = getActiveProfileObj();
+  const all = getButtonAllTriggers(prof, btnKey);
+  const curTrig = resolveTriggerForButton(btnKey, selectedTrigger);
+  const curSaved = all[curTrig];
+  const hasCurMap = isMappedAction(curSaved);
+  const hasAnyMap = isMappedAction(all.single) || isMappedAction(all.double) || isMappedAction(all.long);
+  const btnLbl = getButtonDisplayName(btnKey);
+
+  let pasteTagHtml = "";
+  if (buttonClipboard) {
+    const tagTxt = buttonClipboard.mode === "all_triggers"
+      ? s.ctxPasteTagAll
+      : formatTriggerLabel(buttonClipboard.sourceTrigger);
+    pasteTagHtml = `<span class="ctx-menu-tag">${escapeHtml(tagTxt)}</span>`;
+  }
+
+  menu.innerHTML = `
+    <div class="ctx-menu-header">${escapeHtml(btnLbl)}</div>
+    <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="copy-trigger">
+      <span>${escapeHtml(s.ctxCopyTriggerFmt(formatTriggerLabel(curTrig)))}</span>
+    </button>
+    <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="copy-all">
+      <span>${escapeHtml(s.ctxCopyAll)}</span>
+    </button>
+    <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="paste" ${buttonClipboard ? "" : "disabled"}>
+      <span>${escapeHtml(s.ctxPaste)}</span>${pasteTagHtml}
+    </button>
+    <div class="ctx-menu-divider" role="separator"></div>
+    <button type="button" class="ctx-menu-item" role="menuitem" data-ctx-action="reset-trigger" ${hasCurMap ? "" : "disabled"}>
+      <span>${escapeHtml(s.ctxResetTrigger)}</span>
+    </button>
+    <button type="button" class="ctx-menu-item danger" role="menuitem" data-ctx-action="reset-all" ${hasAnyMap ? "" : "disabled"}>
+      <span>${escapeHtml(s.ctxResetAll)}</span>
+    </button>
+  `;
+
+  menu.querySelectorAll("[data-ctx-action]").forEach(item => {
+    item.onclick = () => handleBtnContextAction(item.getAttribute("data-ctx-action"));
+  });
+
+  menu.hidden = false;
+  menu.style.left = "0px";
+  menu.style.top = "0px";
+  const rect = menu.getBoundingClientRect();
+  const pad = 8;
+  const maxX = Math.max(pad, document.documentElement.clientWidth - rect.width - pad);
+  const maxY = Math.max(pad, document.documentElement.clientHeight - rect.height - pad);
+  const posX = Math.round(Math.min(Math.max(clientX, pad), maxX));
+  const posY = Math.round(Math.min(Math.max(clientY, pad), maxY));
+  menu.style.left = posX + "px";
+  menu.style.top = posY + "px";
+}
+
+async function handleBtnContextAction(action) {
+  const btnKey = ctxMenuBtnKey;
+  closeBtnContextMenu();
+  if (!btnKey || !config) return;
+
+  const s = t();
+  const prof = getActiveProfileObj();
+  const all = getButtonAllTriggers(prof, btnKey);
+  const curTrig = resolveTriggerForButton(btnKey, selectedTrigger);
+  const btnLbl = getButtonDisplayName(btnKey);
+
+  if (action === "copy-trigger") {
+    const act = cloneAction(all[curTrig]);
+    buttonClipboard = {
+      mode: "single_trigger",
+      sourceTrigger: curTrig,
+      action: act
+    };
+    showToast(s.toastCtxCopiedTrigFmt(btnLbl, formatTriggerLabel(curTrig), formatActionShort(act)));
+    return;
+  }
+
+  if (action === "copy-all") {
+    const srcAllowLong = isLongPressSupported(btnKey);
+    const triggers = {
+      single: cloneAction(all.single),
+      double: cloneAction(all.double),
+      long: srcAllowLong ? cloneAction(all.long) : { type: "passthrough" }
+    };
+    const count = ["single", "double", "long"].filter(k => isMappedAction(triggers[k])).length;
+    buttonClipboard = { mode: "all_triggers", triggers };
+    showToast(s.toastCtxCopiedAllFmt(btnLbl, count));
+    return;
+  }
+
+  const next = JSON.parse(JSON.stringify(config));
+  const targetProf = next.profiles.find(p => p.name === next.active_profile);
+  if (!targetProf) return;
+  if (!targetProf.mappings) targetProf.mappings = {};
+  if (!targetProf.double_press_mappings) targetProf.double_press_mappings = {};
+  if (!targetProf.long_press_mappings) targetProf.long_press_mappings = {};
+
+  if (action === "paste") {
+    if (!buttonClipboard) return;
+    let toastMsg;
+    if (buttonClipboard.mode === "single_trigger") {
+      const mapKey = getTriggerMapKey(curTrig);
+      const act = cloneAction(buttonClipboard.action);
+      if (act.type === "passthrough") delete targetProf[mapKey][btnKey];
+      else targetProf[mapKey][btnKey] = act;
+      toastMsg = s.toastCtxPastedTrigFmt(btnLbl, formatTriggerLabel(curTrig));
+    } else {
+      const tr = buttonClipboard.triggers;
+      for (const trig of ["single", "double"]) {
+        const mapKey = getTriggerMapKey(trig);
+        const act = cloneAction(tr[trig]);
+        if (act.type === "passthrough") delete targetProf[mapKey][btnKey];
+        else targetProf[mapKey][btnKey] = act;
+      }
+      if (isLongPressSupported(btnKey)) {
+        const act = cloneAction(tr.long);
+        if (act.type === "passthrough") delete targetProf.long_press_mappings[btnKey];
+        else targetProf.long_press_mappings[btnKey] = act;
+        toastMsg = s.toastCtxPastedAllFmt(btnLbl);
+      } else {
+        toastMsg = isMappedAction(tr.long)
+          ? s.toastCtxPastedSkipLongFmt(btnLbl)
+          : s.toastCtxPastedAllFmt(btnLbl);
+      }
+    }
+    try {
+      await saveConfigToServer(next, toastMsg, true);
+    } catch (e) { showToast(e.message, true); }
+    return;
+  }
+
+  if (action === "reset-trigger") {
+    const mapKey = getTriggerMapKey(curTrig);
+    delete targetProf[mapKey][btnKey];
+    try {
+      await saveConfigToServer(next, s.toastCtxResetTrigFmt(btnLbl, formatTriggerLabel(curTrig)), true);
+    } catch (e) { showToast(e.message, true); }
+    return;
+  }
+
+  if (action === "reset-all") {
+    delete targetProf.mappings[btnKey];
+    delete targetProf.double_press_mappings[btnKey];
+    delete targetProf.long_press_mappings[btnKey];
+    try {
+      await saveConfigToServer(next, s.toastCtxResetAllFmt(btnLbl), true);
+    } catch (e) { showToast(e.message, true); }
+  }
+}
+
+document.addEventListener("contextmenu", (e) => {
+  if (learnMode || recordingShortcut) {
+    closeBtnContextMenu();
+    return;
+  }
+  const inMenu = e.target && e.target.closest ? e.target.closest("#btnContextMenu") : null;
+  if (inMenu) {
+    e.preventDefault();
+    return;
+  }
+  const targetBtnEl = e.target && e.target.closest
+    ? e.target.closest("[data-btn], .active-map-chip[data-btn-ctx]")
+    : null;
+  if (!targetBtnEl) {
+    closeBtnContextMenu();
+    return;
+  }
+  const btnKey = targetBtnEl.getAttribute("data-btn") || targetBtnEl.getAttribute("data-btn-ctx");
+  if (!btnKey) {
+    closeBtnContextMenu();
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  const partEl = e.target && e.target.closest ? e.target.closest("[data-chip-trig]") : null;
+  const explicitTrig = partEl ? partEl.getAttribute("data-chip-trig") : null;
+  selectButton(btnKey, false, explicitTrig);
+  openBtnContextMenu(btnKey, e.clientX, e.clientY);
+});
+
+document.addEventListener("mousedown", (e) => {
+  const menu = document.getElementById("btnContextMenu");
+  if (!menu || menu.hidden) return;
+  const inMenu = e.target && e.target.closest ? e.target.closest("#btnContextMenu") : null;
+  if (!inMenu) {
+    closeBtnContextMenu();
+  }
 });
 
 document.querySelectorAll("[data-trigger]").forEach(btn => {
@@ -3900,23 +4408,43 @@ document.getElementById("chkAutostart").onchange = async (e) => {
   }
 };
 
-document.getElementById("btnAddProfile").onclick = async () => {
+async function addProfileFromForm() {
+  if (!config) return;
   const s = t();
-  const name = document.getElementById("newProfileName").value.trim();
+  const nameInput = document.getElementById("newProfileName");
+  const sourceSel = document.getElementById("newProfileSourceSelect");
+  const name = nameInput.value.trim();
   if (!name) return showToast(s.toastEnterProfileName, true);
-  const next = JSON.parse(JSON.stringify(config));
-  if (next.profiles.some(p => p.name === name)) return showToast(s.toastDuplicateProfile, true);
-  next.profiles.push({
-    name,
-    mappings: {},
-    double_press_mappings: {},
-    long_press_mappings: {}
-  });
-  next.active_profile = name;
+  if (config.profiles.some(p => p.name === name)) return showToast(s.toastDuplicateProfile, true);
+
+  let sourceName = sourceSel ? sourceSel.value : "";
+  if (sourceName && !config.profiles.some(p => p.name === sourceName)) {
+    sourceName = "";
+    selectedCloneSource = "";
+    if (sourceSel) sourceSel.value = "";
+  }
+  const toastMsg = sourceName
+    ? s.toastProfileClonedFromFmt(localizeProfileName(sourceName), name)
+    : s.toastProfileAddedFmt(name);
   try {
-    await saveConfigToServer(next, t().toastProfileAddedFmt(name), true);
-    document.getElementById("newProfileName").value = "";
+    const res = await cloneProfileViaApi(name, sourceName, true, toastMsg);
+    if (res) nameInput.value = "";
   } catch (e) { showToast(e.message, true); }
+}
+
+document.getElementById("btnAddProfile").onclick = addProfileFromForm;
+
+document.getElementById("newProfileName").addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
+  if ((e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter")
+      && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    addProfileFromForm();
+  }
+});
+
+document.getElementById("newProfileSourceSelect").onchange = (e) => {
+  selectedCloneSource = e.target.value || "";
 };
 
 document.getElementById("btnRenameProfile").onclick = async () => {
@@ -3933,27 +4461,27 @@ document.getElementById("btnRenameProfile").onclick = async () => {
   next.active_profile = newName;
   try {
     await saveConfigToServer(next, t().toastProfileRenamed);
+    if (selectedCloneSource === cur) {
+      selectedCloneSource = newName;
+      renderProfileSourceSelect();
+    }
     document.getElementById("renameProfileInput").value = "";
   } catch (e) { showToast(e.message, true); }
 };
 
 document.getElementById("btnDuplicateProfile").onclick = async () => {
+  if (!config) return;
   const s = t();
-  const newName = document.getElementById("renameProfileInput").value.trim()
-    || (localizeProfileName(config.active_profile) + s.duplicateSuffix);
-  const next = JSON.parse(JSON.stringify(config));
-  if (next.profiles.some(p => p.name === newName)) return showToast(s.toastDuplicateProfile, true);
-  const cur = next.profiles.find(p => p.name === next.active_profile);
-  next.profiles.push({
-    name: newName,
-    mappings: JSON.parse(JSON.stringify(cur.mappings || {})),
-    double_press_mappings: JSON.parse(JSON.stringify(cur.double_press_mappings || {})),
-    long_press_mappings: JSON.parse(JSON.stringify(cur.long_press_mappings || {}))
-  });
-  next.active_profile = newName;
+  const sourceName = config.active_profile;
+  const customName = document.getElementById("renameProfileInput").value.trim();
+  const newName = customName || generateUniqueCopyName(sourceName);
+  if (config.profiles.some(p => p.name === newName)) return showToast(s.toastDuplicateProfile, true);
+  const toastMsg = customName
+    ? s.toastProfileDuplicatedFmt(newName)
+    : s.toastProfileClonedFromFmt(localizeProfileName(sourceName), newName);
   try {
-    await saveConfigToServer(next, t().toastProfileDuplicatedFmt(newName), true);
-    document.getElementById("renameProfileInput").value = "";
+    const res = await cloneProfileViaApi(newName, sourceName, true, toastMsg);
+    if (res) document.getElementById("renameProfileInput").value = "";
   } catch (e) { showToast(e.message, true); }
 };
 
