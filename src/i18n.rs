@@ -483,6 +483,19 @@ mod tests {
                 doc_title
             );
 
+            for adv_key in [
+                "lblAdvancedMode",
+                "advancedModeTitle",
+                "toastAdvancedOn",
+                "toastAdvancedOff",
+                "shortcutCurrentLabel",
+                "shortcutUnset",
+                "simpleSettingsCardTitle",
+            ] {
+                let s = val.get(adv_key).and_then(|x| x.as_str()).unwrap_or("");
+                assert!(!s.trim().is_empty(), "[{}] missing {}", meta.code, adv_key);
+            }
+
             // 18개 지원 버튼 + 3개 미지원 버튼 키 모두 존재 확인
             for b in crate::buttons::ALL_BUTTONS {
                 let lbl = val

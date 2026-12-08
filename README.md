@@ -7,11 +7,11 @@
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0A84FF?style=flat-square&logo=windows)
 ![Pure Rust](https://img.shields.io/badge/Pure%20Rust-0%20External%20Crates-EA580C?style=flat-square&logo=rust)
 ![Languages](https://img.shields.io/badge/Languages-10%20Supported-16A34A?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v0.7.0-2563EB?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v0.8.0-2563EB?style=flat-square)
 
-**한국어** · [English](README.en.md) · [최신 릴리스 다운로드 (v0.7.0)](https://github.com/BertranK/G10SRemapper/releases/latest)
+**한국어** · [English](README.en.md) · [최신 릴리스 다운로드 (v0.8.0)](https://github.com/BertranK/G10SRemapper/releases/latest)
 
-<img src="docs/screenshots/gui-main-ko.png" alt="G10SRemapper v0.7.0 한국어 메인 GUI" width="960" />
+<img src="docs/screenshots/gui-main-ko.png" alt="G10SRemapper v0.8.0 한국어 메인 GUI" width="960" />
 
 </div>
 
@@ -20,6 +20,7 @@
 ## 핵심 특징
 
 - **무드라이버 단일 포터블 EXE**: 별도 런타임·외부 크레이트 없이 `G10SRemapper.exe` 하나로 동작하며, 유휴 시 CPU `~0%` 및 미설정 버튼 `100%` 원본 유지(무지연 패스스루)
+- **간단 / 고급 옵션 모드 전환**: 기본 화면은 핵심 리매핑 기능만 깔끔하게 보여주고, 필요할 때만 `고급 옵션` 스위치로 수동 키 지정·VID/PID·판정 시간·실시간 모니터 노출
 - **`MI_02` WinUSB 1클릭 단독 격리**: 복합 USB 중 리모컨 키보드(`MI_02`)만 Windows 내장 `winusb.inf`로 분리해 일반 키보드 `0%` 영향 보장 (미적용 시 무드라이버 HID 자동 폴백)
 - **1버튼 3트리거 + 우클릭 메뉴**: `짧게 1회 · 2연타 · 길게 누르기` 독립 매핑, 1:1 실물 리모컨 오버레이 UI 및 복사·붙여넣기·초기화 컨텍스트 메뉴 지원
 - **상위 10개 언어 실시간 전환**: 상단 프로스트 다크 드롭다운(`한국어` · `English` · `日本語` · `简体中文` · `繁體中文` · `Español` · `Deutsch` · `Français` · `Português` · `Русский`)으로 GUI와 트레이 메뉴 즉시 현지화
@@ -82,6 +83,7 @@
 {
   "version": 1,
   "language": "ko",
+  "advanced_mode": false,
   "active_profile": "기본",
   "double_press_ms": 280,
   "long_press_ms": 450,

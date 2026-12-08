@@ -195,8 +195,9 @@ fn run_self_test() -> ExitCode {
         || default_cfg.double_press_ms != 280
         || default_cfg.long_press_ms != 450
         || default_cfg.language != "ko"
+        || default_cfg.advanced_mode
     {
-        eprintln!("[실패] 초기 기본 설정 검증 오류(매핑 0개, 기본 타이밍 280/450ms 및 기본 언어 'ko' 필요).");
+        eprintln!("[실패] 초기 기본 설정 검증 오류(매핑 0개, 기본 타이밍 280/450ms, 기본 언어 'ko', 고급 옵션 false 필요).");
         return ExitCode::FAILURE;
     }
     println!("[1/5] 기본 설정 로드 검증 통과 (활성 프로필: '{}', 언어: '{}', 타이밍: {}/{}ms, 초기 매핑 0개)", default_cfg.active_profile, default_cfg.language, default_cfg.double_press_ms, default_cfg.long_press_ms);
@@ -270,8 +271,9 @@ fn run_self_test() -> ExitCode {
             .get("mi02_isolation_state")
             .and_then(|v| v.as_str())
             .is_some();
-    if status_lang != "ko" || !has_langs || !has_mi02_fields {
-        eprintln!("[실패] /api/status 초기 language('ko'), supported_languages 또는 mi02 격리 필드 검증 오류");
+    let has_adv_false = parsed.get("advanced_mode").and_then(|v| v.as_bool()) == Some(false);
+    if status_lang != "ko" || !has_langs || !has_mi02_fields || !has_adv_false {
+        eprintln!("[실패] /api/status 초기 language('ko'), advanced_mode(false), supported_languages 또는 mi02 격리 필드 검증 오류");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -365,6 +367,8 @@ fn run_self_test() -> ExitCode {
         || html_body.contains("__G10S_EN_LOCALE__")
         || html_body.contains("__G10S_SUPPORTED_LANGS__")
         || html_body.contains("__G10S_INITIAL_LANG__")
+        || html_body.contains("__G10S_INITIAL_ADVANCED__")
+        || html_body.contains("__G10S_BODY_CLASS__")
         || html_body.contains("__G10S_HTML_LANG__")
         || html_body.contains("__G10S_DOC_TITLE__")
     {

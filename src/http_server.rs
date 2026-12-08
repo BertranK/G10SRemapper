@@ -417,7 +417,10 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/") => {
             state.touch_ui_heartbeat();
-            let lang = state.config.read().unwrap().language.clone();
+            let (lang, advanced_mode) = {
+                let cfg = state.config.read().unwrap();
+                (cfg.language.clone(), cfg.advanced_mode)
+            };
             let doc_title = i18n::escape_html_text(i18n::tr(&lang, "documentTitle"));
             let initial_locale =
                 i18n::escape_json_for_inline_script(&i18n::locale_json_compact(&lang));
@@ -426,11 +429,15 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             let supported_langs = i18n::escape_json_for_inline_script(&to_json_compact(
                 &i18n::supported_languages_json(),
             ));
+            let body_class = if advanced_mode { "advanced-mode" } else { "" };
+            let initial_adv = if advanced_mode { "true" } else { "false" };
             let rendered = UI_HTML
                 .replace("__G10S_TOKEN__", &state.auth_token)
                 .replace("__G10S_HTML_LANG__", &lang)
                 .replace("__G10S_DOC_TITLE__", &doc_title)
+                .replace("__G10S_BODY_CLASS__", body_class)
                 .replace("__G10S_INITIAL_LANG__", &lang)
+                .replace("__G10S_INITIAL_ADVANCED__", initial_adv)
                 .replace("__G10S_INITIAL_LOCALE__", &initial_locale)
                 .replace("__G10S_EN_LOCALE__", &en_locale)
                 .replace("__G10S_SUPPORTED_LANGS__", &supported_langs);
@@ -533,9 +540,9 @@ fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
     let (events, det_seq, det_btn, cur_ver) =
         state.wait_for_updates(since, det_since, expected_ver, wait_ms);
 
-    let (active_profile, language) = {
+    let (active_profile, language, advanced_mode) = {
         let cfg = state.config.read().unwrap();
-        (cfg.active_profile.clone(), cfg.language.clone())
+        (cfg.active_profile.clone(), cfg.language.clone(), cfg.advanced_mode)
     };
     let mi02_active = state.is_mi02_winusb_active();
     let extra = usize::from(mi02_active);
@@ -569,6 +576,7 @@ fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
                 JsonValue::String(state.mi02_isolation_state().to_string()),
             ),
             ("language", JsonValue::String(language)),
+            ("advanced_mode", JsonValue::Bool(advanced_mode)),
             ("active_profile", JsonValue::String(active_profile)),
             ("target_device_count", JsonValue::Number(target_cnt as f64)),
             ("total_device_count", JsonValue::Number(total_cnt as f64)),
@@ -704,6 +712,7 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             ),
             ("autostart", JsonValue::Bool(autostart)),
             ("language", JsonValue::String(cfg.language.clone())),
+            ("advanced_mode", JsonValue::Bool(cfg.advanced_mode)),
             ("supported_languages", i18n::supported_languages_json()),
             (
                 "active_profile",
@@ -1806,6 +1815,47 @@ mod tests {
         assert!(!UI_HTML.contains("btnLangKo"));
         assert!(!UI_HTML.contains("btnLangEn"));
         assert!(!UI_HTML.contains("currentLang === \"en\""));
+
+        // v0.7.1 하드웨어 미지원 버튼 안내 펼침 시 무스크롤 레이아웃 가드
+        for needle in [
+            ".editor-static-note",
+            ".editor-static-note .hint",
+            "class=\"editor-static-note\"",
+            "min-height: 56px;",
+            ".right-col-stack:has(#unsupportedDetails[open])",
+            ".right-col-stack:has(#unsupportedDetails[open]) .editor-card",
+            ".right-col-stack:has(#unsupportedDetails[open]) #activeMappingsCard",
+            ".right-col-stack:has(#unsupportedDetails[open]) .editor-area",
+            ".right-col-stack:has(#unsupportedDetails[open]) .unsupported-details[open]",
+            ".unsupported-item.highlight",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing v0.7.1 guard: {}",
+                needle
+            );
+        }
+        assert!(!UI_HTML.contains("<div style=\"padding:8px 2px;\">"));
+
+        // v0.8.0 고급 옵션 모드(간단/고급 UI 분리) 가드
+        for needle in [
+            ".advanced-only",
+            "id=\"chkAdvancedMode\"",
+            "id=\"lblAdvancedMode\"",
+            ".tabs-row-right",
+            "__G10S_BODY_CLASS__",
+            "__G10S_INITIAL_ADVANCED__",
+            "shortcutCurrentValue",
+            "applyAdvancedModeUi",
+            "requestFitWindow",
+            "simpleSettingsCardTitle",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing v0.8.0 guard: {}",
+                needle
+            );
+        }
     }
 
     #[test]
@@ -2542,6 +2592,168 @@ mod tests {
             assert!(state.state_version.load(Ordering::Acquire) > ver_before);
             assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
         }
+
+        srv.stop();
+    }
+
+    #[test]
+    fn http_api_advanced_mode_status_events_and_config_toggle() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "adv_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        // 1. 초기 상태는 advanced_mode = false
+        let (st0_code, st0_body) =
+            loopback_http_call(port, "GET", "/api/status", Some("adv_tok"), None).unwrap();
+        assert_eq!(st0_code, 200);
+        assert_eq!(
+            parse_json(&st0_body)
+                .unwrap()
+                .get("advanced_mode")
+                .and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        let (ev0_code, ev0_body) = loopback_http_call(
+            port,
+            "GET",
+            "/api/events?since=0&det_since=0&wait=0",
+            Some("adv_tok"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(ev0_code, 200);
+        assert_eq!(
+            parse_json(&ev0_body)
+                .unwrap()
+                .get("advanced_mode")
+                .and_then(|v| v.as_bool()),
+            Some(false)
+        );
+
+        // 2. advanced_mode = true 전환 + 매핑/타이밍/장치 무손실 + SSR body class 주입 검증
+        let payload_true = r#"{
+            "version": 1,
+            "language": "ko",
+            "advanced_mode": true,
+            "active_profile": "기본",
+            "double_press_ms": 300,
+            "long_press_ms": 500,
+            "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
+            "profiles": [{
+                "name": "기본",
+                "mappings": {
+                    "consumer_mic": { "type": "shortcut", "modifiers": ["ctrl"], "key": "M" }
+                }
+            }]
+        }"#;
+        let (on_code, on_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("adv_tok"),
+            Some(payload_true),
+        )
+        .unwrap();
+        assert_eq!(on_code, 200);
+        let on_json = parse_json(&on_body).unwrap();
+        assert_eq!(
+            on_json
+                .get("config")
+                .and_then(|c| c.get("advanced_mode"))
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
+        assert_eq!(state.timing_config().double_press_ms, 300);
+
+        let (_, st1_body) =
+            loopback_http_call(port, "GET", "/api/status", Some("adv_tok"), None).unwrap();
+        assert_eq!(
+            parse_json(&st1_body)
+                .unwrap()
+                .get("advanced_mode")
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        let (_, ev1_body) = loopback_http_call(
+            port,
+            "GET",
+            "/api/events?since=0&det_since=0&wait=0",
+            Some("adv_tok"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            parse_json(&ev1_body)
+                .unwrap()
+                .get("advanced_mode")
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+
+        let html_req = HttpRequest {
+            method: "GET".to_string(),
+            path: "/".to_string(),
+            query: "t=adv_tok".to_string(),
+            headers: vec![("host".to_string(), format!("127.0.0.1:{}", port))],
+            body: Vec::new(),
+        };
+        let html_resp = route_request(&html_req, &state);
+        assert_eq!(html_resp.status_code, 200);
+        let html_str = String::from_utf8(html_resp.body).unwrap();
+        assert!(html_str.contains("<body class=\"advanced-mode\">"));
+        assert!(html_str.contains("const INITIAL_ADVANCED = true;"));
+        assert!(!html_str.contains("__G10S_"));
+
+        // 3. 비bool advanced_mode -> 400 거부 & 기존 true + 매핑 보존
+        for bad in [
+            r#"{"version":1,"language":"ko","advanced_mode":"yes","active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"language":"ko","advanced_mode":1,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+        ] {
+            let (bad_code, _) =
+                loopback_http_call(port, "POST", "/api/config", Some("adv_tok"), Some(bad))
+                    .unwrap();
+            assert_eq!(bad_code, 400, "expected 400 for {}", bad);
+        }
+        assert!(state.config.read().unwrap().advanced_mode);
+        assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
+
+        // 4. advanced_mode 생략 payload -> false 정규화
+        let omitted = r#"{
+            "version": 1,
+            "language": "ko",
+            "active_profile": "기본",
+            "profiles": [{
+                "name": "기본",
+                "mappings": {
+                    "consumer_mic": { "type": "shortcut", "modifiers": ["ctrl"], "key": "M" }
+                }
+            }]
+        }"#;
+        let (om_code, om_body) = loopback_http_call(
+            port,
+            "POST",
+            "/api/config",
+            Some("adv_tok"),
+            Some(omitted),
+        )
+        .unwrap();
+        assert_eq!(om_code, 200);
+        assert_eq!(
+            parse_json(&om_body)
+                .unwrap()
+                .get("config")
+                .and_then(|c| c.get("advanced_mode"))
+                .and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
 
         srv.stop();
     }

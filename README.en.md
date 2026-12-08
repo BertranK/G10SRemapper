@@ -7,11 +7,11 @@
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0A84FF?style=flat-square&logo=windows)
 ![Pure Rust](https://img.shields.io/badge/Pure%20Rust-0%20External%20Crates-EA580C?style=flat-square&logo=rust)
 ![Languages](https://img.shields.io/badge/Languages-10%20Supported-16A34A?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v0.7.0-2563EB?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v0.8.0-2563EB?style=flat-square)
 
-[한국어](README.md) · **English** · [Download Latest Release (v0.7.0)](https://github.com/BertranK/G10SRemapper/releases/latest)
+[한국어](README.md) · **English** · [Download Latest Release (v0.8.0)](https://github.com/BertranK/G10SRemapper/releases/latest)
 
-<img src="docs/screenshots/gui-main-en.png" alt="G10SRemapper v0.7.0 English Main GUI" width="960" />
+<img src="docs/screenshots/gui-main-en.png" alt="G10SRemapper v0.8.0 English Main GUI" width="960" />
 
 </div>
 
@@ -20,6 +20,7 @@
 ## Key Features
 
 - **Driverless Single-EXE**: Runs from a standalone `G10SRemapper.exe` with zero external crates or runtimes, `~0%` idle CPU, and `100%` zero-latency passthrough by default
+- **Simple / Advanced Options Toggle**: Keeps the default UI clean and uncluttered, revealing manual key binding, VID/PID targets, timing settings, and the live monitor only when `Advanced` is switched on
 - **1-Click `MI_02` WinUSB Isolation**: Separates only the remote's keyboard interface (`MI_02`) onto Windows' inbox `winusb.inf` so your main keyboard has `0%` hook impact (auto-falls back to HID when disabled)
 - **3 Triggers per Button + Context Menu**: Independent `Single Press · Double Press · Long Press` slots on a 1:1 visual remote overlay with right-click copy/paste/reset actions
 - **Top-10 Languages Live Switching**: Frosted-dark dropdown (`한국어` · `English` · `日本語` · `简体中文` · `繁體中文` · `Español` · `Deutsch` · `Français` · `Português` · `Русский`) localizes both GUI and tray menu instantly
@@ -82,6 +83,7 @@ Config location: `%APPDATA%\G10SRemapper\config.json` (stored default keys such 
 {
   "version": 1,
   "language": "en",
+  "advanced_mode": false,
   "active_profile": "기본",
   "double_press_ms": 280,
   "long_press_ms": 450,

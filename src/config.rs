@@ -244,6 +244,7 @@ impl Profile {
 pub struct Config {
     pub version: u32,
     pub language: String,
+    pub advanced_mode: bool,
     pub active_profile: String,
     pub double_press_ms: u32,
     pub long_press_ms: u32,
@@ -257,6 +258,7 @@ impl Default for Config {
         Config {
             version: CURRENT_CONFIG_VERSION,
             language: DEFAULT_LANGUAGE.to_string(),
+            advanced_mode: false,
             active_profile: "기본".to_string(),
             double_press_ms: DEFAULT_DOUBLE_PRESS_MS,
             long_press_ms: DEFAULT_LONG_PRESS_MS,
@@ -522,6 +524,7 @@ impl Config {
         JsonValue::object(vec![
             ("version", JsonValue::Number(self.version as f64)),
             ("language", JsonValue::String(self.language.clone())),
+            ("advanced_mode", JsonValue::Bool(self.advanced_mode)),
             (
                 "active_profile",
                 JsonValue::String(self.active_profile.clone()),
@@ -568,6 +571,13 @@ impl Config {
             }
         };
 
+        let advanced_mode = match v.get("advanced_mode") {
+            None | Some(JsonValue::Null) => false,
+            Some(val) => val.as_bool().ok_or_else(|| {
+                "'advanced_mode' 필드는 불리언(true/false)이어야 합니다".to_string()
+            })?,
+        };
+
         let active_profile = v
             .get("active_profile")
             .and_then(|x| x.as_str())
@@ -596,6 +606,7 @@ impl Config {
         let mut cfg = Config {
             version,
             language,
+            advanced_mode,
             active_profile,
             double_press_ms,
             long_press_ms,
@@ -1145,5 +1156,80 @@ mod tests {
             let loc_dev = localized_device_label_for_lang(&cfg.target_devices[0].label, expected);
             assert!(loc_dev.starts_with("G10S Pro BT ("));
         }
+    }
+
+    #[test]
+    fn advanced_mode_defaults_compat_validation_and_lossless_toggle() {
+        let def_cfg = Config::default();
+        assert!(!def_cfg.advanced_mode);
+
+        // 생략 및 null -> false 하위 호환
+        let omitted = r#"{"version":1,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#;
+        assert!(!Config::from_json_str(omitted).unwrap().advanced_mode);
+        let null_val = r#"{"version":1,"advanced_mode":null,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#;
+        assert!(!Config::from_json_str(null_val).unwrap().advanced_mode);
+
+        // 비bool 타입 거부
+        for bad in [
+            r#"{"version":1,"advanced_mode":1,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"advanced_mode":"true","active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"advanced_mode":[],"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+            r#"{"version":1,"advanced_mode":{},"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
+        ] {
+            assert!(Config::from_json_str(bad).is_err(), "expected error for {}", bad);
+        }
+
+        // 기존 매핑·트리거·타이밍·장치 목록이 채워진 상태에서 false <-> true 전환 시 100% 무손실
+        let mut cfg = Config::default();
+        cfg.double_press_ms = 310;
+        cfg.long_press_ms = 550;
+        cfg.target_devices.push(TargetDeviceEntry {
+            vid_pid: VidPid::parse_hex_pair("0162:0407").unwrap(),
+            label: "G10S Pro BLE".to_string(),
+        });
+        cfg.add_profile("영상").unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::ConsumerMic,
+                TriggerKind::Single,
+                Action::Shortcut {
+                    modifiers: vec![crate::actions::Modifier::Ctrl, crate::actions::Modifier::Shift],
+                    key: "M".to_string(),
+                },
+            )
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(
+                ButtonId::KeyMenu,
+                TriggerKind::Double,
+                Action::Shortcut {
+                    modifiers: vec![],
+                    key: "Enter".to_string(),
+                },
+            )
+            .unwrap();
+        cfg.active_profile_mut()
+            .set_trigger_action(ButtonId::ConsumerOk, TriggerKind::Long, Action::Block)
+            .unwrap();
+
+        let snap_profiles = cfg.profiles.clone();
+        let snap_targets = cfg.target_devices.clone();
+
+        cfg.advanced_mode = true;
+        let round_true = Config::from_json_str(&cfg.to_json_pretty()).unwrap();
+        assert!(round_true.advanced_mode);
+        assert_eq!(round_true.profiles, snap_profiles);
+        assert_eq!(round_true.target_devices, snap_targets);
+        assert_eq!(round_true.double_press_ms, 310);
+        assert_eq!(round_true.long_press_ms, 550);
+
+        let mut back = round_true;
+        back.advanced_mode = false;
+        let round_false = Config::from_json_str(&back.to_json_pretty()).unwrap();
+        assert!(!round_false.advanced_mode);
+        assert_eq!(round_false.profiles, snap_profiles);
+        assert_eq!(round_false.target_devices, snap_targets);
+        assert_eq!(round_false.double_press_ms, 310);
+        assert_eq!(round_false.long_press_ms, 550);
     }
 }
