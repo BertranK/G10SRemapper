@@ -8,7 +8,7 @@ use std::sync::{Condvar, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::actions::WorkerMsg;
-use crate::buttons::ButtonId;
+use crate::buttons::{ButtonChannel, ButtonId};
 use crate::config::Config;
 use crate::correlator::{Correlator, HookMouseButton};
 use crate::device_match::{enumerate_raw_input_devices, EnumeratedDevice, VidPid};
@@ -43,6 +43,14 @@ impl ActiveHookMask {
     }
 
     pub fn update_from_triggers(&self, triggers: &BTreeMap<ButtonId, ButtonTriggers>) {
+        self.update_from_triggers_with_isolation(triggers, false);
+    }
+
+    pub fn update_from_triggers_with_isolation(
+        &self,
+        triggers: &BTreeMap<ButtonId, ButtonTriggers>,
+        mi02_winusb_active: bool,
+    ) {
         let mut bits = [0u64; 4];
         let mut left = false;
         let mut right = false;
@@ -51,11 +59,13 @@ impl ActiveHookMask {
             if !tr.has_any() {
                 continue;
             }
-            for &vk in btn.hook_vks() {
-                let idx = (vk as usize) / 64;
-                let bit = (vk as usize) % 64;
-                if idx < 4 {
-                    bits[idx] |= 1u64 << bit;
+            if !(mi02_winusb_active && btn.meta().channel == ButtonChannel::Keyboard) {
+                for &vk in btn.hook_vks() {
+                    let idx = (vk as usize) / 64;
+                    let bit = (vk as usize) % 64;
+                    if idx < 4 {
+                        bits[idx] |= 1u64 << bit;
+                    }
                 }
             }
             match btn {
@@ -203,6 +213,12 @@ pub struct AppState {
     pub tray_hwnd: AtomicU64,
     pub tray_refresh_msg: AtomicU32,
     pub config_path: Option<PathBuf>,
+    pub mi02_winusb_active: AtomicBool,
+    pub mi02_usb_present: AtomicBool,
+    pub mi02_winusb_path: RwLock<Option<String>>,
+    pub mi02_rescan_event: AtomicU64,
+    pub mi02_op_in_progress: AtomicBool,
+    pub mi02_io_paused: AtomicBool,
 }
 
 impl AppState {
@@ -218,6 +234,7 @@ impl AppState {
         let hook_mask = ActiveHookMask::new();
         hook_mask.update_from_triggers(&triggers);
         let devices = enumerate_raw_input_devices(&vid_pids);
+        let mi02_present = crate::winusb_mi02::has_target_mi02_usb_node(&vid_pids);
 
         AppState {
             config: RwLock::new(config),
@@ -255,6 +272,80 @@ impl AppState {
             tray_hwnd: AtomicU64::new(0),
             tray_refresh_msg: AtomicU32::new(0),
             config_path,
+            mi02_winusb_active: AtomicBool::new(false),
+            mi02_usb_present: AtomicBool::new(mi02_present),
+            mi02_winusb_path: RwLock::new(None),
+            mi02_rescan_event: AtomicU64::new(0),
+            mi02_op_in_progress: AtomicBool::new(false),
+            mi02_io_paused: AtomicBool::new(false),
+        }
+    }
+
+    #[inline]
+    pub fn is_mi02_winusb_active(&self) -> bool {
+        self.mi02_winusb_active.load(Ordering::Acquire)
+    }
+
+    pub fn set_mi02_winusb_active(&self, active: bool, path: Option<String>) {
+        let path_changed = {
+            let mut p_guard = self.mi02_winusb_path.write().unwrap();
+            let changed = *p_guard != path;
+            *p_guard = path;
+            changed
+        };
+        if active {
+            self.mi02_usb_present.store(true, Ordering::Release);
+        }
+        let prev = self.mi02_winusb_active.swap(active, Ordering::AcqRel);
+        let triggers = self.active_triggers.read().unwrap().clone();
+        self.hook_mask
+            .update_from_triggers_with_isolation(&triggers, active);
+        if prev != active || path_changed {
+            self.notify_hook_sync();
+            self.bump_state_version();
+        }
+    }
+
+    pub fn mi02_isolation_state(&self) -> &'static str {
+        if self.is_mi02_winusb_active() {
+            "winusb_active"
+        } else if self.mi02_usb_present.load(Ordering::Acquire) {
+            "hid_shared"
+        } else {
+            "disconnected"
+        }
+    }
+
+    pub fn refresh_mi02_presence(&self) {
+        let present = if self.is_mi02_winusb_active() {
+            true
+        } else {
+            let targets = self.target_vid_pids.read().unwrap().clone();
+            crate::winusb_mi02::has_target_mi02_usb_node(&targets)
+        };
+        self.mi02_usb_present.store(present, Ordering::Release);
+    }
+
+    pub fn set_mi02_rescan_event(&self, handle: usize) {
+        self.mi02_rescan_event
+            .store(handle as u64, Ordering::Release);
+    }
+
+    pub fn is_mi02_io_paused(&self) -> bool {
+        self.mi02_io_paused.load(Ordering::Acquire)
+    }
+
+    pub fn set_mi02_io_paused(&self, paused: bool) {
+        self.mi02_io_paused.store(paused, Ordering::Release);
+        self.notify_winusb_rescan();
+    }
+
+    pub fn notify_winusb_rescan(&self) {
+        let h = self.mi02_rescan_event.load(Ordering::Acquire);
+        if h != 0 {
+            unsafe {
+                crate::win32::SetEvent(h as crate::win32::HANDLE);
+            }
         }
     }
 
@@ -398,6 +489,8 @@ impl AppState {
         let timing = new_cfg.timing_config();
         let vid_pids = new_cfg.target_vid_pids();
         let devices = enumerate_raw_input_devices(&vid_pids);
+        let mi02_present = self.is_mi02_winusb_active()
+            || crate::winusb_mi02::has_target_mi02_usb_node(&vid_pids);
 
         self.trigger_engine.cancel_all();
         *self.config.write().unwrap() = new_cfg;
@@ -408,9 +501,12 @@ impl AppState {
             .store(timing.long_press_ms, Ordering::Release);
         *self.target_vid_pids.write().unwrap() = vid_pids;
         *self.devices.write().unwrap() = devices;
-        self.hook_mask.update_from_triggers(&triggers);
+        self.mi02_usb_present.store(mi02_present, Ordering::Release);
+        self.hook_mask
+            .update_from_triggers_with_isolation(&triggers, self.is_mi02_winusb_active());
         self.device_cache_generation.fetch_add(1, Ordering::Release);
         self.notify_raw_prewarm();
+        self.notify_winusb_rescan();
         self.bump_state_version();
         self.notify_hook_sync();
         self.notify_tray_refresh();
@@ -420,9 +516,13 @@ impl AppState {
     pub fn refresh_devices(&self) {
         let targets = self.target_vid_pids.read().unwrap().clone();
         let list = enumerate_raw_input_devices(&targets);
+        let mi02_present = self.is_mi02_winusb_active()
+            || crate::winusb_mi02::has_target_mi02_usb_node(&targets);
         *self.devices.write().unwrap() = list;
+        self.mi02_usb_present.store(mi02_present, Ordering::Release);
         self.device_cache_generation.fetch_add(1, Ordering::Release);
         self.notify_raw_prewarm();
+        self.notify_winusb_rescan();
         self.bump_state_version();
     }
 
@@ -829,5 +929,92 @@ mod tests {
         state.apply_config(cfg, false).unwrap();
         assert!(!state.hook_mask.any_vk());
         assert!(!state.hook_mask.any_mouse());
+    }
+
+    #[test]
+    fn mi02_winusb_isolation_excludes_keyboard_vks_from_hook_mask_and_falls_back_cleanly() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+
+        let mut cfg = Config::default();
+        for (btn, trig, act) in [
+            (ButtonId::KeyUp, TriggerKind::Single, Action::Block),
+            (ButtonId::KeyDel, TriggerKind::Single, Action::Block),
+            (
+                ButtonId::KeyMenu,
+                TriggerKind::Double,
+                Action::Shortcut {
+                    modifiers: vec![],
+                    key: "Enter".to_string(),
+                },
+            ),
+            (ButtonId::KeyPgUp, TriggerKind::Long, Action::Block),
+            (ButtonId::ConsumerBackShort, TriggerKind::Single, Action::Block),
+            (ButtonId::MouseRight, TriggerKind::Single, Action::Block),
+        ] {
+            cfg.active_profile_mut()
+                .set_trigger_action(btn, trig, act)
+                .unwrap();
+        }
+        state.apply_config(cfg, false).unwrap();
+
+        // 무드라이버(HID 공용) 모드: MI_02 키보드 + Consumer VK + Mouse 훅 모두 활성
+        assert!(!state.is_mi02_winusb_active());
+        for vk in [0x26u16, 0x08, 0x2E, 0x5D, 0x21, 0xA6] {
+            assert!(state.hook_mask.contains_vk(vk), "expected vk 0x{:02X} hooked", vk);
+        }
+        assert!(state.hook_mask.contains_mouse(HookMouseButton::Right));
+
+        // WinUSB 격리 활성: 모든 MI_02 키보드 VK(단타/2연타/롱프레스)는 hook_mask에서 0% 제외!
+        state.set_mi02_winusb_active(
+            true,
+            Some(r"\\?\usb#vid_1915&pid_1025&mi_02#test#{8b4c6d2e}".to_string()),
+        );
+        assert!(state.is_mi02_winusb_active());
+        assert_eq!(state.mi02_isolation_state(), "winusb_active");
+        for vk in [0x26u16, 0x28, 0x25, 0x27, 0x21, 0x22, 0x08, 0x2E, 0x5D] {
+            assert!(
+                !state.hook_mask.contains_vk(vk),
+                "MI_02 vk 0x{:02X} must NOT be hooked when WinUSB active",
+                vk
+            );
+        }
+        // Consumer VK(0xA6)와 Mouse Right 훅은 정상 유지
+        assert!(state.hook_mask.contains_vk(0xA6));
+        assert!(state.hook_mask.contains_mouse(HookMouseButton::Right));
+
+        // MI_02만 매핑되어 있고 Consumer/Mouse 매핑이 없는 프로필이면 WinUSB 활성 시 any_vk() == false
+        let mut mi02_only_cfg = Config::default();
+        mi02_only_cfg
+            .active_profile_mut()
+            .set_action(ButtonId::KeyUp, Action::Block)
+            .unwrap();
+        state.apply_config(mi02_only_cfg, false).unwrap();
+        assert!(!state.hook_mask.any_vk());
+
+        // WinUSB 연결 해제 시 즉시 무드라이버 모드로 자동 폴백하여 MI_02 VK 훅 복원
+        state.set_mi02_winusb_active(false, None);
+        assert!(!state.is_mi02_winusb_active());
+        assert!(state.hook_mask.contains_vk(0x26));
+        assert!(state.hook_mask.any_vk());
+    }
+
+    #[test]
+    fn mi02_isolation_state_reports_expected_labels() {
+        let (tx, _rx) = mpsc::channel();
+        let state = AppState::new(Config::default(), None, "tok".to_string(), tx);
+
+        state.mi02_usb_present.store(false, Ordering::Release);
+        state.set_mi02_winusb_active(false, None);
+        assert_eq!(state.mi02_isolation_state(), "disconnected");
+
+        state.mi02_usb_present.store(true, Ordering::Release);
+        assert_eq!(state.mi02_isolation_state(), "hid_shared");
+
+        state.set_mi02_winusb_active(true, Some("test_path".to_string()));
+        assert_eq!(state.mi02_isolation_state(), "winusb_active");
+
+        state.set_mi02_winusb_active(false, None);
+        assert_eq!(state.mi02_isolation_state(), "hid_shared");
     }
 }

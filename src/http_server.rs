@@ -3,20 +3,45 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::Duration;
 
 use crate::actions::{Action, WorkerMsg};
 use crate::buttons::{ALL_BUTTONS, UNSUPPORTED_BUTTONS};
 use crate::config::Config;
+use crate::device_match::extract_vid_pid_from_path;
+use crate::icon_art;
 use crate::json::{parse_json, to_json_compact, JsonValue};
 use crate::state::AppState;
 use crate::trigger_engine::TriggerKind;
 use crate::win32;
+use crate::winusb_mi02::{self, ElevatedCliOutcome};
 
 const UI_HTML: &str = include_str!("ui.html");
 const REMOTE_IMG_PNG: &[u8] = include_bytes!("assets/g10s-pro-bt.png");
+
+static APP_ICON_256_PNG: OnceLock<Vec<u8>> = OnceLock::new();
+static APP_ICON_64_PNG: OnceLock<Vec<u8>> = OnceLock::new();
+static APP_ICON_ICO: OnceLock<Vec<u8>> = OnceLock::new();
+
+fn app_icon_256_png() -> &'static [u8] {
+    APP_ICON_256_PNG.get_or_init(|| {
+        let rgba = icon_art::render_icon_rgba(false, 256);
+        icon_art::encode_rgba_png(256, 256, &rgba)
+    })
+}
+
+fn app_icon_64_png() -> &'static [u8] {
+    APP_ICON_64_PNG.get_or_init(|| {
+        let rgba = icon_art::render_icon_rgba(false, 64);
+        icon_art::encode_rgba_png(64, 64, &rgba)
+    })
+}
+
+fn app_icon_ico() -> &'static [u8] {
+    APP_ICON_ICO.get_or_init(|| icon_art::encode_multi_ico(false))
+}
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 const MAX_HEADER_BYTES: usize = 32 * 1024;
 const MAX_CONCURRENT_CLIENTS: usize = 32;
@@ -135,6 +160,7 @@ impl HttpResponse {
             403 => "Forbidden",
             404 => "Not Found",
             405 => "Method Not Allowed",
+            409 => "Conflict",
             413 => "Payload Too Large",
             _ => "Internal Server Error",
         };
@@ -164,11 +190,21 @@ impl HttpResponse {
         }
     }
 
-    fn png(bytes: &'static [u8]) -> Self {
+    fn png(bytes: &[u8]) -> Self {
         HttpResponse {
             status_code: 200,
             status_text: "OK",
             content_type: "image/png",
+            extra_headers: Vec::new(),
+            body: bytes.to_vec(),
+        }
+    }
+
+    fn ico(bytes: &[u8]) -> Self {
+        HttpResponse {
+            status_code: 200,
+            status_text: "OK",
+            content_type: "image/x-icon",
             extra_headers: Vec::new(),
             body: bytes.to_vec(),
         }
@@ -358,6 +394,9 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             HttpResponse::html(rendered)
         }
         ("GET", "/assets/g10s-pro-bt.png") => HttpResponse::png(REMOTE_IMG_PNG),
+        ("GET", "/assets/app-icon-256.png") => HttpResponse::png(app_icon_256_png()),
+        ("GET", "/assets/app-icon-64.png") => HttpResponse::png(app_icon_64_png()),
+        ("GET", "/assets/app-icon.ico") => HttpResponse::ico(app_icon_ico()),
         ("GET", "/api/status") => {
             state.touch_ui_heartbeat();
             state.check_watchdogs();
@@ -399,6 +438,8 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
         ("POST", "/api/autostart") => handle_autostart(&req.body, state),
         ("POST", "/api/window/fit") => handle_window_fit(&req.body),
         ("POST", "/api/test_action") => handle_test_action(&req.body, state),
+        ("POST", "/api/mi02/install_winusb") => handle_mi02_driver_action(state, true),
+        ("POST", "/api/mi02/restore_hid") => handle_mi02_driver_action(state, false),
         ("GET", "/api/devices") => handle_get_devices(state),
         ("GET", "/api/events") => handle_get_events(&req.query, state),
         ("POST", "/api/events/clear") => {
@@ -430,9 +471,11 @@ fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
         let cfg = state.config.read().unwrap();
         (cfg.active_profile.clone(), cfg.language.clone())
     };
+    let mi02_active = state.is_mi02_winusb_active();
+    let extra = usize::from(mi02_active);
     let (target_cnt, total_cnt) = {
         let devs = state.devices.read().unwrap();
-        (devs.iter().filter(|d| d.is_target).count(), devs.len())
+        (devs.iter().filter(|d| d.is_target).count() + extra, devs.len() + extra)
     };
 
     HttpResponse::json(
@@ -454,6 +497,11 @@ fn handle_get_events(query: &str, state: &AppState) -> HttpResponse {
             ("paused", JsonValue::Bool(state.is_paused())),
             ("recording_shortcut", JsonValue::Bool(state.is_recording())),
             ("learn_mode", JsonValue::Bool(state.is_learn_mode())),
+            ("mi02_winusb_active", JsonValue::Bool(mi02_active)),
+            (
+                "mi02_isolation_state",
+                JsonValue::String(state.mi02_isolation_state().to_string()),
+            ),
             ("language", JsonValue::String(language)),
             ("active_profile", JsonValue::String(active_profile)),
             ("target_device_count", JsonValue::Number(target_cnt as f64)),
@@ -543,9 +591,14 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
 }
 
 fn handle_get_status(state: &AppState) -> HttpResponse {
+    state.refresh_mi02_presence();
     let cfg = state.config.read().unwrap().clone();
     let devices = state.devices.read().unwrap().clone();
-    let target_count = devices.iter().filter(|d| d.is_target).count();
+    let mi02_active = state.is_mi02_winusb_active();
+    let mi02_path = state.mi02_winusb_path.read().unwrap().clone();
+    let extra = usize::from(mi02_active);
+    let target_count = devices.iter().filter(|d| d.is_target).count() + extra;
+    let total_count = devices.len() + extra;
     let autostart = win32::get_autostart_enabled();
 
     let buttons_json: Vec<JsonValue> = ALL_BUTTONS
@@ -591,6 +644,18 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             ("paused", JsonValue::Bool(state.is_paused())),
             ("recording_shortcut", JsonValue::Bool(state.is_recording())),
             ("learn_mode", JsonValue::Bool(state.is_learn_mode())),
+            ("mi02_winusb_active", JsonValue::Bool(mi02_active)),
+            (
+                "mi02_isolation_state",
+                JsonValue::String(state.mi02_isolation_state().to_string()),
+            ),
+            (
+                "mi02_winusb_path",
+                match mi02_path {
+                    Some(p) => JsonValue::String(p),
+                    None => JsonValue::Null,
+                },
+            ),
             ("autostart", JsonValue::Bool(autostart)),
             ("language", JsonValue::String(cfg.language.clone())),
             (
@@ -609,7 +674,7 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
             ("target_device_count", JsonValue::Number(target_count as f64)),
             (
                 "total_device_count",
-                JsonValue::Number(devices.len() as f64),
+                JsonValue::Number(total_count as f64),
             ),
             (
                 "config_path",
@@ -933,52 +998,211 @@ fn handle_window_fit(body: &[u8]) -> HttpResponse {
     }
 }
 
+struct Mi02OpGuard<'a>(&'a AtomicBool);
+
+impl Drop for Mi02OpGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+struct Mi02IoPauseGuard<'a>(&'a AppState);
+
+impl<'a> Mi02IoPauseGuard<'a> {
+    fn enter(state: &'a AppState) -> Self {
+        state.set_mi02_io_paused(true);
+        for _ in 0..25 {
+            if !state.is_mi02_winusb_active() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        Self(state)
+    }
+}
+
+impl Drop for Mi02IoPauseGuard<'_> {
+    fn drop(&mut self) {
+        self.0.set_mi02_io_paused(false);
+    }
+}
+
+fn handle_mi02_driver_action(state: &AppState, install_winusb: bool) -> HttpResponse {
+    if state
+        .mi02_op_in_progress
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return HttpResponse::json_err(409, "MI_02 드라이버 전환 작업이 이미 진행 중입니다");
+    }
+    let _guard = Mi02OpGuard(&state.mi02_op_in_progress);
+    let is_en = state.config.read().unwrap().is_english();
+    let was_active = state.is_mi02_winusb_active();
+
+    let outcome = {
+        let _pause_guard = Mi02IoPauseGuard::enter(state);
+        winusb_mi02::run_elevated_mi02_cli(install_winusb)
+    };
+
+    match outcome {
+        ElevatedCliOutcome::Cancelled => {
+            if was_active {
+                for _ in 0..15 {
+                    if state.is_mi02_winusb_active() {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
+            }
+            state.refresh_mi02_presence();
+            let msg = if is_en {
+                "Administrator UAC prompt was cancelled.".to_string()
+            } else {
+                "관리자 권한(UAC) 승인을 취소했습니다.".to_string()
+            };
+            HttpResponse::json(
+                200,
+                &JsonValue::object(vec![
+                    ("ok", JsonValue::Bool(false)),
+                    ("cancelled", JsonValue::Bool(true)),
+                    (
+                        "mi02_winusb_active",
+                        JsonValue::Bool(state.is_mi02_winusb_active()),
+                    ),
+                    (
+                        "mi02_isolation_state",
+                        JsonValue::String(state.mi02_isolation_state().to_string()),
+                    ),
+                    ("message", JsonValue::String(msg)),
+                ]),
+            )
+        }
+        ElevatedCliOutcome::Failed(err) => {
+            if was_active {
+                for _ in 0..15 {
+                    if state.is_mi02_winusb_active() {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
+            }
+            state.refresh_mi02_presence();
+            HttpResponse::json_err(500, &err)
+        }
+        ElevatedCliOutcome::Succeeded(msg) => {
+            state.notify_winusb_rescan();
+            for _ in 0..20 {
+                if state.is_mi02_winusb_active() == install_winusb {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+            state.refresh_devices();
+            state.bump_state_version();
+            HttpResponse::json(
+                200,
+                &JsonValue::object(vec![
+                    ("ok", JsonValue::Bool(true)),
+                    ("cancelled", JsonValue::Bool(false)),
+                    (
+                        "mi02_winusb_active",
+                        JsonValue::Bool(state.is_mi02_winusb_active()),
+                    ),
+                    (
+                        "mi02_isolation_state",
+                        JsonValue::String(state.mi02_isolation_state().to_string()),
+                    ),
+                    ("message", JsonValue::String(msg)),
+                ]),
+            )
+        }
+    }
+}
+
 fn handle_get_devices(state: &AppState) -> HttpResponse {
     state.refresh_devices();
     let devices = state.devices.read().unwrap().clone();
-    let arr: Vec<JsonValue> = devices
-        .iter()
-        .map(|d| {
-            JsonValue::object(vec![
-                ("handle", JsonValue::Number(d.handle as f64)),
-                ("device_type", JsonValue::String(d.device_type.to_string())),
-                ("path", JsonValue::String(d.path.clone())),
+    let mi02_active = state.is_mi02_winusb_active();
+    let mi02_path = state.mi02_winusb_path.read().unwrap().clone();
+
+    let mut arr: Vec<JsonValue> = Vec::with_capacity(devices.len() + 1);
+    let mut target_count = devices.iter().filter(|d| d.is_target).count();
+
+    if mi02_active {
+        if let Some(ref wpath) = mi02_path {
+            target_count += 1;
+            let vp_str = extract_vid_pid_from_path(wpath).map(|vp| vp.format_colon());
+            arr.push(JsonValue::object(vec![
+                ("handle", JsonValue::Number(0.0)),
+                (
+                    "device_type",
+                    JsonValue::String("Keyboard (WinUSB)".to_string()),
+                ),
+                ("path", JsonValue::String(wpath.clone())),
                 (
                     "vid_pid",
-                    match d.vid_pid {
-                        Some(vp) => JsonValue::String(vp.format_colon()),
+                    match vp_str {
+                        Some(s) => JsonValue::String(s),
                         None => JsonValue::Null,
                     },
                 ),
-                ("transport", JsonValue::String(d.transport.to_string())),
-                (
-                    "interface_hint",
-                    JsonValue::String(d.interface_hint.clone()),
-                ),
-                (
-                    "usage_page",
-                    match d.usage_page {
-                        Some(up) => JsonValue::String(format!("0x{:02X}", up)),
-                        None => JsonValue::Null,
-                    },
-                ),
-                (
-                    "usage",
-                    match d.usage {
-                        Some(u) => JsonValue::String(format!("0x{:02X}", u)),
-                        None => JsonValue::Null,
-                    },
-                ),
-                ("is_target", JsonValue::Bool(d.is_target)),
-            ])
-        })
-        .collect();
-    let target_count = devices.iter().filter(|d| d.is_target).count();
+                ("transport", JsonValue::String("USB".to_string())),
+                ("interface_hint", JsonValue::String("MI_02".to_string())),
+                ("usage_page", JsonValue::String("0x01".to_string())),
+                ("usage", JsonValue::String("0x06".to_string())),
+                ("is_target", JsonValue::Bool(true)),
+                ("winusb_direct", JsonValue::Bool(true)),
+            ]));
+        }
+    }
+
+    for d in &devices {
+        arr.push(JsonValue::object(vec![
+            ("handle", JsonValue::Number(d.handle as f64)),
+            ("device_type", JsonValue::String(d.device_type.to_string())),
+            ("path", JsonValue::String(d.path.clone())),
+            (
+                "vid_pid",
+                match d.vid_pid {
+                    Some(vp) => JsonValue::String(vp.format_colon()),
+                    None => JsonValue::Null,
+                },
+            ),
+            ("transport", JsonValue::String(d.transport.to_string())),
+            (
+                "interface_hint",
+                JsonValue::String(d.interface_hint.clone()),
+            ),
+            (
+                "usage_page",
+                match d.usage_page {
+                    Some(up) => JsonValue::String(format!("0x{:02X}", up)),
+                    None => JsonValue::Null,
+                },
+            ),
+            (
+                "usage",
+                match d.usage {
+                    Some(u) => JsonValue::String(format!("0x{:02X}", u)),
+                    None => JsonValue::Null,
+                },
+            ),
+            ("is_target", JsonValue::Bool(d.is_target)),
+            ("winusb_direct", JsonValue::Bool(false)),
+        ]));
+    }
+
+    let total_count = arr.len();
     HttpResponse::json(
         200,
         &JsonValue::object(vec![
             ("target_count", JsonValue::Number(target_count as f64)),
-            ("total_count", JsonValue::Number(devices.len() as f64)),
+            ("total_count", JsonValue::Number(total_count as f64)),
+            ("mi02_winusb_active", JsonValue::Bool(mi02_active)),
+            (
+                "mi02_isolation_state",
+                JsonValue::String(state.mi02_isolation_state().to_string()),
+            ),
             ("devices", JsonValue::Array(arr)),
         ]),
     )
@@ -1486,6 +1710,28 @@ mod tests {
                 needle
             );
         }
+
+        // v0.6.0 MI_02 WinUSB 단독 격리 UI / API / 상태 가드
+        for needle in [
+            "id=\"mi02IsolationBar\"",
+            "id=\"mi02IsoBadge\"",
+            "id=\"btnMi02InstallWinUsb\"",
+            "id=\"btnMi02RestoreHid\"",
+            "linkGotoWinUsb",
+            ".editor-note.isolated",
+            "/api/mi02/install_winusb",
+            "/api/mi02/restore_hid",
+            "badgeWinUsbDirect",
+            "/assets/app-icon-256.png?t=__G10S_TOKEN__",
+            "/assets/app-icon-64.png?t=__G10S_TOKEN__",
+            "/assets/app-icon.ico?t=__G10S_TOKEN__",
+        ] {
+            assert!(
+                UI_HTML.contains(needle),
+                "UI_HTML missing v0.6.0 guard: {}",
+                needle
+            );
+        }
     }
 
     #[test]
@@ -1804,5 +2050,190 @@ mod tests {
 
         srv.stop();
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn mi02_endpoints_require_auth_and_status_reports_isolation_fields() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "mi02_secret_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        // 1. 미인증/오인증 /api/mi02/* 요청은 401 차단 (호스트 드라이버 변경 없이 인증 레이어만 검증)
+        for endpoint in ["/api/mi02/install_winusb", "/api/mi02/restore_hid"] {
+            let (unauth, _) = loopback_http_call(port, "POST", endpoint, None, Some("{}")).unwrap();
+            assert_eq!(unauth, 401, "expected 401 for unauth {}", endpoint);
+
+            let (wrong, _) =
+                loopback_http_call(port, "POST", endpoint, Some("wrong_tok"), Some("{}")).unwrap();
+            assert_eq!(wrong, 401, "expected 401 for wrong token {}", endpoint);
+
+            let bad_host_req = HttpRequest {
+                method: "POST".to_string(),
+                path: endpoint.to_string(),
+                query: String::new(),
+                headers: vec![
+                    ("host".to_string(), "evil.example.com:80".to_string()),
+                    ("x-auth-token".to_string(), "mi02_secret_tok".to_string()),
+                ],
+                body: b"{}".to_vec(),
+            };
+            assert_eq!(route_request(&bad_host_req, &state).status_code, 403);
+        }
+
+        // 2. /api/status, /api/events, /api/devices 의 mi02_winusb_active / winusb_direct 반영 검증
+        let (_, st_off) =
+            loopback_http_call(port, "GET", "/api/status", Some("mi02_secret_tok"), None).unwrap();
+        let st_off_json = parse_json(&st_off).unwrap();
+        assert_eq!(
+            st_off_json
+                .get("mi02_winusb_active")
+                .and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        let base_target_cnt = st_off_json
+            .get("target_device_count")
+            .and_then(|v| v.as_u64())
+            .unwrap();
+
+        state.set_mi02_winusb_active(
+            true,
+            Some(r"\\?\usb#vid_1915&pid_1025&mi_02#test#{8b4c6d2e-4a31-4f7a-9e12-473130530002}".to_string()),
+        );
+        let (_, st_on) =
+            loopback_http_call(port, "GET", "/api/status", Some("mi02_secret_tok"), None).unwrap();
+        let st_on_json = parse_json(&st_on).unwrap();
+        assert_eq!(
+            st_on_json
+                .get("mi02_winusb_active")
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        assert_eq!(
+            st_on_json
+                .get("mi02_isolation_state")
+                .and_then(|v| v.as_str()),
+            Some("winusb_active")
+        );
+        assert_eq!(
+            st_on_json
+                .get("target_device_count")
+                .and_then(|v| v.as_u64()),
+            Some(base_target_cnt + 1)
+        );
+
+        let (_, ev_on) = loopback_http_call(
+            port,
+            "GET",
+            "/api/events?since=0&det_since=0&wait=0",
+            Some("mi02_secret_tok"),
+            None,
+        )
+        .unwrap();
+        let ev_on_json = parse_json(&ev_on).unwrap();
+        assert_eq!(
+            ev_on_json
+                .get("mi02_winusb_active")
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        assert_eq!(
+            ev_on_json
+                .get("mi02_isolation_state")
+                .and_then(|v| v.as_str()),
+            Some("winusb_active")
+        );
+
+        let (_, dev_on) =
+            loopback_http_call(port, "GET", "/api/devices", Some("mi02_secret_tok"), None)
+                .unwrap();
+        let dev_on_json = parse_json(&dev_on).unwrap();
+        assert_eq!(
+            dev_on_json
+                .get("mi02_winusb_active")
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        let dev_arr = dev_on_json.get("devices").and_then(|v| v.as_array()).unwrap();
+        assert!(dev_arr.iter().any(|d| {
+            d.get("winusb_direct").and_then(|v| v.as_bool()) == Some(true)
+                && d.get("interface_hint").and_then(|v| v.as_str()) == Some("MI_02")
+                && d.get("device_type").and_then(|v| v.as_str()) == Some("Keyboard (WinUSB)")
+        }));
+
+        srv.stop();
+    }
+
+    #[test]
+    fn app_icon_assets_require_auth_and_return_valid_png_and_ico() {
+        let (tx, _rx) = mpsc::channel();
+        let state = Arc::new(AppState::new(
+            Config::default(),
+            None,
+            "icon_secret_tok".to_string(),
+            tx,
+        ));
+        let srv = start_http_server(Arc::clone(&state)).unwrap();
+        let port = srv.port;
+
+        for path in [
+            "/assets/app-icon-256.png",
+            "/assets/app-icon-64.png",
+            "/assets/app-icon.ico",
+        ] {
+            let (unauth, _) = loopback_http_call(port, "GET", path, None, None).unwrap();
+            assert_eq!(unauth, 401, "expected 401 for {}", path);
+
+            let (wrong, _) =
+                loopback_http_call(port, "GET", path, Some("bad_tok"), None).unwrap();
+            assert_eq!(wrong, 401, "expected 401 for wrong token {}", path);
+
+            let bad_host_req = HttpRequest {
+                method: "GET".to_string(),
+                path: path.to_string(),
+                query: "t=icon_secret_tok".to_string(),
+                headers: vec![("host".to_string(), "evil.example.com:80".to_string())],
+                body: Vec::new(),
+            };
+            assert_eq!(route_request(&bad_host_req, &state).status_code, 403);
+        }
+
+        let check_ok = |path: &str| {
+            let req = HttpRequest {
+                method: "GET".to_string(),
+                path: path.to_string(),
+                query: "t=icon_secret_tok".to_string(),
+                headers: vec![("host".to_string(), format!("127.0.0.1:{}", port))],
+                body: Vec::new(),
+            };
+            route_request(&req, &state)
+        };
+
+        let r256 = check_ok("/assets/app-icon-256.png");
+        assert_eq!(r256.status_code, 200);
+        assert_eq!(r256.content_type, "image/png");
+        assert!(r256.body.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert_eq!(u32::from_be_bytes(r256.body[16..20].try_into().unwrap()), 256);
+        assert_eq!(u32::from_be_bytes(r256.body[20..24].try_into().unwrap()), 256);
+
+        let r64 = check_ok("/assets/app-icon-64.png");
+        assert_eq!(r64.status_code, 200);
+        assert_eq!(r64.content_type, "image/png");
+        assert!(r64.body.starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert_eq!(u32::from_be_bytes(r64.body[16..20].try_into().unwrap()), 64);
+        assert_eq!(u32::from_be_bytes(r64.body[20..24].try_into().unwrap()), 64);
+
+        let rico = check_ok("/assets/app-icon.ico");
+        assert_eq!(rico.status_code, 200);
+        assert_eq!(rico.content_type, "image/x-icon");
+        assert_eq!(&rico.body[0..4], &[0, 0, 1, 0]);
+        assert_eq!(u16::from_le_bytes([rico.body[4], rico.body[5]]), 7);
+
+        srv.stop();
     }
 }

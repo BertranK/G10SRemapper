@@ -10,12 +10,14 @@ mod device_match;
 mod hid_parser;
 mod hook_engine;
 mod http_server;
+mod icon_art;
 mod json;
 mod raw_input;
 mod state;
 mod tray;
 mod trigger_engine;
 mod win32;
+mod winusb_mi02;
 
 use std::process::ExitCode;
 use std::sync::atomic::Ordering;
@@ -30,8 +32,17 @@ use crate::json::parse_json;
 use crate::state::AppState;
 
 fn main() -> ExitCode {
+    win32::enable_per_monitor_dpi_awareness();
     let args: Vec<String> = std::env::args().skip(1).collect();
 
+    if args.iter().any(|a| a == "--install-mi02-winusb") {
+        win32::attach_parent_console_if_needed();
+        return run_mi02_driver_cli(&args, true);
+    }
+    if args.iter().any(|a| a == "--restore-mi02-hid") {
+        win32::attach_parent_console_if_needed();
+        return run_mi02_driver_cli(&args, false);
+    }
     if args.iter().any(|a| a == "--list-devices") {
         win32::attach_parent_console_if_needed();
         return run_list_devices();
@@ -53,10 +64,51 @@ fn main() -> ExitCode {
 fn print_help() {
     println!("G10SRemapper — G10S Pro BT 2.4G 무드라이버 버튼 리매퍼");
     println!("사용법:");
-    println!("  G10SRemapper.exe               트레이 앱 실행 + 설정 GUI 창 열기");
-    println!("  G10SRemapper.exe --minimized   설정 창 없이 트레이 아이콘만 시작");
-    println!("  G10SRemapper.exe --list-devices 연결된 Raw Input 및 G10S 장치 목록 출력");
-    println!("  G10SRemapper.exe --self-test   설정/내장 서버/토큰 인증/핫리로드 자가 진단");
+    println!("  G10SRemapper.exe                      트레이 앱 실행 + 설정 GUI 창 열기");
+    println!("  G10SRemapper.exe --minimized          설정 창 없이 트레이 아이콘만 시작");
+    println!("  G10SRemapper.exe --list-devices       연결된 Raw Input 및 G10S 장치/MI_02 상태 출력");
+    println!("  G10SRemapper.exe --self-test          설정/내장 서버/토큰 인증/핫리로드 자가 진단");
+    println!("  G10SRemapper.exe --install-mi02-winusb  MI_02 키보드만 내장 WinUSB로 단독 격리 (관리자 권한)");
+    println!("  G10SRemapper.exe --restore-mi02-hid     MI_02 키보드를 기본 내장 HidUsb로 복원 (관리자 권한)");
+}
+
+fn parse_mi02_result_file_arg(args: &[String]) -> Option<std::path::PathBuf> {
+    let mut i = 0;
+    while i + 1 < args.len() {
+        if args[i] == "--mi02-result-file" {
+            return Some(std::path::PathBuf::from(&args[i + 1]));
+        }
+        i += 1;
+    }
+    None
+}
+
+fn run_mi02_driver_cli(args: &[String], install_winusb: bool) -> ExitCode {
+    let cfg_path = win32::appdata_config_path();
+    let (cfg, _warn) = Config::load_or_default(&cfg_path).unwrap_or_else(|_| (Config::default(), None));
+    let targets = cfg.target_vid_pids();
+    let res = if install_winusb {
+        winusb_mi02::install_mi02_winusb(&targets)
+    } else {
+        winusb_mi02::restore_mi02_hid(&targets)
+    };
+    let result_file = parse_mi02_result_file_arg(args);
+    match res {
+        Ok(msg) => {
+            if let Some(path) = result_file {
+                let _ = std::fs::write(path, &msg);
+            }
+            println!("{}", msg);
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            if let Some(path) = result_file {
+                let _ = std::fs::write(path, &err);
+            }
+            eprintln!("[오류] {}", err);
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_list_devices() -> ExitCode {
@@ -108,6 +160,25 @@ fn run_list_devices() -> ExitCode {
             usage,
             d.path
         );
+    }
+
+    let mi02_nodes = winusb_mi02::find_target_mi02_usb_nodes(&targets);
+    let mi02_winusb_paths = winusb_mi02::find_mi02_winusb_device_paths(&targets);
+    println!();
+    println!("=== MI_02 키보드 인터페이스 격리 상태 (읽기 전용) ===");
+    if mi02_nodes.is_empty() {
+        println!("감지된 USB MI_02 노드 없음");
+    } else {
+        for n in &mi02_nodes {
+            println!(
+                "  - {} ({}) | service={} | WinUSB GUIDs={}",
+                n.instance_id,
+                n.vid_pid.format_colon(),
+                if n.service.is_empty() { "-" } else { &n.service },
+                n.interface_guids.len()
+            );
+        }
+        println!("WinUSB 직결 접근 가능 경로: {}개", mi02_winusb_paths.len());
     }
 
     ExitCode::SUCCESS
@@ -188,8 +259,39 @@ fn run_self_test() -> ExitCode {
         .get("language")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    if status_lang != "ko" {
-        eprintln!("[실패] /api/status 초기 language가 'ko'가 아님: '{}'", status_lang);
+    let has_mi02_fields = parsed.get("mi02_winusb_active").and_then(|v| v.as_bool()).is_some()
+        && parsed
+            .get("mi02_isolation_state")
+            .and_then(|v| v.as_str())
+            .is_some();
+    if status_lang != "ko" || !has_mi02_fields {
+        eprintln!("[실패] /api/status 초기 language('ko') 또는 mi02 격리 필드 검증 오류");
+        cleanup_self_test(&state, srv, worker_handle);
+        return ExitCode::FAILURE;
+    }
+    let (mi02_unauth1, _) =
+        match loopback_http_call(port, "POST", "/api/mi02/install_winusb", None, Some("{}")) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] 미인증 /api/mi02/install_winusb 호출 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    let (mi02_unauth2, _) =
+        match loopback_http_call(port, "POST", "/api/mi02/restore_hid", None, Some("{}")) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] 미인증 /api/mi02/restore_hid 호출 실패: {}", e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+    if mi02_unauth1 != 401 || mi02_unauth2 != 401 {
+        eprintln!(
+            "[실패] /api/mi02/* 미인증 차단 오류 ({}, {})",
+            mi02_unauth1, mi02_unauth2
+        );
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -251,6 +353,58 @@ fn run_self_test() -> ExitCode {
         );
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
+    }
+    for asset_path in [
+        "/assets/app-icon-256.png",
+        "/assets/app-icon-64.png",
+        "/assets/app-icon.ico",
+    ] {
+        let (unauth_c, _) = match loopback_http_call(port, "GET", asset_path, None, None) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] 미인증 {} 호출 실패: {}", asset_path, e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+        let (auth_c, auth_b) = match loopback_http_call(
+            port,
+            "GET",
+            &format!("{}?t={}", asset_path, token),
+            None,
+            None,
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[실패] 인증 {} 호출 실패: {}", asset_path, e);
+                cleanup_self_test(&state, srv, worker_handle);
+                return ExitCode::FAILURE;
+            }
+        };
+        if unauth_c != 401 || auth_c != 200 || auth_b.len() < 16 {
+            eprintln!(
+                "[실패] {} 인증/바이트 검증 오류 (unauth={}, auth={}, len={})",
+                asset_path,
+                unauth_c,
+                auth_c,
+                auth_b.len()
+            );
+            cleanup_self_test(&state, srv, worker_handle);
+            return ExitCode::FAILURE;
+        }
+    }
+    if let Some(exe_path) = win32::current_exe_path() {
+        let (icon_cnt, icon_valid) = win32::count_embedded_exe_icons(&exe_path);
+        if icon_cnt == 0 || !icon_valid {
+            eprintln!(
+                "[실패] {} 내장 EXE 아이콘 리소스(RT_GROUP_ICON) 추출 실패 (cnt={}, valid={})",
+                exe_path.display(),
+                icon_cnt,
+                icon_valid
+            );
+            cleanup_self_test(&state, srv, worker_handle);
+            return ExitCode::FAILURE;
+        }
     }
     let (dev_code, _) = match loopback_http_call(port, "GET", "/api/devices", Some(&token), None) {
         Ok(v) => v,
@@ -475,9 +629,12 @@ fn run_tray_app(minimized: bool) -> ExitCode {
         }
     };
 
+    let winusb_handle = winusb_mi02::spawn_winusb_mi02_thread(Arc::clone(&state));
+
     let tray_res = tray::run_tray_loop(Arc::clone(&state), !minimized);
 
     state.shutdown.store(true, Ordering::Release);
+    winusb_handle.stop();
     hook_handle.stop();
     raw_handle.stop();
     trigger_handle.stop();

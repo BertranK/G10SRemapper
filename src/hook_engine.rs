@@ -263,6 +263,10 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
     };
 
     if is_direct_keyboard_button(btn) {
+        if state.is_mi02_winusb_active() {
+            // WinUSB가 MI_02 인터페이스를 독점 점유 중인 경우 일반 키보드의 해당 VK는 100% 통과시킨다.
+            return CallNextHookEx(kbd_hook, code, w_param, l_param);
+        }
         if learn {
             // Learn Mode에서는 WM_KEYDOWN을 통과시켜 Raw Input(WM_INPUT)이 hDevice와 함께 도착하도록 두고
             // 대상 장치 입력인 경우 raw_input.rs가 mark_target_key_down(vk)를 설정해 WM_KEYUP을 차단한다.

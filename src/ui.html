@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G10S Remapper — 리모컨 버튼 리매퍼</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" sizes="256x256" href="/assets/app-icon-256.png?t=__G10S_TOKEN__">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/app-icon-64.png?t=__G10S_TOKEN__">
+<link rel="icon" type="image/x-icon" href="/assets/app-icon.ico?t=__G10S_TOKEN__">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
@@ -259,8 +261,9 @@
     white-space: nowrap;
     transition: all 0.14s ease;
   }
-  .btn:hover { background: #38383A; border-color: rgba(255, 255, 255, 0.22); }
-  .btn:active { transform: scale(0.985); }
+  .btn:hover:not(:disabled) { background: #38383A; border-color: rgba(255, 255, 255, 0.22); }
+  .btn:active:not(:disabled) { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.46; cursor: not-allowed; }
   .btn.primary {
     background: var(--accent);
     border-color: rgba(255, 255, 255, 0.18);
@@ -268,7 +271,7 @@
     font-weight: 600;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
-  .btn.primary:hover { filter: brightness(1.08); background: #1A8CFF; }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.08); background: #1A8CFF; }
   .btn.warn {
     background: rgba(255, 159, 10, 0.18);
     border-color: rgba(255, 159, 10, 0.55);
@@ -941,6 +944,29 @@
     color: #B9DBFF;
     line-height: 1.32;
   }
+  .editor-note.isolated {
+    background: rgba(48, 209, 88, 0.12);
+    border-color: rgba(48, 209, 88, 0.42);
+    color: #8DF0A8;
+  }
+  .editor-note-link {
+    display: inline;
+    margin-left: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #64B5FF;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    line-height: inherit;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .editor-note-link:hover {
+    text-decoration: underline;
+    color: #93CEFF;
+  }
   .trigger-seg {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1203,6 +1229,48 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .mi02-isolation-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 7px 0 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .mi02-isolation-bar.highlight {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.25);
+  }
+  .mi02-iso-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .mi02-iso-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mi02-iso-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .mi02-iso-actions .btn {
+    padding: 4px 9px;
+    font-size: 11.5px;
+    border-radius: 8px;
+  }
   .timing-card {
     grid-column: 1 / -1;
   }
@@ -1352,8 +1420,8 @@
   .monitor-events-wrap {
     max-height: clamp(168px, calc((100vh - 252px) * 0.52), 420px);
   }
-  .col-status { white-space: nowrap; min-width: 66px; }
-  .col-transport { white-space: nowrap; min-width: 56px; }
+  .col-status { white-space: nowrap; min-width: 122px; }
+  .col-transport { white-space: nowrap; min-width: 80px; }
   .col-type { white-space: nowrap; min-width: 82px; }
   .col-vidpid { white-space: nowrap; min-width: 88px; }
   .col-iface { white-space: nowrap; min-width: 112px; }
@@ -1724,10 +1792,20 @@
           USB(<span class="mono">vid_1915&amp;pid_1025</span>) 및 BLE(<span class="mono">vid&amp;01620a_pid&amp;0407</span> 등 prefix 포함 시 하위 16비트 자동 추출) 형식을 모두 지원합니다.
         </div>
         <div class="list-box" id="targetList"></div>
-        <div class="field-row">
+        <div class="field-row" style="margin-bottom:0;">
           <input type="text" id="newVidPid" placeholder="VID:PID (예: 1915:1025)" style="flex:0 1 156px;min-width:118px;">
           <input type="text" id="newVidLabel" placeholder="별칭 (예: G10S Pro BLE)" style="flex:1 1 140px;min-width:0;">
           <button class="btn primary" id="btnAddTarget">장치 추가</button>
+        </div>
+        <div class="mi02-isolation-bar" id="mi02IsolationBar">
+          <div class="mi02-iso-head">
+            <span class="mi02-iso-title" id="mi02IsoTitle">MI_02 키보드 단독 격리 (WinUSB)</span>
+            <span class="pill" id="mi02IsoBadge">HID 공용 모드</span>
+          </div>
+          <div class="mi02-iso-actions">
+            <button type="button" class="btn primary" id="btnMi02InstallWinUsb">격리 켜기 (일반 키보드 0% 영향)</button>
+            <button type="button" class="btn" id="btnMi02RestoreHid">기본 HID로 복원</button>
+          </div>
         </div>
         <div class="section-sub">
           <h4 id="notesTitle">기타 안내</h4>
@@ -2008,6 +2086,17 @@ const I18N = {
     toastTimingInvalid: "판정 시간 범위를 확인하세요 (2연타 150~600ms, 길게 250~1500ms)",
     metaDescPlaceholder: "왼쪽 리모컨 이미지에서 설정할 버튼을 선택하세요.",
     keyboardSharedNote: "안내: 무드라이버 모드에서 Keyboard(MI_02) 매핑은 일반 키보드의 같은 키에도 적용됩니다. (원본 유지 시 0%)",
+    keyboardSharedGotoWinUsb: "프로필 및 설정에서 WinUSB 격리 켜기 →",
+    keyboardIsolatedNote: "WinUSB 직결 격리 활성: 일반 키보드는 0% 영향을 받지 않습니다.",
+    mi02IsoTitle: "MI_02 키보드 단독 격리 (WinUSB)",
+    mi02IsoBadgeActive: "WinUSB 직결 활성",
+    mi02IsoBadgeHid: "HID 공용 모드",
+    mi02IsoBadgeDisconn: "MI_02 미연결",
+    btnMi02InstallWinUsb: "격리 켜기 (일반 키보드 0% 영향)",
+    btnMi02RestoreHid: "기본 HID로 복원",
+    btnMi02Working: "드라이버 전환 중...",
+    toastMi02UacCancelled: "관리자 권한(UAC) 승인을 취소했습니다.",
+    badgeWinUsbDirect: "WinUSB 직결",
     kindPassthrough: "원본 유지",
     kindShortcut: "키보드 단축키",
     kindShortcutTitle: "키보드 단축키 (녹화: Ctrl+R)",
@@ -2228,6 +2317,17 @@ const I18N = {
     toastTimingInvalid: "Check timing bounds (Double 150–600ms, Long 250–1500ms)",
     metaDescPlaceholder: "Select a button on the remote layout on the left to configure its action.",
     keyboardSharedNote: "Note: Mapped Keyboard (MI_02) keys also apply to your main keyboard (0% when Passthrough).",
+    keyboardSharedGotoWinUsb: "Enable WinUSB isolation in Profiles & Settings →",
+    keyboardIsolatedNote: "WinUSB Direct Isolation Active: Your main keyboard has 0% impact.",
+    mi02IsoTitle: "MI_02 Keyboard Isolation (WinUSB)",
+    mi02IsoBadgeActive: "Direct WinUSB Active",
+    mi02IsoBadgeHid: "Shared HID Mode",
+    mi02IsoBadgeDisconn: "MI_02 Disconnected",
+    btnMi02InstallWinUsb: "Enable Isolation (0% Main Kbd)",
+    btnMi02RestoreHid: "Restore Default HID",
+    btnMi02Working: "Switching Driver...",
+    toastMi02UacCancelled: "Administrator UAC prompt was cancelled.",
+    badgeWinUsbDirect: "Direct WinUSB",
     kindPassthrough: "Passthrough",
     kindShortcut: "Key Shortcut",
     kindShortcutTitle: "Key Shortcut (Record: Ctrl+R)",
@@ -2404,6 +2504,7 @@ let lastDevicesRes = null;
 let initialWindowFitDone = false;
 let selectedCloneSource = "";
 let profileMutationBusy = false;
+let mi02OpBusy = false;
 let buttonClipboard = null;
 let ctxMenuBtnKey = null;
 const recentEvents = [];
@@ -2488,6 +2589,7 @@ function translateEventAction(actStr) {
     "일시 정지 (원본 통과)": "Paused (Passthrough)",
     "일시 정지 (무시)": "Paused (Ignored)",
     "단축키 녹화 중 (무시)": "Recording Shortcut (Ignored)",
+    "단축키 녹화 중 (원본 통과)": "Recording Shortcut (Passthrough)",
     "상관 타임아웃 (원본 통과)": "Correlation Timeout (Passthrough)",
     "훅 설치 실패": "Hook Install Failed",
     "마우스 좌클릭": "Left Click",
@@ -2568,7 +2670,6 @@ function applyStaticTranslations() {
 
   document.getElementById("editorTitle").textContent = s.editorTitle;
   document.getElementById("editorDirtyBadge").textContent = s.editorDirty;
-  document.getElementById("editorKeyboardNote").textContent = s.keyboardSharedNote;
   document.getElementById("lblTrigSingle").textContent = s.trigSingle;
   document.getElementById("lblTrigDouble").textContent = s.trigDouble;
   document.getElementById("lblTrigLong").textContent = s.trigLong;
@@ -2620,6 +2721,9 @@ function applyStaticTranslations() {
   document.getElementById("newVidPid").placeholder = s.newVidPidPlaceholder;
   document.getElementById("newVidLabel").placeholder = s.newVidLabelPlaceholder;
   document.getElementById("btnAddTarget").textContent = s.addTargetBtn;
+  document.getElementById("mi02IsoTitle").textContent = s.mi02IsoTitle;
+  document.getElementById("btnMi02RestoreHid").textContent = s.btnMi02RestoreHid;
+  renderMi02IsolationBar();
   document.getElementById("notesTitle").textContent = s.notesTitle;
   document.getElementById("notesBody").innerHTML = s.notesBodyHtml;
   document.getElementById("timingSettingsTitle").textContent = s.timingSettingsTitle;
@@ -3094,8 +3198,30 @@ function renderEditor() {
     document.getElementById("metaIface").textContent = meta.interface_hint;
     document.getElementById("metaDesc").textContent = getButtonDesc(meta);
     if (noteEl) {
-      noteEl.style.display = meta.interface_hint === "MI_02" ? "block" : "none";
-      noteEl.textContent = s.keyboardSharedNote;
+      if (meta.interface_hint === "MI_02") {
+        noteEl.style.display = "block";
+        if (appStatus && appStatus.mi02_winusb_active) {
+          noteEl.className = "editor-note isolated";
+          noteEl.textContent = s.keyboardIsolatedNote;
+        } else {
+          noteEl.className = "editor-note";
+          noteEl.innerHTML = `${escapeHtml(s.keyboardSharedNote)} <button type="button" class="editor-note-link" id="linkGotoWinUsb">${escapeHtml(s.keyboardSharedGotoWinUsb)}</button>`;
+          const lnk = document.getElementById("linkGotoWinUsb");
+          if (lnk) {
+            lnk.onclick = () => {
+              switchTab("profiles");
+              const bar = document.getElementById("mi02IsolationBar");
+              if (bar) {
+                bar.classList.add("highlight");
+                setTimeout(() => bar.classList.remove("highlight"), 1600);
+              }
+            };
+          }
+        }
+      } else {
+        noteEl.className = "editor-note";
+        noteEl.style.display = "none";
+      }
     }
   } else {
     document.getElementById("metaDesc").textContent = s.metaDescPlaceholder;
@@ -3708,10 +3834,48 @@ async function cloneProfileViaApi(name, sourceName, activate, toastMsg) {
   }
 }
 
+function getMi02IsolationState() {
+  if (appStatus && appStatus.mi02_winusb_active) return "winusb_active";
+  return (appStatus && appStatus.mi02_isolation_state) || "disconnected";
+}
+
+function renderMi02IsolationBar() {
+  const bar = document.getElementById("mi02IsolationBar");
+  if (!bar) return;
+  const s = t();
+  const iso = getMi02IsolationState();
+  const badge = document.getElementById("mi02IsoBadge");
+  const btnInstall = document.getElementById("btnMi02InstallWinUsb");
+  const btnRestore = document.getElementById("btnMi02RestoreHid");
+  if (badge) {
+    if (iso === "winusb_active") {
+      badge.className = "pill pill-ok";
+      badge.textContent = s.mi02IsoBadgeActive;
+    } else if (iso === "hid_shared") {
+      badge.className = "pill pill-accent";
+      badge.textContent = s.mi02IsoBadgeHid;
+    } else {
+      badge.className = "pill";
+      badge.textContent = s.mi02IsoBadgeDisconn;
+    }
+  }
+  if (btnInstall) {
+    btnInstall.textContent = mi02OpBusy ? s.btnMi02Working : s.btnMi02InstallWinUsb;
+    btnInstall.className = iso === "winusb_active" ? "btn" : "btn primary";
+    btnInstall.disabled = mi02OpBusy || iso !== "hid_shared";
+  }
+  if (btnRestore) {
+    btnRestore.textContent = s.btnMi02RestoreHid;
+    btnRestore.className = iso === "winusb_active" ? "btn primary" : "btn";
+    btnRestore.disabled = mi02OpBusy || iso === "disconnected";
+  }
+}
+
 function renderProfilesTab() {
   if (!config) return;
   const s = t();
   renderProfileSourceSelect();
+  renderMi02IsolationBar();
   const list = document.getElementById("profileList");
   list.innerHTML = "";
   for (const p of config.profiles) {
@@ -3826,8 +3990,11 @@ function renderDevicesFromCache() {
   }
   for (const d of filtered) {
     const tr = document.createElement("tr");
+    const statusPill = d.winusb_direct
+      ? `<span class="pill pill-ok">${escapeHtml(s.badgeWinUsbDirect)}</span>`
+      : (d.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeMatch)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`);
     tr.innerHTML = `
-      <td class="col-status">${d.is_target ? `<span class="pill pill-ok">${escapeHtml(s.badgeMatch)}</span>` : `<span class="pill">${escapeHtml(s.badgeOther)}</span>`}</td>
+      <td class="col-status">${statusPill}</td>
       <td class="col-transport">${escapeHtml(d.transport)}</td>
       <td class="col-type">${escapeHtml(d.device_type)}</td>
       <td class="col-vidpid mono">${escapeHtml(d.vid_pid || "-")}</td>
@@ -3918,15 +4085,30 @@ async function pollOnce(waitMs) {
 
     const profChanged = config && data.active_profile && data.active_profile !== config.active_profile;
     const langChanged = data.language && data.language !== currentLang;
+    const isoChanged = appStatus && (
+      !!data.mi02_winusb_active !== !!appStatus.mi02_winusb_active ||
+      (data.mi02_isolation_state && data.mi02_isolation_state !== appStatus.mi02_isolation_state)
+    );
     if (appStatus) {
       appStatus.paused = !!data.paused;
       appStatus.learn_mode = !!data.learn_mode;
       appStatus.recording_shortcut = !!data.recording_shortcut;
+      if (typeof data.mi02_winusb_active === "boolean") {
+        appStatus.mi02_winusb_active = data.mi02_winusb_active;
+      }
+      if (data.mi02_isolation_state) {
+        appStatus.mi02_isolation_state = data.mi02_isolation_state;
+      }
       appStatus.target_device_count = data.target_device_count ?? appStatus.target_device_count;
       appStatus.total_device_count = data.total_device_count ?? appStatus.total_device_count;
       learnMode = appStatus.learn_mode;
       updateLearnBtn();
       renderTopBar();
+      if (isoChanged) {
+        renderEditor();
+        renderMi02IsolationBar();
+        if (getActiveTab() === "monitor") refreshDevices();
+      }
     }
     if (profChanged || langChanged) {
       await loadStatus(prevDraft);
@@ -4536,6 +4718,37 @@ document.getElementById("btnAddTarget").onclick = async () => {
     await refreshDevices();
   } catch (e) { showToast(e.message, true); }
 };
+
+async function runMi02IsolationAction(endpoint) {
+  if (mi02OpBusy) return;
+  mi02OpBusy = true;
+  renderMi02IsolationBar();
+  try {
+    const res = await api("POST", endpoint, {});
+    if (appStatus) {
+      appStatus.mi02_winusb_active = !!res.mi02_winusb_active;
+      if (res.mi02_isolation_state) {
+        appStatus.mi02_isolation_state = res.mi02_isolation_state;
+      }
+    }
+    if (res.cancelled) {
+      showToast(res.message || t().toastMi02UacCancelled, true);
+    } else {
+      await loadStatus(isEditorDirty() ? cloneAction(draftAction) : null);
+      await refreshDevices();
+      if (res.message) showToast(res.message);
+    }
+  } catch (e) {
+    showToast(e.message, true);
+  } finally {
+    mi02OpBusy = false;
+    renderMi02IsolationBar();
+    renderEditor();
+  }
+}
+
+document.getElementById("btnMi02InstallWinUsb").onclick = () => runMi02IsolationAction("/api/mi02/install_winusb");
+document.getElementById("btnMi02RestoreHid").onclick = () => runMi02IsolationAction("/api/mi02/restore_hid");
 
 document.getElementById("btnSaveTiming").onclick = async () => {
   if (!config) return;

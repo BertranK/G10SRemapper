@@ -2,9 +2,11 @@
 
 #![allow(non_snake_case, non_camel_case_types, dead_code)]
 
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::ptr;
+use std::sync::{Mutex, OnceLock};
 
 pub type HWND = *mut c_void;
 pub type HINSTANCE = *mut c_void;
@@ -39,8 +41,16 @@ pub const GENERIC_WRITE: u32 = 0x4000_0000;
 pub const FILE_SHARE_READ: u32 = 1;
 pub const FILE_SHARE_WRITE: u32 = 2;
 pub const OPEN_EXISTING: u32 = 3;
+pub const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
+
+pub const WAIT_OBJECT_0: u32 = 0x0000_0000;
+pub const WAIT_TIMEOUT: u32 = 0x0000_0102;
+pub const WAIT_FAILED: u32 = 0xFFFF_FFFF;
+pub const INFINITE: u32 = 0xFFFF_FFFF;
 
 pub const ERROR_ALREADY_EXISTS: u32 = 183;
+pub const ERROR_CANCELLED: u32 = 1223;
+pub const ERROR_IO_PENDING: u32 = 997;
 
 // Raw Input 상수
 pub const RIM_TYPEMOUSE: u32 = 0;
@@ -75,6 +85,11 @@ pub const WM_NULL: u32 = 0x0000;
 pub const WM_INPUT: u32 = 0x00FF;
 pub const WM_INPUT_DEVICE_CHANGE: u32 = 0x00FE;
 pub const WM_COMMAND: u32 = 0x0111;
+pub const WM_SETICON: u32 = 0x0080;
+pub const ICON_SMALL: WPARAM = 0;
+pub const ICON_BIG: WPARAM = 1;
+pub const SM_CXICON: i32 = 11;
+pub const SM_CXSMICON: i32 = 49;
 pub const WM_APP: u32 = 0x8000;
 pub const WM_USER: u32 = 0x0400;
 pub const WM_OPEN_SETTINGS: u32 = WM_APP + 3;
@@ -140,9 +155,13 @@ pub const MF_POPUP: u32 = 0x0000_0010;
 pub const TPM_RIGHTBUTTON: u32 = 0x0002;
 pub const TPM_RETURNCMD: u32 = 0x0100;
 
+pub const SW_HIDE: i32 = 0;
 pub const SW_SHOWNORMAL: i32 = 1;
 pub const SW_SHOW: i32 = 5;
 pub const SW_RESTORE: i32 = 9;
+
+pub const SEE_MASK_NOCLOSEPROCESS: u32 = 0x0000_0040;
+pub const SEE_MASK_NOASYNC: u32 = 0x0000_0100;
 
 pub const SWP_NOZORDER: u32 = 0x0004;
 pub const SWP_NOACTIVATE: u32 = 0x0010;
@@ -155,6 +174,10 @@ pub const KEY_READ: u32 = 0x0002_0019;
 pub const KEY_SET_VALUE: u32 = 0x0002;
 pub const KEY_QUERY_VALUE: u32 = 0x0001;
 pub const REG_SZ: u32 = 1;
+pub const REG_MULTI_SZ: u32 = 7;
+
+pub const TOKEN_QUERY: u32 = 0x0008;
+pub const TOKEN_ELEVATION_CLASS: u32 = 20;
 
 // HidP 상수
 pub const HIDP_INPUT: i32 = 0;
@@ -396,12 +419,44 @@ pub struct Input {
 }
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Guid {
     pub data1: u32,
     pub data2: u16,
     pub data3: u16,
     pub data4: [u8; 8],
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TokenElevation {
+    pub token_is_elevated: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct ShellExecuteInfoW {
+    pub cb_size: u32,
+    pub f_mask: u32,
+    pub hwnd: HWND,
+    pub lp_verb: *const u16,
+    pub lp_file: *const u16,
+    pub lp_parameters: *const u16,
+    pub lp_directory: *const u16,
+    pub n_show: i32,
+    pub h_inst_app: HINSTANCE,
+    pub lp_id_list: *mut c_void,
+    pub lp_class: *const u16,
+    pub hkey_class: HKEY,
+    pub dw_hot_key: u32,
+    pub h_icon_or_monitor: HANDLE,
+    pub h_process: HANDLE,
+}
+
+impl Default for ShellExecuteInfoW {
+    fn default() -> Self {
+        unsafe { std::mem::zeroed() }
+    }
 }
 
 #[repr(C)]
@@ -487,6 +542,25 @@ extern "system" {
         lpNewFileName: *const u16,
         dwFlags: u32,
     ) -> BOOL;
+    pub fn CreateEventW(
+        lpEventAttributes: *const c_void,
+        bManualReset: BOOL,
+        bInitialState: BOOL,
+        lpName: *const u16,
+    ) -> HANDLE;
+    pub fn SetEvent(hEvent: HANDLE) -> BOOL;
+    pub fn ResetEvent(hEvent: HANDLE) -> BOOL;
+    pub fn WaitForSingleObject(hHandle: HANDLE, dwMilliseconds: u32) -> u32;
+    pub fn WaitForMultipleObjects(
+        nCount: u32,
+        lpHandles: *const HANDLE,
+        bWaitAll: BOOL,
+        dwMilliseconds: u32,
+    ) -> u32;
+    pub fn CancelIoEx(hFile: HANDLE, lpOverlapped: *mut c_void) -> BOOL;
+    pub fn GetWindowsDirectoryW(lpBuffer: *mut u16, uSize: u32) -> u32;
+    pub fn GetCurrentProcess() -> HANDLE;
+    pub fn GetExitCodeProcess(hProcess: HANDLE, lpExitCode: *mut u32) -> BOOL;
 }
 
 #[link(name = "user32")]
@@ -524,6 +598,8 @@ extern "system" {
     pub fn TranslateMessage(lpMsg: *const Msg) -> BOOL;
     pub fn DispatchMessageW(lpMsg: *const Msg) -> LRESULT;
     pub fn PostMessageW(hWnd: HWND, Msg: u32, wParam: WPARAM, lParam: LPARAM) -> BOOL;
+    pub fn SendMessageW(hWnd: HWND, Msg: u32, wParam: WPARAM, lParam: LPARAM) -> LRESULT;
+    pub fn GetSystemMetrics(nIndex: i32) -> i32;
     pub fn PostThreadMessageW(idThread: u32, Msg: u32, wParam: WPARAM, lParam: LPARAM) -> BOOL;
     pub fn PostQuitMessage(nExitCode: i32);
     pub fn RegisterWindowMessageW(lpString: *const u16) -> u32;
@@ -615,6 +691,14 @@ extern "system" {
         lpDirectory: *const u16,
         nShowCmd: i32,
     ) -> HINSTANCE;
+    pub fn ShellExecuteExW(pExecInfo: *mut ShellExecuteInfoW) -> BOOL;
+    pub fn ExtractIconExW(
+        lpszFile: *const u16,
+        nIconIndex: i32,
+        phiconLarge: *mut HICON,
+        phiconSmall: *mut HICON,
+        nIcons: u32,
+    ) -> u32;
 }
 
 #[link(name = "advapi32")]
@@ -655,6 +739,18 @@ extern "system" {
     ) -> i32;
     pub fn RegDeleteValueW(hKey: HKEY, lpValueName: *const u16) -> i32;
     pub fn RegCloseKey(hKey: HKEY) -> i32;
+    pub fn OpenProcessToken(
+        ProcessHandle: HANDLE,
+        DesiredAccess: u32,
+        TokenHandle: *mut HANDLE,
+    ) -> BOOL;
+    pub fn GetTokenInformation(
+        TokenHandle: HANDLE,
+        TokenInformationClass: u32,
+        TokenInformation: *mut c_void,
+        TokenInformationLength: u32,
+        ReturnLength: *mut u32,
+    ) -> BOOL;
 }
 
 #[link(name = "gdi32")]
@@ -881,6 +977,39 @@ pub fn get_raw_input_preparsed_data(h_device: HANDLE) -> Option<Vec<u8>> {
         } else {
             Some(buf)
         }
+    }
+}
+
+pub fn windows_inf_path(file_name: &str) -> PathBuf {
+    unsafe {
+        let mut buf = vec![0u16; 512];
+        let n = GetWindowsDirectoryW(buf.as_mut_ptr(), buf.len() as u32);
+        let base = if n > 0 && (n as usize) < buf.len() {
+            PathBuf::from(from_wide_slice(&buf[..n as usize]))
+        } else {
+            PathBuf::from(r"C:\Windows")
+        };
+        base.join("INF").join(file_name)
+    }
+}
+
+pub fn is_process_elevated() -> bool {
+    unsafe {
+        let mut token: HANDLE = ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 || token.is_null() {
+            return false;
+        }
+        let mut elev = TokenElevation::default();
+        let mut ret_len: u32 = 0;
+        let ok = GetTokenInformation(
+            token,
+            TOKEN_ELEVATION_CLASS,
+            (&mut elev as *mut TokenElevation) as *mut c_void,
+            std::mem::size_of::<TokenElevation>() as u32,
+            &mut ret_len,
+        );
+        CloseHandle(token);
+        ok != 0 && elev.token_is_elevated != 0
     }
 }
 
@@ -1255,6 +1384,7 @@ pub fn fit_app_window(
     let Some(hwnd) = find_app_window() else {
         return Err("G10S Remapper 앱 창을 찾을 수 없습니다".to_string());
     };
+    apply_app_window_icon(hwnd, false);
 
     unsafe {
         if IsWindowVisible(hwnd) == 0 {
@@ -1361,6 +1491,7 @@ pub fn fit_app_window(
 
 pub fn launch_app_window(url: &str) {
     if let Some(hwnd) = find_app_window() {
+        apply_app_window_icon(hwnd, false);
         unsafe {
             if IsIconic(hwnd) != 0 || IsZoomed(hwnd) == 0 {
                 ShowWindow(hwnd, SW_RESTORE);
@@ -1446,15 +1577,112 @@ pub fn acquire_single_instance_mutex() -> Result<SingleInstanceGuard, ()> {
     }
 }
 
-/// 외부 `.ico` 없이 32x32 BGRA 트레이 아이콘을 동적으로 생성한다.
-pub fn create_programmatic_tray_icon(paused: bool) -> HICON {
+type SetProcessDpiAwarenessContextFn = unsafe extern "system" fn(*mut c_void) -> BOOL;
+type GetDpiForSystemFn = unsafe extern "system" fn() -> u32;
+type GetDpiForWindowFn = unsafe extern "system" fn(HWND) -> u32;
+type GetSystemMetricsForDpiFn = unsafe extern "system" fn(i32, u32) -> i32;
+
+struct DpiApi {
+    set_context: Option<SetProcessDpiAwarenessContextFn>,
+    get_sys_dpi: Option<GetDpiForSystemFn>,
+    get_win_dpi: Option<GetDpiForWindowFn>,
+    get_metrics_for_dpi: Option<GetSystemMetricsForDpiFn>,
+}
+
+static DPI_API: OnceLock<DpiApi> = OnceLock::new();
+static APP_ICON_CACHE: OnceLock<Mutex<HashMap<(bool, i32), usize>>> = OnceLock::new();
+
+fn dpi_api() -> &'static DpiApi {
+    DPI_API.get_or_init(|| unsafe {
+        let user32_w = to_wide("user32.dll");
+        let module = LoadLibraryW(user32_w.as_ptr());
+        if module.is_null() {
+            return DpiApi {
+                set_context: None,
+                get_sys_dpi: None,
+                get_win_dpi: None,
+                get_metrics_for_dpi: None,
+            };
+        }
+        let load = |name: &[u8]| -> *const c_void { GetProcAddress(module, name.as_ptr()) };
+        let p_set = load(b"SetProcessDpiAwarenessContext\0");
+        let p_sys = load(b"GetDpiForSystem\0");
+        let p_win = load(b"GetDpiForWindow\0");
+        let p_met = load(b"GetSystemMetricsForDpi\0");
+        DpiApi {
+            set_context: (!p_set.is_null())
+                .then(|| std::mem::transmute::<*const c_void, SetProcessDpiAwarenessContextFn>(p_set)),
+            get_sys_dpi: (!p_sys.is_null())
+                .then(|| std::mem::transmute::<*const c_void, GetDpiForSystemFn>(p_sys)),
+            get_win_dpi: (!p_win.is_null())
+                .then(|| std::mem::transmute::<*const c_void, GetDpiForWindowFn>(p_win)),
+            get_metrics_for_dpi: (!p_met.is_null())
+                .then(|| std::mem::transmute::<*const c_void, GetSystemMetricsForDpiFn>(p_met)),
+        }
+    })
+}
+
+/// Windows 10/11 Per-Monitor V2 DPI 인식을 활성화한다 (구형 OS/미지원 환경에서는 안전 폴백).
+pub fn enable_per_monitor_dpi_awareness() -> bool {
+    const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
+    if let Some(f) = dpi_api().set_context {
+        unsafe { f(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 as *mut c_void) != 0 }
+    } else {
+        false
+    }
+}
+
+pub fn get_system_dpi() -> u32 {
+    if let Some(f) = dpi_api().get_sys_dpi {
+        let dpi = unsafe { f() };
+        if dpi >= 96 {
+            return dpi;
+        }
+    }
+    96
+}
+
+pub fn get_window_dpi(hwnd: HWND) -> u32 {
+    if !hwnd.is_null() {
+        if let Some(f) = dpi_api().get_win_dpi {
+            let dpi = unsafe { f(hwnd) };
+            if dpi >= 96 {
+                return dpi;
+            }
+        }
+    }
+    get_system_dpi()
+}
+
+pub fn get_icon_metric_for_dpi(metric: i32, dpi: u32) -> i32 {
+    let eff_dpi = dpi.max(96);
+    if let Some(f) = dpi_api().get_metrics_for_dpi {
+        let val = unsafe { f(metric, eff_dpi) };
+        if val > 0 {
+            return val.clamp(16, 256);
+        }
+    }
+    let base = unsafe { GetSystemMetrics(metric) };
+    if base > 0 {
+        let scaled = ((base as f64) * (eff_dpi as f64) / 96.0).round() as i32;
+        return scaled.clamp(16, 256);
+    }
+    if metric == SM_CXICON {
+        (((32.0 * eff_dpi as f64) / 96.0).round() as i32).clamp(32, 256)
+    } else {
+        (((16.0 * eff_dpi as f64) / 96.0).round() as i32).clamp(16, 256)
+    }
+}
+
+/// 지정한 물리 픽셀 크기의 SSAA 고해상도 32-bit BGRA `HICON`을 생성한다.
+pub fn create_programmatic_icon_sized(paused: bool, size: i32) -> HICON {
+    let sz = size.clamp(16, 256);
+    let rgba = crate::icon_art::render_icon_rgba(paused, sz as u32);
     unsafe {
-        const W: i32 = 32;
-        const H: i32 = 32;
         let bmi = BitmapInfoHeader {
             bi_size: std::mem::size_of::<BitmapInfoHeader>() as u32,
-            bi_width: W,
-            bi_height: -H, // top-down DIB
+            bi_width: sz,
+            bi_height: -sz, // top-down DIB
             bi_planes: 1,
             bi_bit_count: 32,
             bi_compression: 0, // BI_RGB
@@ -1475,52 +1703,30 @@ pub fn create_programmatic_tray_icon(paused: bool) -> HICON {
             return ptr::null_mut();
         }
 
-        let pixels = std::slice::from_raw_parts_mut(bits as *mut u32, (W * H) as usize);
-        let (bg_outer, bg_inner): ((u8, u8, u8), (u8, u8, u8)) = if paused {
-            ((217, 119, 6), (71, 85, 105)) // 일시 정지: 앰버/슬레이트
-        } else {
-            ((14, 165, 233), (37, 99, 235)) // 활성: 시안/블루
-        };
+        let pixels = std::slice::from_raw_parts_mut(bits as *mut u32, (sz * sz) as usize);
+        let mask_stride = (((sz as usize) + 15) / 16) * 2;
+        let mut mask_bytes = vec![0u8; mask_stride * (sz as usize)];
 
-        for y in 0..H {
-            for x in 0..W {
-                let dx = x as f32 - 15.5;
-                let dy = y as f32 - 15.5;
-                let r = (dx * dx + dy * dy).sqrt();
-                let idx = (y * W + x) as usize;
-                if r > 15.0 {
-                    pixels[idx] = 0x0000_0000;
+        for y in 0..sz as usize {
+            let row_off = y * (sz as usize);
+            let mask_row_off = y * mask_stride;
+            for x in 0..sz as usize {
+                let p = (row_off + x) * 4;
+                let r = rgba[p];
+                let g = rgba[p + 1];
+                let b = rgba[p + 2];
+                let a = rgba[p + 3];
+                if a == 0 {
+                    pixels[row_off + x] = 0;
+                    mask_bytes[mask_row_off + (x >> 3)] |= 0x80u8 >> (x & 7);
                 } else {
-                    let t = (x as f32 + y as f32) / 62.0;
-                    let cr = ((bg_outer.0 as f32) * (1.0 - t) + (bg_inner.0 as f32) * t) as u8;
-                    let cg = ((bg_outer.1 as f32) * (1.0 - t) + (bg_inner.1 as f32) * t) as u8;
-                    let cb = ((bg_outer.2 as f32) * (1.0 - t) + (bg_inner.2 as f32) * t) as u8;
-                    let mut argb =
-                        0xFF00_0000 | ((cr as u32) << 16) | ((cg as u32) << 8) | (cb as u32);
-
-                    if paused {
-                        // 흰색 일시정지 막대 II
-                        let in_bar1 = (10..=13).contains(&x) && (9..=22).contains(&y);
-                        let in_bar2 = (18..=21).contains(&x) && (9..=22).contains(&y);
-                        if in_bar1 || in_bar2 {
-                            argb = 0xFFFF_FFFF;
-                        }
-                    } else {
-                        // 리모컨 D-Pad 링 + 중앙 OK 도트
-                        let is_ring = r >= 6.5 && r <= 9.2;
-                        let is_center = r <= 3.1;
-                        if is_ring || is_center {
-                            argb = 0xFFFF_FFFF;
-                        }
-                    }
-                    pixels[idx] = argb;
+                    pixels[row_off + x] =
+                        ((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32);
                 }
             }
         }
 
-        let mask_bytes = vec![0u8; ((W * H) / 8) as usize];
-        let hbm_mask = CreateBitmap(W, H, 1, 1, mask_bytes.as_ptr() as *const c_void);
-
+        let hbm_mask = CreateBitmap(sz, sz, 1, 1, mask_bytes.as_ptr() as *const c_void);
         let ii = IconInfo {
             f_icon: 1,
             x_hotspot: 0,
@@ -1536,6 +1742,68 @@ pub fn create_programmatic_tray_icon(paused: bool) -> HICON {
         DeleteObject(hbm_color);
         DeleteDC(hdc);
         hicon
+    }
+}
+
+/// 시스템 트레이 현재 모니터 DPI에 맞춘 1:1 네이티브 고해상도 트레이 아이콘을 생성한다.
+pub fn create_programmatic_tray_icon(paused: bool) -> HICON {
+    let sz = get_icon_metric_for_dpi(SM_CXSMICON, get_system_dpi()).max(16);
+    create_programmatic_icon_sized(paused, sz)
+}
+
+fn cached_app_window_icon(paused: bool, size: i32) -> HICON {
+    let sz = size.clamp(16, 256);
+    let cache = APP_ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = cache.lock().unwrap();
+    if let Some(&raw) = guard.get(&(paused, sz)) {
+        return raw as HICON;
+    }
+    let hicon = create_programmatic_icon_sized(paused, sz);
+    if !hicon.is_null() {
+        guard.insert((paused, sz), hicon as usize);
+    }
+    hicon
+}
+
+/// Edge `--app` 창의 작업 표시줄(`ICON_BIG`)·타이틀바(`ICON_SMALL`)에 창 DPI 맞춤 SSAA 아이콘을 적용한다.
+pub fn apply_app_window_icon(hwnd: HWND, paused: bool) {
+    if hwnd.is_null() {
+        return;
+    }
+    let dpi = get_window_dpi(hwnd);
+    let big_sz = get_icon_metric_for_dpi(SM_CXICON, dpi).max(32);
+    let small_sz = get_icon_metric_for_dpi(SM_CXSMICON, dpi).max(16);
+    let h_big = cached_app_window_icon(paused, big_sz);
+    let h_small = cached_app_window_icon(paused, small_sz);
+    unsafe {
+        if !h_big.is_null() {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_big as LPARAM);
+        }
+        if !h_small.is_null() {
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_small as LPARAM);
+        }
+    }
+}
+
+/// `.exe`에 내장된 Win32 `RT_GROUP_ICON` 개수와 첫 대/소 `HICON` 추출 성공 여부를 확인한다.
+pub fn count_embedded_exe_icons(path: &std::path::Path) -> (u32, bool) {
+    let path_w = to_wide(&path.to_string_lossy());
+    unsafe {
+        let total = ExtractIconExW(path_w.as_ptr(), -1, ptr::null_mut(), ptr::null_mut(), 0);
+        if total == 0 || total == u32::MAX {
+            return (0, false);
+        }
+        let mut large: HICON = ptr::null_mut();
+        let mut small: HICON = ptr::null_mut();
+        let extracted = ExtractIconExW(path_w.as_ptr(), 0, &mut large, &mut small, 1);
+        let valid = extracted > 0 && (!large.is_null() || !small.is_null());
+        if !large.is_null() {
+            DestroyIcon(large);
+        }
+        if !small.is_null() {
+            DestroyIcon(small);
+        }
+        (total, valid)
     }
 }
 
@@ -1564,6 +1832,8 @@ mod tests {
         assert_eq!(offset_of!(MonitorInfo, rc_monitor), 4);
         assert_eq!(offset_of!(MonitorInfo, rc_work), 20);
         assert_eq!(offset_of!(MonitorInfo, dw_flags), 36);
+        assert_eq!(size_of::<ShellExecuteInfoW>(), 112);
+        assert_eq!(offset_of!(ShellExecuteInfoW, h_process), 104);
     }
 
     #[test]
@@ -1646,5 +1916,34 @@ mod tests {
         assert!(fit_app_window(50.0, 700.0, 1148.0, 700.0).is_err());
         assert!(fit_app_window(1148.0, 700.0, 1148.0, 20000.0).is_err());
         assert!(fit_app_window(-10.0, 700.0, 1148.0, 700.0).is_err());
+    }
+
+    #[test]
+    fn high_dpi_icon_creation_and_metrics_succeed() {
+        for dpi in [96u32, 144, 192] {
+            let big = get_icon_metric_for_dpi(SM_CXICON, dpi);
+            let small = get_icon_metric_for_dpi(SM_CXSMICON, dpi);
+            assert!((32..=256).contains(&big));
+            assert!((16..=256).contains(&small));
+        }
+
+        for paused in [false, true] {
+            for sz in [16i32, 24, 32, 48] {
+                let h = create_programmatic_icon_sized(paused, sz);
+                assert!(!h.is_null(), "failed HICON at paused={} size={}", paused, sz);
+                unsafe {
+                    DestroyIcon(h);
+                }
+            }
+            let tray = create_programmatic_tray_icon(paused);
+            assert!(!tray.is_null());
+            unsafe {
+                DestroyIcon(tray);
+            }
+        }
+
+        // NULL HWND 안전 무시 검증
+        apply_app_window_icon(ptr::null_mut(), false);
+        assert_eq!(count_embedded_exe_icons(std::path::Path::new(r"C:\nonexistent-g10s.exe")), (0, false));
     }
 }

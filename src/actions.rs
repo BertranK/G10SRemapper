@@ -659,6 +659,12 @@ fn make_key_input(vk: u16, key_up: bool) -> Input {
     }
 }
 
+/// 단일 가상 키(DOWN/UP)를 `MAGIC_EXTRA` 및 `KEYEVENTF_EXTENDEDKEY`를 포함해 즉시 전송한다.
+pub fn send_single_key_event(vk: u16, key_up: bool) {
+    let inputs = [make_key_input(vk, key_up)];
+    send_keyboard_input_sequence(&inputs);
+}
+
 fn make_mouse_input(dw_flags: u32, mouse_data: u32) -> Input {
     Input {
         type_: INPUT_MOUSE,

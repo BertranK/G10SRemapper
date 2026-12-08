@@ -36,6 +36,11 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
   - **Copy-from-Source & One-Click Row Clone**: Under **Profiles & Settings**, choose **`Copy from`** (`Empty Profile (Passthrough)` or any existing profile with mapping counts) to deep-copy `Single`, `Double`, and `Long` trigger maps into a new profile, or click **`Copy`** directly on any profile row to clone it immediately with an auto-generated unique name (`Copy`, `Copy 2`).
   - **Trigger Tab Persistence & Long-Press Segment Hiding**: Switching between buttons now preserves your selected trigger slot (e.g., staying in **Double Press** while mapping multiple keys in sequence). Buttons whose hardware/firmware cannot emit software long-press signals (`Light / Menu`, `Back (Short)`, `Back (Long · Home)`) hide the **Long Press** tab cleanly (showing an equal 2-column **Single Press** | **Double Press** bar) to avoid confusion.
   - **Right-Click Button Context Menu**: Right-click any supported remote hotspot, secondary variant card, or summary chip to open a macOS-style dark context menu for 1-click **`Copy <Trigger>`**, **`Copy All Triggers`**, **`Paste Settings`**, **`Reset Current Trigger`**, and **`Reset All on Button`** (automatically suppressed while Detect Mode or Shortcut Recording is active).
+- **Dedicated `MI_02` Keyboard Isolation via Inbox Windows `WinUSB` (v0.6.0)**:
+  - **0% Main Keyboard Impact & 0ms Latency**: Isolates strictly the target `&MI_02` keyboard interface (`USB\VID_1915&PID_1025&MI_02`) using Microsoft's signed inbox `winusb.inf` without touching `MI_00` (audio) or `MI_03` (mouse/consumer).
+  - **Zero `WH_KEYBOARD_LL` Hook for `MI_02` Keys & Automatic Fallback**: When WinUSB isolation is active, `MI_02` keys (Arrows, `PgUp`/`PgDn`, `DEL`, `Light / Menu`) are completely removed from the keyboard hook mask regardless of Single/Double/Long mappings — your main keyboard sees 0% hooks and 0ms delay. If WinUSB is not installed or the receiver is unplugged, G10SRemapper automatically falls back 100% to driverless HID mode.
+  - **Asynchronous Overlapped `WinUsb_ReadPipe` (`0.00%` Idle CPU) & Full Usage `0x07` Typematic**: Waits cleanly via `FILE_FLAG_OVERLAPPED` + `WaitForMultipleObjects`, forwards unmapped `MI_02` keys directly via `MAGIC_EXTRA` `SendInput` with standard hold repeat, and drops back to `INFINITE` idle wait on key release.
+  - **1-Click GUI Switch & Elevated CLI**: Toggle **`Enable Isolation (0% Main Kbd)`** / **`Restore Default HID`** under **Profiles & Settings → Target Device VID/PID List**, or run `--install-mi02-winusb` / `--restore-mi02-hid` (Windows 11 Driver Signature Enforcement compliant, no reboot required).
   - Persists `"language": "ko" | "en"` in `%APPDATA%\G10SRemapper\config.json` (backward-compatible with older configs, defaulting cleanly to `"ko"`).
 
 ---
@@ -77,7 +82,7 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 - Click any physical button directly on the **G10S Pro BT Layout** product image on the left, or choose **`Back (Long · Home)`**, **`OK (Gyro ON · Left)`**, or **`Back (Gyro ON · Right)`** in the compact bar directly below it. You can also **right-click** any supported button, variant card, or summary chip to open a quick context menu for copying, pasting, or resetting that trigger or all triggers on the button.
   - **Blue outline + pill badge**: Button currently has an active remapping.
   - **Yellow outline**: Button currently selected in the editor.
-  - Editing a Keyboard (`MI_02`) button shows a note reminding you that in driverless mode, mapping it also applies to the same key on your main keyboard while mapped (`0%` impact when `Passthrough`).
+  - Editing a Keyboard (`MI_02`) button shows either the green **`WinUSB Direct Isolation Active: Your main keyboard has 0% impact.`** banner or the shared-HID reminder with a quick **`Enable WinUSB isolation in Profiles & Settings →`** jump link.
 - Not sure which button maps to which code? Click **`Detect Button`** (turns pulsing green **`Listening...`**) and press the physical button on your G10S remote to jump directly to it (clicks, right-click menus, and target `WM_KEYUP` context menus are suppressed while listening).
 - Buttons marked **Unsupported** (`Power (IR)`, `Mouse Gyro`, `Backlight`) operate internally on the remote or via IR and do not transmit PC HID signals; clicking them on the image displays the reason and automatically expands **Hardware-Unsupported Buttons** at the bottom right.
 
@@ -99,8 +104,9 @@ A **driverless Windows tray button remapper & bilingual (Korean / English) stand
 ![Live Input Monitor and Connected Devices](docs/screenshots/gui-monitor-devices-ko.png)
 
 - **Revert to Passthrough**: Click **`Revert to Passthrough`** to restore a single button's native behavior, or **`Reset All`** to clear all mappings in the active profile.
-- **Profiles & Settings Tab**: Create a new empty profile or pick a **`Copy from`** source profile to deep-copy all 3 trigger maps (`Single`, `Double`, `Long`), 1-click **`Copy`** any profile row with automatic unique naming, rename/switch/delete profiles, export/import `config.json`, manage custom `VID:PID` entries, and tune **Multi-Trigger Timing Settings** (`double_press_ms` `150–600ms`, `long_press_ms` `250–1500ms`).
-- **Live Input Monitor Tab**: Inspect all enumerated Raw Input interfaces (`MI_02`, `MI_03&Col01`, `MI_03&Col02`) and monitor live HID/VK events along with `[Single]` / `[Double]` / `[Long]` trigger tags, target match status, and applied actions.
+- **Profiles & Settings Tab**: Create a new empty profile or pick a **`Copy from`** source profile to deep-copy all 3 trigger maps (`Single`, `Double`, `Long`), 1-click **`Copy`** any profile row with automatic unique naming, rename/switch/delete profiles, export/import `config.json`, and tune **Multi-Trigger Timing Settings** (`double_press_ms` `150–600ms`, `long_press_ms` `250–1500ms`).
+- **Target Device VID/PID List & `MI_02` WinUSB Isolation**: Add custom USB (`vid_XXXX&pid_YYYY`) or BLE (`vid&XXXXXX_pid&YYYY`) entries, and use the **`MI_02 Keyboard Isolation (WinUSB)`** bar (**`Enable Isolation (0% Main Kbd)`** / **`Restore Default HID`**) to isolate or restore only the `MI_02` keyboard interface via UAC elevation with zero reboot.
+- **Live Input Monitor Tab**: Inspect all enumerated Raw Input interfaces and `Direct WinUSB` (`MI_02`) status, and monitor live `HID`/`VK` events (including the `WinUSB (MI_02)` channel) with `[Single]` / `[Double]` / `[Long]` trigger tags and applied actions.
 
 ### 5. Switching Between 한국어 and English
 
@@ -216,6 +222,12 @@ Produces a single self-contained executable at `target\release\G10SRemapper.exe`
 
 # Run built-in self-diagnostics (config defaults, HTTP server, token auth, hot-reload, language API)
 .\target\release\G10SRemapper.exe --self-test
+
+# (Admin) Bind inbox WinUSB driver strictly to target USB MI_02 keyboard interface (no reboot)
+.\target\release\G10SRemapper.exe --install-mi02-winusb
+
+# (Admin) Restore target USB MI_02 interface back to Windows inbox HidUsb driver (no reboot)
+.\target\release\G10SRemapper.exe --restore-mi02-hid
 ```
 
 ---
