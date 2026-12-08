@@ -111,7 +111,7 @@ pub fn run_tray_loop(state: Arc<AppState>, open_on_start: bool) -> Result<(), St
             ptr::null_mut(),
         );
         if hwnd.is_null() {
-            return Err("트레이 숨김 윈도우 생성 실패".to_string());
+            return Err("Failed to create hidden tray window".to_string());
         }
 
         let icon_active = win32::create_programmatic_tray_icon(false);
@@ -494,5 +494,15 @@ mod tests {
             assert_ne!(tip_default, tip_paused);
             assert!(tip_custom.ends_with("[HTPC]"));
         }
+
+        let def_cfg = crate::config::Config::default();
+        assert_eq!(
+            format_tray_tooltip_for_lang(&def_cfg.language, false, &def_cfg.active_profile),
+            "G10S Remapper (Active) [Default]"
+        );
+        assert_eq!(
+            format_tray_tooltip(false, false, &def_cfg.active_profile),
+            "G10S Remapper (활성) [기본]"
+        );
     }
 }

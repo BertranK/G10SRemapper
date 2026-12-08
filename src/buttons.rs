@@ -354,6 +354,7 @@ impl ButtonId {
         self.meta().key
     }
 
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         self.meta().label
     }

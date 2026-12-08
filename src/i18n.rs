@@ -6,7 +6,7 @@ use crate::actions::{format_shortcut, Action};
 use crate::json::{parse_json, to_json_compact, JsonValue};
 use crate::trigger_engine::TriggerKind;
 
-pub const DEFAULT_LANGUAGE: &str = "ko";
+pub const DEFAULT_LANGUAGE: &str = "en";
 pub const FALLBACK_LANGUAGE: &str = "en";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,20 +24,20 @@ pub struct LanguageMeta {
 /// GUI 드롭다운, `/api/locale`, `/api/status`, 트레이 메뉴가 자동으로 확장된다.
 pub const SUPPORTED_LANGUAGES: &[LanguageMeta] = &[
     LanguageMeta {
-        code: "ko",
-        native_name: "한국어",
-        english_name: "Korean",
-        badge: "KO",
-        dir: "ltr",
-        locale_json: include_str!("locales/ko.json"),
-    },
-    LanguageMeta {
         code: "en",
         native_name: "English",
         english_name: "English",
         badge: "EN",
         dir: "ltr",
         locale_json: include_str!("locales/en.json"),
+    },
+    LanguageMeta {
+        code: "ko",
+        native_name: "한국어",
+        english_name: "Korean",
+        badge: "KO",
+        dir: "ltr",
+        locale_json: include_str!("locales/ko.json"),
     },
     LanguageMeta {
         code: "ja",
@@ -143,7 +143,7 @@ fn matches_lang_or_region(norm: &str, primary: &str) -> bool {
 pub fn normalize_language(raw: &str) -> Result<String, String> {
     let norm = raw.trim().to_ascii_lowercase().replace('_', "-");
     if norm.is_empty() {
-        return Err("지원하지 않는 언어 설정: '' (빈 문자열은 허용되지 않습니다)".to_string());
+        return Err("Unsupported language: '' (empty string is not allowed)".to_string());
     }
 
     if matches_lang_or_region(&norm, "ko") {
@@ -187,10 +187,14 @@ pub fn normalize_language(raw: &str) -> Result<String, String> {
 
     let codes: Vec<&str> = SUPPORTED_LANGUAGES.iter().map(|l| l.code).collect();
     Err(format!(
-        "지원하지 않는 언어 설정: '{}' (지원 코드: {})",
+        "Unsupported language: '{}' (supported: {})",
         raw,
         codes.join(", ")
     ))
+}
+
+pub fn normalize_language_or_default(raw: &str) -> String {
+    normalize_language(raw).unwrap_or_else(|_| DEFAULT_LANGUAGE.to_string())
 }
 
 pub fn find_language_meta(raw: &str) -> Option<&'static LanguageMeta> {
@@ -346,7 +350,10 @@ pub fn localize_mi02_success(lang: &str, install_winusb: bool, raw_msg: &str) ->
         .split_once(": ")
         .map(|(_, d)| d.trim())
         .unwrap_or(raw_msg.trim());
-    let needs_reboot = raw_msg.contains("재부팅 후") || raw_msg.contains("재부팅 필요");
+    let lower = raw_msg.to_ascii_lowercase();
+    let needs_reboot = raw_msg.contains("재부팅 후")
+        || raw_msg.contains("재부팅 필요")
+        || (lower.contains("reboot required") && !lower.contains("no reboot"));
     let key = match (install_winusb, needs_reboot) {
         (true, false) => "apiMi02InstallDoneFmt",
         (true, true) => "apiMi02InstallDoneRebootFmt",
@@ -357,12 +364,17 @@ pub fn localize_mi02_success(lang: &str, install_winusb: bool, raw_msg: &str) ->
 }
 
 pub fn localize_mi02_error(lang: &str, raw_err: &str) -> String {
-    if raw_err.contains("관리자 권한") {
+    let lower = raw_err.to_ascii_lowercase();
+    if raw_err.contains("관리자 권한") || lower.contains("administrator privileges") {
         tr(lang, "apiMi02ErrAdminRequired").to_string()
-    } else if raw_err.contains("MI_02") && raw_err.contains("찾지 못했습니다") {
+    } else if raw_err.contains("MI_02")
+        && (raw_err.contains("찾지 못했습니다")
+            || lower.contains("not found")
+            || lower.contains("no connected target"))
+    {
         tr(lang, "apiMi02ErrNoDevice").to_string()
-    } else if (raw_err.contains("winusb.inf") || raw_err.contains("input.inf"))
-        && raw_err.contains("찾을 수 없습니다")
+    } else if (lower.contains("winusb.inf") || lower.contains("input.inf"))
+        && (raw_err.contains("찾을 수 없습니다") || lower.contains("not found"))
     {
         tr(lang, "apiMi02ErrInfMissing").to_string()
     } else {
@@ -614,22 +626,51 @@ mod tests {
             let tag = trigger_monitor_tag(meta.code, TriggerKind::Double);
             assert!(tag.starts_with('[') && tag.ends_with(']'));
 
-            let ok_msg = localize_mi02_success(
-                meta.code,
-                true,
+            for raw_ok in [
                 "MI_02 WinUSB 단독 격리 완료 (재부팅 불필요, 1개): USB\\VID_1915&PID_1025&MI_02\\6&123",
-            );
-            assert!(
-                ok_msg.contains("USB\\VID_1915&PID_1025&MI_02\\6&123"),
-                "[{}] {}",
-                meta.code,
-                ok_msg
-            );
-            let err_msg = localize_mi02_error(
-                meta.code,
+                "MI_02 WinUSB isolation enabled (no reboot required, 1 device): USB\\VID_1915&PID_1025&MI_02\\6&123",
+                "MI_02 WinUSB isolation enabled (1 device, reboot required for some changes): USB\\VID_1915&PID_1025&MI_02\\6&123",
+            ] {
+                let ok_msg = localize_mi02_success(meta.code, true, raw_ok);
+                assert!(
+                    ok_msg.contains("USB\\VID_1915&PID_1025&MI_02\\6&123"),
+                    "[{}] {}",
+                    meta.code,
+                    ok_msg
+                );
+            }
+            for raw_err in [
                 "관리자 권한(UAC 승격)이 필요합니다. 관리자 권한으로 다시 실행하세요.",
-            );
-            assert!(!err_msg.is_empty());
+                "Administrator privileges (UAC elevation) are required. Run as administrator.",
+                "No connected target USB MI_02 keyboard interface found.",
+                "Built-in Windows winusb.inf not found: C:\\Windows\\INF\\winusb.inf",
+            ] {
+                let err_msg = localize_mi02_error(meta.code, raw_err);
+                assert!(!err_msg.is_empty(), "[{}] empty error for {}", meta.code, raw_err);
+            }
         }
+    }
+
+    #[test]
+    fn default_language_is_en_and_first_in_supported_order() {
+        assert_eq!(DEFAULT_LANGUAGE, "en");
+        assert_eq!(FALLBACK_LANGUAGE, "en");
+        let codes: Vec<&str> = SUPPORTED_LANGUAGES.iter().map(|l| l.code).collect();
+        assert_eq!(
+            codes,
+            vec![
+                "en", "ko", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru"
+            ]
+        );
+        for fallback_input in ["", "   ", "jp", "unknown", "it", "zh-XX"] {
+            assert_eq!(
+                normalize_language_or_default(fallback_input),
+                "en",
+                "expected 'en' fallback for '{}'",
+                fallback_input
+            );
+        }
+        assert_eq!(normalize_language_or_default("ko-KR"), "ko");
+        assert_eq!(normalize_language_or_default("en_US"), "en");
     }
 }

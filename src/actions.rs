@@ -90,6 +90,7 @@ impl MouseAction {
         }
     }
 
+    #[allow(dead_code)]
     pub fn label_ko(self) -> &'static str {
         match self {
             MouseAction::LeftClick => "마우스 좌클릭",
@@ -102,7 +103,6 @@ impl MouseAction {
         }
     }
 
-    #[allow(dead_code)]
     pub fn label_en(self) -> &'static str {
         match self {
             MouseAction::LeftClick => "Left Click",
@@ -153,6 +153,7 @@ impl MediaAction {
         }
     }
 
+    #[allow(dead_code)]
     pub fn label_ko(self) -> &'static str {
         match self {
             MediaAction::PlayPause => "미디어 재생/일시정지",
@@ -165,7 +166,6 @@ impl MediaAction {
         }
     }
 
-    #[allow(dead_code)]
     pub fn label_en(self) -> &'static str {
         match self {
             MediaAction::PlayPause => "Play / Pause",
@@ -235,6 +235,7 @@ impl Action {
         matches!(self, Action::Passthrough)
     }
 
+    #[allow(dead_code)]
     pub fn describe_ko(&self) -> String {
         match self {
             Action::Passthrough => "원본 유지".to_string(),
@@ -254,7 +255,6 @@ impl Action {
         }
     }
 
-    #[allow(dead_code)]
     pub fn describe_en(&self) -> String {
         match self {
             Action::Passthrough => "Passthrough".to_string(),
@@ -287,16 +287,16 @@ impl Action {
                     }
                 }
                 if key_name_to_vk(key).is_none() {
-                    return Err(format!("알 수 없는 단축키 키 이름: '{}'", key));
+                    return Err(format!("Unknown shortcut key name: '{}'", key));
                 }
                 Ok(())
             }
             Action::Launch { program, args } => {
                 if program.trim().is_empty() {
-                    return Err("실행할 프로그램/명령 경로가 비어 있습니다".to_string());
+                    return Err("Program/command path to execute is empty".to_string());
                 }
                 if program.contains('\0') || args.contains('\0') {
-                    return Err("실행 경로 또는 인자에 null 문자를 포함할 수 없습니다".to_string());
+                    return Err("Launch path or arguments cannot contain null bytes".to_string());
                 }
                 Ok(())
             }
@@ -340,7 +340,7 @@ impl Action {
         let ty = v
             .get("type")
             .and_then(|x| x.as_str())
-            .ok_or_else(|| "액션 객체에 'type' 필드가 없습니다".to_string())?;
+            .ok_or_else(|| "Action object is missing 'type' field".to_string())?;
         let action = match ty.trim().to_ascii_lowercase().as_str() {
             "passthrough" | "none" | "original" => Action::Passthrough,
             "block" | "ignore" => Action::Block,
@@ -350,9 +350,9 @@ impl Action {
                     for item in arr {
                         let ms = item
                             .as_str()
-                            .ok_or_else(|| "modifiers 항목은 문자열이어야 합니다".to_string())?;
+                            .ok_or_else(|| "Each modifier item must be a string".to_string())?;
                         let m = Modifier::parse(ms)
-                            .ok_or_else(|| format!("지원하지 않는 보조키: '{}'", ms))?;
+                            .ok_or_else(|| format!("Unsupported modifier key: '{}'", ms))?;
                         if !modifiers.contains(&m) {
                             modifiers.push(m);
                         }
@@ -362,7 +362,7 @@ impl Action {
                 let raw_key = v
                     .get("key")
                     .and_then(|k| k.as_str())
-                    .ok_or_else(|| "단축키 액션에 'key'가 필요합니다".to_string())?;
+                    .ok_or_else(|| "Shortcut action requires 'key'".to_string())?;
                 let key = canonical_key_name(raw_key);
                 Action::Shortcut { modifiers, key }
             }
@@ -370,25 +370,25 @@ impl Action {
                 let act_s = v
                     .get("action")
                     .and_then(|x| x.as_str())
-                    .ok_or_else(|| "마우스 액션에 'action' 필드가 필요합니다".to_string())?;
+                    .ok_or_else(|| "Mouse action requires 'action' field".to_string())?;
                 let act = MouseAction::parse(act_s)
-                    .ok_or_else(|| format!("알 수 없는 마우스 액션: '{}'", act_s))?;
+                    .ok_or_else(|| format!("Unknown mouse action: '{}'", act_s))?;
                 Action::Mouse { action: act }
             }
             "media" => {
                 let act_s = v
                     .get("action")
                     .and_then(|x| x.as_str())
-                    .ok_or_else(|| "미디어 액션에 'action' 필드가 필요합니다".to_string())?;
+                    .ok_or_else(|| "Media action requires 'action' field".to_string())?;
                 let act = MediaAction::parse(act_s)
-                    .ok_or_else(|| format!("알 수 없는 미디어 액션: '{}'", act_s))?;
+                    .ok_or_else(|| format!("Unknown media action: '{}'", act_s))?;
                 Action::Media { action: act }
             }
             "launch" => {
                 let program = v
                     .get("program")
                     .and_then(|x| x.as_str())
-                    .ok_or_else(|| "실행 액션에 'program' 필드가 필요합니다".to_string())?
+                    .ok_or_else(|| "Launch action requires 'program' field".to_string())?
                     .to_string();
                 let args = v
                     .get("args")
@@ -397,7 +397,7 @@ impl Action {
                     .to_string();
                 Action::Launch { program, args }
             }
-            other => return Err(format!("알 수 없는 액션 타입: '{}'", other)),
+            other => return Err(format!("Unknown action type: '{}'", other)),
         };
         action.validate()?;
         Ok(action)
@@ -417,7 +417,7 @@ pub fn format_shortcut(modifiers: &[Modifier], key: &str) -> String {
 pub fn parse_shortcut_str(s: &str) -> Result<(Vec<Modifier>, String), String> {
     let parts: Vec<&str> = s.split('+').map(|p| p.trim()).filter(|p| !p.is_empty()).collect();
     if parts.is_empty() {
-        return Err("단축키 문자열이 비어 있습니다".to_string());
+        return Err("Shortcut string is empty".to_string());
     }
     let mut modifiers = Vec::new();
     let mut main_key: Option<String> = None;
@@ -429,14 +429,14 @@ pub fn parse_shortcut_str(s: &str) -> Result<(Vec<Modifier>, String), String> {
                 }
                 continue;
             }
-            return Err(format!("알 수 없는 보조키 '{}' (단축키 '{}')", part, s));
+            return Err(format!("Unknown modifier '{}' in shortcut '{}'", part, s));
         } else {
             if Modifier::parse(part).is_some() {
-                return Err(format!("주 키 없이 보조키만 지정됨: '{}'", s));
+                return Err(format!("Only modifier keys specified without a primary key: '{}'", s));
             }
             let canon = canonical_key_name(part);
             if key_name_to_vk(&canon).is_none() {
-                return Err(format!("알 수 없는 키 '{}' (단축키 '{}')", part, s));
+                return Err(format!("Unknown key '{}' in shortcut '{}'", part, s));
             }
             main_key = Some(canon);
         }
@@ -689,7 +689,7 @@ pub fn execute_action(action: &Action) -> Result<(), String> {
         Action::Passthrough | Action::Block => Ok(()),
         Action::Shortcut { modifiers, key } => {
             let vk = key_name_to_vk(key)
-                .ok_or_else(|| format!("단축키 VK 변환 실패: '{}'", key))?;
+                .ok_or_else(|| format!("Failed to map shortcut key to VK: '{}'", key))?;
             let mut inputs = Vec::with_capacity(modifiers.len() * 2 + 2);
             for m in modifiers {
                 inputs.push(make_key_input(m.vk(), false));
@@ -840,10 +840,10 @@ pub fn spawn_action_worker(
                         action,
                     } => {
                         let res = execute_action(&action);
-                        let tag = trigger.monitor_tag_ko();
+                        let tag = trigger.monitor_tag_en();
                         let applied = match res {
-                            Ok(()) => format!("{} {}", tag, action.describe_ko()),
-                            Err(e) => format!("{} 실행 오류: {}", tag, e),
+                            Ok(()) => format!("{} {}", tag, action.describe_en()),
+                            Err(e) => format!("{} Launch Error: {}", tag, e),
                         };
                         state.record_event(MonitorEventEntry {
                             seq: 0,
@@ -851,7 +851,7 @@ pub fn spawn_action_worker(
                             channel: channel.to_string(),
                             raw_code: raw_code.into_string(),
                             button_key: Some(button.key().to_string()),
-                            button_label: Some(button.label().to_string()),
+                            button_label: Some(button.meta().label_en.to_string()),
                             is_target: true,
                             trigger: Some(trigger.as_str().to_string()),
                             applied_action: applied,
@@ -865,11 +865,11 @@ pub fn spawn_action_worker(
                         replay,
                     } => {
                         let res = replay_native_input(replay);
-                        let tag = trigger.monitor_tag_ko();
+                        let tag = trigger.monitor_tag_en();
                         let applied = match (replay, res) {
-                            (NativeReplay::ConsumerRaw, Ok(())) => format!("{} 원본 유지", tag),
-                            (_, Ok(())) => format!("{} 원본 유지 (재전송)", tag),
-                            (_, Err(e)) => format!("{} 재전송 오류: {}", tag, e),
+                            (NativeReplay::ConsumerRaw, Ok(())) => format!("{} Passthrough", tag),
+                            (_, Ok(())) => format!("{} Passthrough (Replayed)", tag),
+                            (_, Err(e)) => format!("{} Replay Error: {}", tag, e),
                         };
                         state.record_event(MonitorEventEntry {
                             seq: 0,
@@ -877,7 +877,7 @@ pub fn spawn_action_worker(
                             channel: channel.to_string(),
                             raw_code: raw_code.into_string(),
                             button_key: Some(button.key().to_string()),
-                            button_label: Some(button.label().to_string()),
+                            button_label: Some(button.meta().label_en.to_string()),
                             is_target: true,
                             trigger: Some(trigger.as_str().to_string()),
                             applied_action: applied,
@@ -886,16 +886,16 @@ pub fn spawn_action_worker(
                     WorkerMsg::TestAction { action, trigger } => {
                         let res = execute_action(&action);
                         let trig_prefix = trigger
-                            .map(|t| format!("{} ", t.monitor_tag_ko()))
+                            .map(|t| format!("{} ", t.monitor_tag_en()))
                             .unwrap_or_default();
                         let applied = match res {
-                            Ok(()) => format!("[테스트] {}{}", trig_prefix, action.describe_ko()),
-                            Err(e) => format!("[테스트 오류] {}{}", trig_prefix, e),
+                            Ok(()) => format!("[Test] {}{}", trig_prefix, action.describe_en()),
+                            Err(e) => format!("[Test Error] {}{}", trig_prefix, e),
                         };
                         state.record_event(MonitorEventEntry {
                             seq: 0,
                             timestamp: crate::state::current_hms_ms(),
-                            channel: "GUI 테스트".to_string(),
+                            channel: "GUI Test".to_string(),
                             raw_code: "-".to_string(),
                             button_key: None,
                             button_label: None,
@@ -917,7 +917,7 @@ pub fn spawn_action_worker(
                             channel: channel.to_string(),
                             raw_code: raw_code.into_string(),
                             button_key: button.map(|b| b.key().to_string()),
-                            button_label: button.map(|b| b.label().to_string()),
+                            button_label: button.map(|b| b.meta().label_en.to_string()),
                             is_target,
                             trigger: None,
                             applied_action: applied_action.to_string(),
@@ -936,7 +936,7 @@ pub fn spawn_action_worker(
                             channel: channel.to_string(),
                             raw_code,
                             button_key: button.map(|b| b.key().to_string()),
-                            button_label: button.map(|b| b.label().to_string()),
+                            button_label: button.map(|b| b.meta().label_en.to_string()),
                             is_target,
                             trigger: None,
                             applied_action: applied_action.to_string(),

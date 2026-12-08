@@ -33,7 +33,7 @@
     --yellow: #FFD60A;
     --mapped-bg: rgba(10, 132, 255, 0.15);
     --mapped-border: #0A84FF;
-    /* v0.5.1 트리거 색 언어: 1회=파랑 · 2연타=노랑 · 길게=주황 */
+    /* v0.5.1 trigger color language: single=blue · double=yellow · long=orange */
     --trig-single: #0A84FF;
     --trig-single-text: #64B5FF;
     --trig-double: #FFD60A;
@@ -419,7 +419,7 @@
   }
   .tab-btn:hover { color: var(--text); }
 
-  /* v0.5.1 GUI 단축키 안내: 같은 행 우측 고스트 칩 + hover/focus 팝오버 (창 높이 증가 0) */
+  /* v0.5.1 GUI shortcut hint: right-aligned ghost chip on same row + hover/focus popover (0 window height growth) */
   .kbd-help {
     position: relative;
     display: inline-flex;
@@ -1501,7 +1501,7 @@
   .right-col-stack:has(#unsupportedDetails[open]) .meta-row {
     margin-bottom: 2px;
   }
-  /* v0.7.1: #unsupportedDetails 펼침 시 우측 컬럼 여백 미세 압축 (접힘 상태·좌측 .remote-card 0px 불변) */
+  /* v0.7.1: compress right-column gaps slightly when #unsupportedDetails is open (0px change when collapsed or on left .remote-card) */
   .right-col-stack:has(#unsupportedDetails[open]) {
     gap: 6px;
   }
@@ -1560,7 +1560,7 @@
     padding-top: 10px;
     min-height: 124px;
   }
-  /* v0.5.1 / v0.5.2: 좌/우 프로필·대상 장치 카드의 남는 높이는 리스트가 흡수해 구분선 y를 맞춤 */
+  /* v0.5.1 / v0.5.2: profile and target-device lists absorb remaining height so left/right dividers align at y */
   .profile-card #profileList,
   .profile-card #targetList {
     flex: 1 1 auto;
@@ -1949,32 +1949,32 @@
       <div class="brand-logo">G10</div>
       <div class="brand-text">
         <h1>G10S Remapper</h1>
-        <div class="sub" id="brandSub">G10S Pro BT 2.4G 무드라이버 · 전 키 100% 원본 유지</div>
+        <div class="sub" id="brandSub">Driverless G10S Pro BT · 100% Passthrough</div>
       </div>
     </div>
     <div class="top-controls">
-      <span class="badge" id="connBadge"><span class="dot" id="connDot"></span><span id="connText">장치 확인 중...</span></span>
-      <span class="badge" id="mappingCountBadge">매핑 0개</span>
-      <select id="topProfileSelect" title="활성 프로필"></select>
-      <button class="btn" id="btnPause" title="일시 정지 (Ctrl+P)">일시 정지</button>
+      <span class="badge" id="connBadge"><span class="dot" id="connDot"></span><span id="connText">Checking devices...</span></span>
+      <span class="badge" id="mappingCountBadge">0 mapped</span>
+      <select id="topProfileSelect" title="Active Profile"></select>
+      <button class="btn" id="btnPause" title="Pause Remapping (Ctrl+P)">Pause</button>
       <label class="switch-badge">
         <input type="checkbox" class="apple-switch" id="chkAutostart">
-        <span id="lblAutostart">Windows 시작 시 자동 실행</span>
+        <span id="lblAutostart">Start with Windows</span>
       </label>
       <div class="lang-dropdown" id="langDropdown">
-        <button type="button" class="lang-trigger" id="btnLangDropdown" aria-haspopup="listbox" aria-expanded="false" aria-controls="langDropdownMenu" aria-label="Language" title="Language">
+        <button type="button" class="lang-trigger" id="btnLangDropdown" aria-haspopup="listbox" aria-expanded="false" aria-controls="langDropdownMenu" aria-label="Select Language" title="Select Language">
           <svg class="lang-globe" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="8" cy="8" r="6.25"></circle>
             <ellipse cx="8" cy="8" rx="2.75" ry="6.25"></ellipse>
             <path d="M2 6h12M2 10h12"></path>
           </svg>
-          <span class="lang-trigger-label" id="langTriggerLabel">한국어</span>
+          <span class="lang-trigger-label" id="langTriggerLabel">English</span>
           <svg class="lang-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 6l4 4 4-4"></path>
           </svg>
         </button>
         <div class="lang-menu" id="langDropdownMenu" hidden>
-          <div class="lang-menu-header" id="langMenuHeader">언어 (Language)</div>
+          <div class="lang-menu-header" id="langMenuHeader">Language</div>
           <div class="lang-menu-list" id="langMenuList" role="listbox" aria-labelledby="langMenuHeader"></div>
         </div>
       </div>
@@ -1983,35 +1983,35 @@
 
   <div class="tabs-row">
   <nav class="tabs">
-    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap" title="버튼 리매핑 (Ctrl+1 · Ctrl+Tab)">버튼 리매핑</button>
-    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles" title="프로필 및 설정 (Ctrl+2 · Ctrl+Tab)">프로필 및 설정</button>
-    <button class="tab-btn advanced-only" id="tabBtnMonitor" data-tab="monitor" title="실시간 신호 모니터 (Ctrl+3 · Ctrl+Tab)">실시간 신호 모니터</button>
+    <button class="tab-btn active" id="tabBtnRemap" data-tab="remap" title="Button Remapping (Ctrl+1 · Ctrl+Tab)">Button Remapping</button>
+    <button class="tab-btn" id="tabBtnProfiles" data-tab="profiles" title="Profiles &amp; Settings (Ctrl+2 · Ctrl+Tab)">Profiles &amp; Settings</button>
+    <button class="tab-btn advanced-only" id="tabBtnMonitor" data-tab="monitor" title="Live Input Monitor (Ctrl+3 · Ctrl+Tab)">Live Input Monitor</button>
   </nav>
   <div class="tabs-row-right">
-    <label class="switch-badge adv-switch-badge" id="advModeBadge" title="고급 옵션 표시 전환">
+    <label class="switch-badge adv-switch-badge" id="advModeBadge" title="Toggle advanced options (manual key binding, VID/PID, timing, live monitor)">
       <input type="checkbox" class="apple-switch" id="chkAdvancedMode">
-      <span id="lblAdvancedMode">고급 옵션</span>
+      <span id="lblAdvancedMode">Advanced</span>
     </label>
     <div class="kbd-help" id="kbdHelp" tabindex="0" aria-describedby="kbdHelpPop">
-      <span class="kbd-help-icon" aria-hidden="true">⌨</span><span id="kbdHelpLabel">단축키</span>
+      <span class="kbd-help-icon" aria-hidden="true">⌨</span><span id="kbdHelpLabel">Shortcuts</span>
       <div class="kbd-pop" id="kbdHelpPop" role="tooltip"></div>
     </div>
   </div>
   </div>
 
-  <!-- 탭 1: 버튼 리매핑 -->
+  <!-- Tab 1: Button Remapping -->
   <section class="tab-pane active" id="tab-remap">
     <div class="grid-remap">
       <div class="card remote-card">
         <div class="card-title">
-          <span id="remotePanelTitle">리모컨 버튼 배치</span>
+          <span id="remotePanelTitle">G10S Pro BT Layout</span>
           <div style="display:flex;gap:6px;">
-            <button class="btn" id="btnLearnMode" title="켜고 리모컨 버튼을 누르면 해당 버튼이 자동으로 선택됩니다 (Ctrl+D)">리모컨 버튼 감지</button>
-            <button class="btn" id="btnResetProfile" title="현재 프로필의 모든 매핑을 해제하고 원본 유지로 복구">전체 원본 복구</button>
+            <button class="btn" id="btnLearnMode" title="Turn on and press any remote button to select it automatically (Ctrl+D)">Detect Button</button>
+            <button class="btn" id="btnResetProfile" title="Clear all mappings in the active profile and revert to passthrough">Reset All</button>
           </div>
         </div>
         <div class="hint" id="remotePassthroughHint" style="margin-bottom:6px;font-size:11.5px;">
-          전 키 <strong>원본 유지</strong> 기본 · 클릭해 편집 · 우클릭 복사/초기화
+          <strong>Passthrough</strong> default · Click to edit · Right-click copy/reset
         </div>
 
         <div class="remote-shell">
@@ -2045,33 +2045,33 @@
           </div>
 
           <div class="variant-section">
-            <h4 id="variantSectionTitle">길게 누르기 / 자이로 ON 모드 버튼</h4>
+            <h4 id="variantSectionTitle">Long-Press &amp; Gyro ON Mode Buttons</h4>
             <div class="variant-grid">
               <div class="btn-card" data-btn="consumer_back_long">
-                <div class="b-name" data-btn-name="consumer_back_long">뒤로가기 (길게 · Home)</div>
-                <div class="b-map" data-summary="consumer_back_long">원본 유지</div>
+                <div class="b-name" data-btn-name="consumer_back_long">Back (Long · Home)</div>
+                <div class="b-map" data-summary="consumer_back_long">Passthrough</div>
               </div>
               <div class="btn-card" data-btn="mouse_left">
-                <div class="b-name" data-btn-name="mouse_left">OK (자이로 ON 좌클릭)</div>
-                <div class="b-map" data-summary="mouse_left">원본 유지</div>
+                <div class="b-name" data-btn-name="mouse_left">OK (Gyro ON · Left Click)</div>
+                <div class="b-map" data-summary="mouse_left">Passthrough</div>
               </div>
               <div class="btn-card" data-btn="mouse_right">
-                <div class="b-name" data-btn-name="mouse_right">뒤로가기 (자이로 ON 우클릭)</div>
-                <div class="b-map" data-summary="mouse_right">원본 유지</div>
+                <div class="b-name" data-btn-name="mouse_right">Back (Gyro ON · Right Click)</div>
+                <div class="b-map" data-summary="mouse_right">Passthrough</div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 우측: 액션 편집기 + 매핑 요약 + 미지원 버튼 안내 -->
+      <!-- Right: Button Action Editor + Active Mappings Summary + Unsupported Buttons -->
       <div class="right-col-stack">
         <div class="card editor-card">
           <div class="card-title">
-            <span id="editorTitle">버튼 액션 설정</span>
+            <span id="editorTitle">Button Action Editor</span>
             <div style="display:flex;gap:6px;align-items:center;">
-              <span class="pill pill-warn" id="editorDirtyBadge" style="display:none;">미저장 변경</span>
-              <span class="pill" id="editorCurrentBadge">원본 유지</span>
+              <span class="pill pill-warn" id="editorDirtyBadge" style="display:none;">Unsaved Changes</span>
+              <span class="pill" id="editorCurrentBadge">Passthrough</span>
             </div>
           </div>
 
@@ -2082,42 +2082,42 @@
               <span class="pill mono advanced-only" id="metaCode">-</span>
               <span class="pill mono advanced-only" id="metaIface">-</span>
             </div>
-            <div class="hint advanced-only" id="metaDesc">왼쪽에서 설정할 리모컨 버튼을 선택하세요.</div>
+            <div class="hint advanced-only" id="metaDesc">Select a button on the remote layout on the left to configure its action.</div>
           </div>
 
           <div class="trigger-seg" id="triggerSegment" role="tablist" aria-label="Trigger">
-            <button type="button" class="trigger-seg-btn active" data-trigger="single"><span class="trigger-dot" id="trigDotSingle"></span><span id="lblTrigSingle">짧게 1회</span></button>
-            <button type="button" class="trigger-seg-btn" data-trigger="double"><span class="trigger-dot" id="trigDotDouble"></span><span id="lblTrigDouble">2연타 (더블)</span></button>
-            <button type="button" class="trigger-seg-btn" data-trigger="long"><span class="trigger-dot" id="trigDotLong"></span><span id="lblTrigLong">길게 누르기</span></button>
+            <button type="button" class="trigger-seg-btn active" data-trigger="single"><span class="trigger-dot" id="trigDotSingle"></span><span id="lblTrigSingle">Single Press</span></button>
+            <button type="button" class="trigger-seg-btn" data-trigger="double"><span class="trigger-dot" id="trigDotDouble"></span><span id="lblTrigDouble">Double Press</span></button>
+            <button type="button" class="trigger-seg-btn" data-trigger="long"><span class="trigger-dot" id="trigDotLong"></span><span id="lblTrigLong">Long Press</span></button>
           </div>
 
           <div class="trigger-warn-note" id="editorTriggerNote" style="display:none;"></div>
           <div class="editor-note" id="editorKeyboardNote" style="display:none;"></div>
 
           <div class="action-kinds" id="kindGrid">
-            <button class="kind-btn" data-kind="passthrough">원본 유지</button>
-            <button class="kind-btn" data-kind="shortcut">키보드 단축키</button>
-            <button class="kind-btn" data-kind="mouse">마우스 동작</button>
-            <button class="kind-btn" data-kind="media">미디어 키</button>
-            <button class="kind-btn" data-kind="launch">프로그램/명령 실행</button>
-            <button class="kind-btn" data-kind="block">입력 차단 (무시)</button>
+            <button class="kind-btn" data-kind="passthrough">Passthrough</button>
+            <button class="kind-btn" data-kind="shortcut">Key Shortcut</button>
+            <button class="kind-btn" data-kind="mouse">Mouse Action</button>
+            <button class="kind-btn" data-kind="media">Media Key</button>
+            <button class="kind-btn" data-kind="launch">Launch App</button>
+            <button class="kind-btn" data-kind="block">Block (Ignore)</button>
           </div>
 
           <div class="editor-area" id="editorArea"></div>
 
           <div class="editor-footer">
             <div style="display:flex;gap:8px;">
-              <button class="btn" id="btnRevertOne" title="이 버튼 원본 유지로 복구 (Ctrl+Backspace)">이 버튼 원본 유지로 복구</button>
-              <button class="btn" id="btnTestAction" title="현재 편집 중인 동작을 즉시 한 번 시험 실행합니다 (Ctrl+T / Ctrl+Enter)">동작 테스트</button>
+              <button class="btn" id="btnRevertOne" title="Revert this button to Passthrough (Ctrl+Backspace)">Revert to Passthrough</button>
+              <button class="btn" id="btnTestAction" title="Execute the current draft action once for testing (Ctrl+T / Ctrl+Enter)">Test Action</button>
             </div>
-            <button class="btn primary" id="btnSaveAction" title="단축키 Ctrl+S">저장 및 즉시 적용<span class="btn-kbd">Ctrl+S</span></button>
+            <button class="btn primary" id="btnSaveAction" title="Shortcut: Ctrl+S">Save &amp; Apply<span class="btn-kbd">Ctrl+S</span></button>
           </div>
         </div>
 
         <div class="card" id="activeMappingsCard">
           <div class="card-title">
-            <span id="activeMappingsTitle">현재 적용 중인 매핑 요약</span>
-            <span class="pill pill-accent" id="activeMappingsCount">0개</span>
+            <span id="activeMappingsTitle">Active Mappings Summary</span>
+            <span class="pill pill-accent" id="activeMappingsCount">0 active</span>
           </div>
           <div class="active-mappings-list" id="activeMappingsList"></div>
         </div>
@@ -2126,9 +2126,9 @@
           <summary class="unsupported-summary">
             <span class="unsupported-summary-left">
               <span class="unsupported-chevron" aria-hidden="true">▸</span>
-              <span id="unsupportedSectionTitle">하드웨어 미지원 버튼 안내</span>
+              <span id="unsupportedSectionTitle">Hardware-Unsupported Buttons</span>
             </span>
-            <span class="pill" id="unsupportedCount">3개</span>
+            <span class="pill" id="unsupportedCount">3</span>
           </summary>
           <div class="unsupported-list" id="unsupportedList"></div>
         </details>
@@ -2136,124 +2136,124 @@
     </div>
   </section>
 
-  <!-- 탭 2: 프로필 및 설정 -->
+  <!-- Tab 2: Profiles & Settings -->
   <section class="tab-pane" id="tab-profiles">
     <div class="grid-profiles">
       <div class="card profile-card">
-        <div class="card-title"><span id="profileMgmtTitle">프로필 관리</span></div>
+        <div class="card-title"><span id="profileMgmtTitle">Profile Management</span></div>
         <div class="list-box" id="profileList"></div>
         <div class="field-row profile-add-row">
-          <input type="text" id="newProfileName" placeholder="새 프로필 이름 (예: 유튜브, OTT)" style="flex:1 1 160px;min-width:0;">
-          <button class="btn primary" id="btnAddProfile">프로필 추가</button>
+          <input type="text" id="newProfileName" placeholder="New profile name (e.g. YouTube, HTPC)" style="flex:1 1 160px;min-width:0;">
+          <button class="btn primary" id="btnAddProfile">Add Profile</button>
         </div>
         <div class="field-row profile-source-row">
-          <label class="profile-source-label" for="newProfileSourceSelect" id="lblNewProfileSource">복사 원본</label>
-          <select id="newProfileSourceSelect" title="새 프로필에 복사할 원본 프로필"></select>
+          <label class="profile-source-label" for="newProfileSourceSelect" id="lblNewProfileSource">Copy from</label>
+          <select id="newProfileSourceSelect" title="Source profile to copy mappings from"></select>
         </div>
         <div class="field-row profile-edit-row">
-          <input type="text" id="renameProfileInput" placeholder="선택/현재 프로필 새 이름" style="flex:1 1 160px;min-width:0;">
-          <button class="btn" id="btnRenameProfile">이름 변경</button>
-          <button class="btn" id="btnDuplicateProfile">복제</button>
+          <input type="text" id="renameProfileInput" placeholder="New name for active profile" style="flex:1 1 160px;min-width:0;">
+          <button class="btn" id="btnRenameProfile">Rename</button>
+          <button class="btn" id="btnDuplicateProfile">Duplicate</button>
         </div>
         <div class="section-sub advanced-only" id="exportImportSection">
-          <h4 id="exportImportTitle">설정 내보내기 / 가져오기 (JSON)</h4>
+          <h4 id="exportImportTitle">Export / Import Settings (JSON)</h4>
           <div class="field-row">
-            <button class="btn" id="btnExportJson">JSON 파일 내보내기</button>
+            <button class="btn" id="btnExportJson">Export JSON File</button>
             <label class="btn" style="display:inline-block;">
-              <span id="lblImportJson">JSON 파일 가져오기</span>
+              <span id="lblImportJson">Import JSON File</span>
               <input type="file" id="fileImportJson" accept=".json,application/json" style="display:none;">
             </label>
           </div>
-          <div class="hint" id="configPathHint">저장 위치: %APPDATA%\G10SRemapper\config.json (저장 즉시 엔진 핫리로드)</div>
+          <div class="hint" id="configPathHint">Config file: %APPDATA%\G10SRemapper\config.json (Hot-reloads immediately on save)</div>
         </div>
       </div>
 
       <div class="card profile-card">
-        <div class="card-title"><span id="targetDevicesTitle">격리 및 동작 안내</span></div>
+        <div class="card-title"><span id="targetDevicesTitle">Isolation &amp; Usage Notes</span></div>
         <div class="hint advanced-only" id="targetDevicesHint" style="margin-bottom:10px;">
-          USB(<span class="mono">vid_1915&amp;pid_1025</span>) 및 BLE(<span class="mono">vid&amp;01620a_pid&amp;0407</span> 등 prefix 포함 시 하위 16비트 자동 추출) 형식을 모두 지원합니다.
+          Supports both USB (<span class="mono">vid_1915&amp;pid_1025</span>) and BLE (<span class="mono">vid&amp;01620a_pid&amp;0407</span> — extracts lower 16-bit hex automatically).
         </div>
         <div class="list-box advanced-only" id="targetList"></div>
         <div class="field-row advanced-only" id="targetAddRow" style="margin-bottom:0;">
-          <input type="text" id="newVidPid" placeholder="VID:PID (예: 1915:1025)" style="flex:0 1 156px;min-width:118px;">
-          <input type="text" id="newVidLabel" placeholder="별칭 (예: G10S Pro BLE)" style="flex:1 1 140px;min-width:0;">
-          <button class="btn primary" id="btnAddTarget">장치 추가</button>
+          <input type="text" id="newVidPid" placeholder="VID:PID (e.g. 1915:1025)" style="flex:0 1 156px;min-width:118px;">
+          <input type="text" id="newVidLabel" placeholder="Label (e.g. G10S Pro BLE)" style="flex:1 1 140px;min-width:0;">
+          <button class="btn primary" id="btnAddTarget">Add Device</button>
         </div>
         <div class="mi02-isolation-bar" id="mi02IsolationBar">
           <div class="mi02-iso-head">
-            <span class="mi02-iso-title" id="mi02IsoTitle">MI_02 키보드 단독 격리 (WinUSB)</span>
-            <span class="pill" id="mi02IsoBadge">HID 공용 모드</span>
+            <span class="mi02-iso-title" id="mi02IsoTitle">MI_02 Keyboard Isolation (WinUSB)</span>
+            <span class="pill" id="mi02IsoBadge">Shared HID Mode</span>
           </div>
           <div class="mi02-iso-actions">
-            <button type="button" class="btn primary" id="btnMi02InstallWinUsb">격리 켜기 (일반 키보드 0% 영향)</button>
-            <button type="button" class="btn" id="btnMi02RestoreHid">기본 HID로 복원</button>
+            <button type="button" class="btn primary" id="btnMi02InstallWinUsb">Enable Isolation (0% Main Kbd)</button>
+            <button type="button" class="btn" id="btnMi02RestoreHid">Restore Default HID</button>
           </div>
         </div>
         <div class="section-sub">
-          <h4 id="notesTitle">기타 안내</h4>
+          <h4 id="notesTitle">Notes</h4>
           <div class="hint" id="notesBody">
-            • 관리자 권한으로 실행 중인 앱(예: 작업 관리자, 일부 게임)은 Windows UIPI 정책에 의해 일반 권한 앱의 키 주입이 제한될 수 있습니다.<br>
-            • 일시 정지 중에는 모든 입력이 리매핑 없이 100% 원본 통과됩니다.
+            • Elevated windows (e.g. Task Manager, some games) may ignore keystrokes injected by a non-elevated process due to Windows UIPI.<br>
+            • While paused, 100% of remote inputs pass through untouched.
           </div>
         </div>
       </div>
 
       <div class="card timing-card advanced-only" id="timingSettingsCard">
         <div class="card-title">
-          <span id="timingSettingsTitle">다중 트리거 판정 시간 설정</span>
-          <span class="pill pill-accent" id="timingFastPathBadge">단일 매핑 버튼: 0ms 무지연 통과</span>
+          <span id="timingSettingsTitle">Multi-Trigger Timing Settings</span>
+          <span class="pill pill-accent" id="timingFastPathBadge">Single-only buttons: 0ms fast-path</span>
         </div>
         <div class="timing-grid">
           <div class="timing-field">
-            <label class="field-label" for="inputDoublePressMs" id="lblDoublePressMs">2연타 (더블프레스) 판정 시간</label>
+            <label class="field-label" for="inputDoublePressMs" id="lblDoublePressMs">Double-Press Window</label>
             <div class="timing-input-row">
               <input type="number" id="inputDoublePressMs" min="150" max="600" step="10" value="280">
               <span class="mono hint">ms</span>
-              <span class="hint" id="hintDoublePressRange">(기본 280ms · 150~600ms)</span>
+              <span class="hint" id="hintDoublePressRange">(Default 280ms · 150–600ms)</span>
             </div>
           </div>
           <div class="timing-field">
-            <label class="field-label" for="inputLongPressMs" id="lblLongPressMs">길게 누르기 (롱프레스) 판정 시간</label>
+            <label class="field-label" for="inputLongPressMs" id="lblLongPressMs">Software Long-Press Threshold</label>
             <div class="timing-input-row">
               <input type="number" id="inputLongPressMs" min="250" max="1500" step="10" value="450">
               <span class="mono hint">ms</span>
-              <span class="hint" id="hintLongPressRange">(기본 450ms · 250~1500ms)</span>
+              <span class="hint" id="hintLongPressRange">(Default 450ms · 250–1500ms)</span>
             </div>
           </div>
           <div class="timing-actions">
-            <button type="button" class="btn" id="btnResetTiming">기본값 (280 / 450)</button>
-            <button type="button" class="btn primary" id="btnSaveTiming">판정 시간 저장</button>
+            <button type="button" class="btn" id="btnResetTiming">Defaults (280 / 450)</button>
+            <button type="button" class="btn primary" id="btnSaveTiming">Save Timing</button>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 탭 3: 실시간 신호 모니터 -->
+  <!-- Tab 3: Live Input Monitor -->
   <section class="tab-pane advanced-only" id="tab-monitor">
     <div class="monitor-stack">
       <div class="card monitor-card">
         <div class="card-title">
-          <span id="devicesStatusTitle">연결된 입력 장치 현황</span>
+          <span id="devicesStatusTitle">Connected Raw Input Devices</span>
           <div style="display:flex;gap:10px;align-items:center;">
             <label class="switch-inline">
               <input type="checkbox" class="apple-switch" id="chkOnlyTargetDevs" checked>
-              <span id="lblOnlyTargetDevs">대상 장치만 보기</span>
+              <span id="lblOnlyTargetDevs">Target devices only</span>
             </label>
-            <button class="btn" id="btnRefreshDevices">새로고침</button>
+            <button class="btn" id="btnRefreshDevices">Refresh</button>
           </div>
         </div>
         <div class="table-wrap monitor-devices-wrap">
           <table>
             <thead>
               <tr>
-                <th id="thDevStatus" class="col-status">상태</th>
-                <th id="thDevTransport" class="col-transport">전송</th>
-                <th id="thDevType" class="col-type">유형</th>
+                <th id="thDevStatus" class="col-status">Status</th>
+                <th id="thDevTransport" class="col-transport">Transport</th>
+                <th id="thDevType" class="col-type">Type</th>
                 <th id="thDevVidPid" class="col-vidpid">VID:PID</th>
-                <th id="thDevInterface" class="col-iface">인터페이스</th>
+                <th id="thDevInterface" class="col-iface">Interface</th>
                 <th id="thDevUsage" class="col-usage">Usage</th>
-                <th id="thDevPath" class="col-path">디바이스 경로</th>
+                <th id="thDevPath" class="col-path">Device Path</th>
               </tr>
             </thead>
             <tbody id="deviceTableBody"></tbody>
@@ -2263,25 +2263,25 @@
 
       <div class="card monitor-card">
         <div class="card-title">
-          <span id="eventLogTitle">실시간 HID / 입력 이벤트 로그</span>
+          <span id="eventLogTitle">Live HID / Raw Input Event Log</span>
           <div style="display:flex;gap:10px;align-items:center;">
             <label class="switch-inline">
               <input type="checkbox" class="apple-switch" id="chkAutoScrollEvents" checked>
-              <span id="lblAutoScrollEvents">최신 상단 표시</span>
+              <span id="lblAutoScrollEvents">Newest on top</span>
             </label>
-            <button class="btn" id="btnClearEvents" title="로그 지우기 (Ctrl+K)">로그 지우기</button>
+            <button class="btn" id="btnClearEvents" title="Clear event log (Ctrl+K)">Clear Log</button>
           </div>
         </div>
         <div class="table-wrap monitor-events-wrap">
           <table>
             <thead>
               <tr>
-                <th id="thEvTime" class="col-time">시각</th>
-                <th id="thEvChannel" class="col-channel">채널</th>
+                <th id="thEvTime" class="col-time">Timestamp</th>
+                <th id="thEvChannel" class="col-channel">Channel</th>
                 <th id="thEvRaw" class="col-raw">Raw / VK</th>
-                <th id="thEvButton" class="col-btn">버튼</th>
-                <th id="thEvTarget" class="col-target">대상 여부</th>
-                <th id="thEvAction" class="col-action">적용된 액션</th>
+                <th id="thEvButton" class="col-btn">Button</th>
+                <th id="thEvTarget" class="col-target">Target</th>
+                <th id="thEvAction" class="col-action">Applied Action</th>
               </tr>
             </thead>
             <tbody id="eventTableBody"></tbody>
@@ -2345,7 +2345,7 @@ const KBD_HELP_ROWS = [
   { keys: ["Esc"], key: "cancelMode" }
 ];
 
-let currentLang = INITIAL_LANG || "ko";
+let currentLang = INITIAL_LANG || "en";
 let appStatus = null;
 let config = null;
 let buttonsMeta = [];
@@ -2406,7 +2406,7 @@ function findSupportedLangMeta(code) {
   const list = (appStatus && Array.isArray(appStatus.supported_languages) && appStatus.supported_languages.length > 0)
     ? appStatus.supported_languages
     : (Array.isArray(SUPPORTED_LANGS) ? SUPPORTED_LANGS : []);
-  return list.find(l => l.code === code) || list[0] || { code: "ko", native_name: "한국어", english_name: "Korean", badge: "KO", dir: "ltr" };
+  return list.find(l => l.code === code) || list[0] || { code: "en", native_name: "English", english_name: "English", badge: "EN", dir: "ltr" };
 }
 
 function getSupportedLangList() {
@@ -2417,7 +2417,7 @@ function getSupportedLangList() {
 }
 
 async function ensureLocaleLoaded(langCode) {
-  const target = langCode || "ko";
+  const target = langCode || "en";
   if (localeCache[target]) {
     return { code: target, locale: localeCache[target] };
   }
@@ -2431,7 +2431,7 @@ async function ensureLocaleLoaded(langCode) {
 }
 
 function localizeProfileName(name) {
-  if (name === "기본") return L("defaultProfileName") || name;
+  if (name === "Default" || name === "기본") return L("defaultProfileName") || name;
   return name;
 }
 
@@ -2452,33 +2452,33 @@ function getButtonLabel(meta) {
   if (!meta) return "-";
   const locBtn = activeLocale()?.buttons?.[meta.key];
   const enBtn = EN_LOCALE?.buttons?.[meta.key];
-  return (locBtn && locBtn.label) || (enBtn && enBtn.label) || meta.label || "-";
+  return (locBtn && locBtn.label) || (enBtn && enBtn.label) || meta.label_en || meta.label || "-";
 }
 
 function getButtonChannel(meta) {
   if (!meta) return "-";
-  return translateEventChannel(meta.channel || meta.channel_en || "-");
+  return translateEventChannel(meta.channel_en || meta.channel || "-");
 }
 
 function getButtonDesc(meta) {
   if (!meta) return "";
   const locBtn = activeLocale()?.buttons?.[meta.key];
   const enBtn = EN_LOCALE?.buttons?.[meta.key];
-  return (locBtn && locBtn.description) || (enBtn && enBtn.description) || meta.description || "";
+  return (locBtn && locBtn.description) || (enBtn && enBtn.description) || meta.description_en || meta.description || "";
 }
 
 function getUnsupportedLabel(u) {
   if (!u) return "";
   const locU = activeLocale()?.unsupportedButtons?.[u.key];
   const enU = EN_LOCALE?.unsupportedButtons?.[u.key];
-  return (locU && locU.label) || (enU && enU.label) || u.label || u.key;
+  return (locU && locU.label) || (enU && enU.label) || u.label_en || u.label || u.key;
 }
 
 function getUnsupportedReason(u) {
   if (!u) return "";
   const locU = activeLocale()?.unsupportedButtons?.[u.key];
   const enU = EN_LOCALE?.unsupportedButtons?.[u.key];
-  return (locU && locU.reason) || (enU && enU.reason) || u.reason || "";
+  return (locU && locU.reason) || (enU && enU.reason) || u.reason_en || u.reason || "";
 }
 
 function translateEventChannel(ch) {
@@ -2505,7 +2505,10 @@ function translateEventChannel(ch) {
 function translateRawCode(raw) {
   if (!raw) return raw;
   const suffix = LN("monitorEvents", "unmappedKeySuffix");
-  return suffix ? String(raw).replace("(미등록 키)", suffix) : raw;
+  if (!suffix) return raw;
+  return String(raw)
+    .replace("(미등록 키)", suffix)
+    .replace("(Unmapped Key)", suffix);
 }
 
 function translateEventAction(actStr) {
@@ -2515,9 +2518,15 @@ function translateEventAction(actStr) {
   if (raw.startsWith("[테스트] ")) {
     testPrefix = LN("monitorEvents", "testPrefix");
     raw = raw.slice(6);
+  } else if (raw.startsWith("[Test] ")) {
+    testPrefix = LN("monitorEvents", "testPrefix");
+    raw = raw.slice(7);
   } else if (raw.startsWith("[테스트 오류] ")) {
     testPrefix = LN("monitorEvents", "testErrorPrefix");
     raw = raw.slice(9);
+  } else if (raw.startsWith("[Test Error] ")) {
+    testPrefix = LN("monitorEvents", "testErrorPrefix");
+    raw = raw.slice(13);
   }
   for (const tag of ["[1회] ", "[2연타] ", "[길게] ", "[Single] ", "[Double] ", "[Long] "]) {
     if (raw.startsWith(tag)) {
@@ -2526,35 +2535,64 @@ function translateEventAction(actStr) {
     }
   }
   if (raw.startsWith("단축키: ")) return testPrefix + LN("monitorEvents", "shortcutPrefix") + raw.slice(5);
+  if (raw.startsWith("Shortcut: ")) return testPrefix + LN("monitorEvents", "shortcutPrefix") + raw.slice(10);
   if (raw.startsWith("실행: ")) return testPrefix + LN("monitorEvents", "launchPrefix") + raw.slice(4);
+  if (raw.startsWith("Launch: ")) return testPrefix + LN("monitorEvents", "launchPrefix") + raw.slice(8);
   if (raw.startsWith("실행 오류: ")) return testPrefix + LN("monitorEvents", "launchErrorPrefix") + raw.slice(7);
+  if (raw.startsWith("Launch Error: ")) return testPrefix + LN("monitorEvents", "launchErrorPrefix") + raw.slice(14);
   if (raw.startsWith("재전송 오류: ")) return testPrefix + LN("monitorEvents", "replayErrorPrefix") + raw.slice(8);
+  if (raw.startsWith("Replay Error: ")) return testPrefix + LN("monitorEvents", "replayErrorPrefix") + raw.slice(14);
 
   const exactMap = {
     "원본 유지": () => LN("monitorEvents", "passthrough"),
+    "Passthrough": () => LN("monitorEvents", "passthrough"),
     "원본 유지 (재전송)": () => LN("monitorEvents", "passthroughReplayed"),
+    "Passthrough (Replayed)": () => LN("monitorEvents", "passthroughReplayed"),
     "입력 차단 (무시)": () => LN("monitorEvents", "block"),
+    "Block Input (Ignore)": () => LN("monitorEvents", "block"),
+    "Blocked": () => LN("monitorEvents", "block"),
     "버튼 감지됨": () => LN("monitorEvents", "detected"),
+    "Button Detected": () => LN("monitorEvents", "detected"),
     "일시 정지 (원본 통과)": () => LN("monitorEvents", "pausedPassthrough"),
+    "Paused (Passthrough)": () => LN("monitorEvents", "pausedPassthrough"),
     "일시 정지 (무시)": () => LN("monitorEvents", "pausedIgnored"),
+    "Paused (Ignored)": () => LN("monitorEvents", "pausedIgnored"),
     "단축키 녹화 중 (무시)": () => LN("monitorEvents", "recordingIgnored"),
+    "Recording Shortcut (Ignored)": () => LN("monitorEvents", "recordingIgnored"),
     "단축키 녹화 중 (원본 통과)": () => LN("monitorEvents", "recordingPassthrough"),
+    "Recording Shortcut (Passthrough)": () => LN("monitorEvents", "recordingPassthrough"),
     "상관 타임아웃 (원본 통과)": () => LN("monitorEvents", "corrTimeout"),
+    "Correlation Timeout (Passthrough)": () => LN("monitorEvents", "corrTimeout"),
     "훅 설치 실패": () => LN("monitorEvents", "hookInstallFailed"),
+    "Hook Install Failed": () => LN("monitorEvents", "hookInstallFailed"),
     "마우스 좌클릭": () => LN("mouseActions", "left_click"),
+    "Left Click": () => LN("mouseActions", "left_click"),
     "마우스 우클릭": () => LN("mouseActions", "right_click"),
+    "Right Click": () => LN("mouseActions", "right_click"),
     "마우스 중클릭": () => LN("mouseActions", "middle_click"),
+    "Middle Click": () => LN("mouseActions", "middle_click"),
     "마우스 뒤로 (X1)": () => LN("mouseActions", "xbutton1"),
+    "Back (XButton1)": () => LN("mouseActions", "xbutton1"),
     "마우스 앞으로 (X2)": () => LN("mouseActions", "xbutton2"),
+    "Forward (XButton2)": () => LN("mouseActions", "xbutton2"),
     "마우스 휠 위": () => LN("mouseActions", "wheel_up"),
+    "Scroll Wheel Up": () => LN("mouseActions", "wheel_up"),
     "마우스 휠 아래": () => LN("mouseActions", "wheel_down"),
+    "Scroll Wheel Down": () => LN("mouseActions", "wheel_down"),
     "미디어 재생/일시정지": () => LN("mediaActions", "play_pause"),
+    "Play / Pause": () => LN("mediaActions", "play_pause"),
     "이전 트랙": () => LN("mediaActions", "prev_track"),
+    "Previous Track": () => LN("mediaActions", "prev_track"),
     "다음 트랙": () => LN("mediaActions", "next_track"),
+    "Next Track": () => LN("mediaActions", "next_track"),
     "미디어 정지": () => LN("mediaActions", "stop"),
+    "Stop": () => LN("mediaActions", "stop"),
     "볼륨 +": () => LN("mediaActions", "volume_up"),
+    "Volume +": () => LN("mediaActions", "volume_up"),
     "볼륨 -": () => LN("mediaActions", "volume_down"),
-    "음소거": () => LN("mediaActions", "mute")
+    "Volume -": () => LN("mediaActions", "volume_down"),
+    "음소거": () => LN("mediaActions", "mute"),
+    "Mute": () => LN("mediaActions", "mute")
   };
   const resolver = exactMap[raw];
   return testPrefix + (resolver ? (resolver() || raw) : raw);
@@ -3071,7 +3109,7 @@ function renderTopBar() {
 
   document.getElementById("chkAutostart").checked = !!appStatus.autostart;
   if (appStatus.config_path) {
-    const shownPath = (appStatus.config_path === "(메모리 모드)")
+    const shownPath = (appStatus.config_path === "(In-memory mode)" || appStatus.config_path === "(메모리 모드)")
       ? L("inMemoryPath")
       : appStatus.config_path;
     document.getElementById("configPathHint").textContent = fmt("configPathFmt", { path: shownPath });
@@ -3930,7 +3968,7 @@ async function applyServerConfig(res, toastMsg, syncDraft) {
   if (typeof res.state_version === "number") {
     stateVersion = res.state_version;
   }
-  const nextLang = (config && config.language) || "ko";
+  const nextLang = (config && config.language) || "en";
   if (nextLang && !localeCache[nextLang]) {
     try { await ensureLocaleLoaded(nextLang); } catch (_) {}
   }
@@ -4325,7 +4363,7 @@ function renderAll() {
 async function loadStatus(preserveDraft) {
   appStatus = await api("GET", "/api/status");
   config = appStatus.config;
-  const lang = (config && config.language) || appStatus.language || INITIAL_LANG || "ko";
+  const lang = (config && config.language) || appStatus.language || INITIAL_LANG || "en";
   if (!localeCache[lang]) {
     try { await ensureLocaleLoaded(lang); } catch (_) {}
   }
@@ -4454,7 +4492,7 @@ function getButtonDisplayName(btnKey) {
   const enLbl = EN_LOCALE?.buttons?.[btnKey]?.label;
   if (enLbl) return enLbl;
   const meta = buttonsMeta.find(b => b.key === btnKey);
-  if (meta) return meta.label;
+  if (meta) return meta.label_en || meta.label;
   return btnKey;
 }
 

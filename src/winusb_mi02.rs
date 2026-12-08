@@ -427,10 +427,10 @@ fn load_di_install_device() -> Result<DiInstallDeviceFn, String> {
         let dll = to_wide("newdev.dll");
         let module = LoadLibraryW(dll.as_ptr());
         if module.is_null() {
-            return Err(format!("newdev.dll 로드 실패 (오류 {})", GetLastError()));
+            return Err(format!("Failed to load newdev.dll (error {})", GetLastError()));
         }
         load_proc(module, b"DiInstallDevice\0")
-            .ok_or_else(|| "newdev.dll에서 DiInstallDevice 심볼을 찾을 수 없습니다".to_string())
+            .ok_or_else(|| "DiInstallDevice symbol not found in newdev.dll".to_string())
     }
 }
 
@@ -1554,7 +1554,7 @@ fn process_mi02_report(
                 channel: "WinUSB (MI_02)",
                 raw_code: raw_label,
                 is_target: true,
-                applied_action: "버튼 감지됨",
+                applied_action: "Button Detected",
             });
             continue;
         }
@@ -1571,9 +1571,9 @@ fn process_mi02_report(
                 raw_code: raw_label,
                 is_target: true,
                 applied_action: if paused {
-                    "일시 정지 (원본 통과)"
+                    "Paused (Passthrough)"
                 } else {
-                    "단축키 녹화 중 (원본 통과)"
+                    "Recording Shortcut (Passthrough)"
                 },
             });
             continue;
@@ -1613,10 +1613,10 @@ fn process_mi02_report(
             raw_code: if btn_opt.is_some() {
                 raw_label
             } else {
-                format!("{} (미등록 키)", raw_label)
+                format!("{} (Unmapped Key)", raw_label)
             },
             is_target: true,
-            applied_action: "원본 유지",
+            applied_action: "Passthrough",
         });
     }
 }
@@ -1768,7 +1768,7 @@ fn restart_devnode(h: HDEVINFO, did: &SpDevInfoData) -> Result<(), String> {
         ) == 0
             || SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, h, did) == 0
         {
-            return Err(format!("장치 노드 재시작 실패 (오류 {})", GetLastError()));
+            return Err(format!("Failed to restart device node (error {})", GetLastError()));
         }
         Ok(())
     }
@@ -1779,7 +1779,7 @@ fn set_device_interface_guid_reg(h: HDEVINFO, did: &SpDevInfoData) -> Result<(),
         let hkey = SetupDiOpenDevRegKey(h, did, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_SET_VALUE);
         if hkey.is_null() || hkey == INVALID_HANDLE_VALUE {
             return Err(format!(
-                "장치 레지스트리 키 열기 실패 (오류 {})",
+                "Failed to open device registry key (error {})",
                 GetLastError()
             ));
         }
@@ -1795,7 +1795,7 @@ fn set_device_interface_guid_reg(h: HDEVINFO, did: &SpDevInfoData) -> Result<(),
             (multi.len() * 2) as u32,
         );
         if rc != 0 {
-            return Err(format!("DeviceInterfaceGUIDs 기록 실패 (오류 {})", rc));
+            return Err(format!("Failed to write DeviceInterfaceGUIDs (error {})", rc));
         }
         Ok(())
     }
@@ -1809,14 +1809,14 @@ fn clear_device_interface_guid_reg(h: HDEVINFO, did: &SpDevInfoData) -> Result<(
             if err == ERROR_FILE_NOT_FOUND {
                 return Ok(());
             }
-            return Err(format!("장치 레지스트리 키 열기 실패 (오류 {})", err));
+            return Err(format!("Failed to open device registry key (error {})", err));
         }
         let _guard = RegKeyGuard(hkey);
         for name in ["DeviceInterfaceGUIDs", "DeviceInterfaceGUID"] {
             let name_w = to_wide(name);
             let rc = RegDeleteValueW(hkey, name_w.as_ptr());
             if rc != 0 && rc != ERROR_FILE_NOT_FOUND as i32 {
-                return Err(format!("{} 정리 실패 (오류 {})", name, rc));
+                return Err(format!("Failed to remove {} (error {})", name, rc));
             }
         }
         Ok(())
@@ -1850,14 +1850,14 @@ where
 
     let Some(mut selected) = found else {
         return Err(format!(
-            "{}에서 일치하는 Microsoft 기본 드라이버 노드를 찾지 못했습니다",
+            "No matching Microsoft inbox driver node found in {}",
             inf_str
         ));
     };
 
     if SetupDiSetSelectedDriverW(h, did, &mut selected) == 0 {
         return Err(format!(
-            "SetupDiSetSelectedDriverW 실패 (오류 {})",
+            "SetupDiSetSelectedDriverW failed (error {})",
             GetLastError()
         ));
     }
@@ -1873,7 +1873,7 @@ unsafe fn set_single_inf_install_params(
     let mut params = SpDevInstallParamsW::default();
     if SetupDiGetDeviceInstallParamsW(h, did_ptr, &mut params) == 0 {
         return Err(format!(
-            "SetupDiGetDeviceInstallParamsW 실패 (오류 {})",
+            "SetupDiGetDeviceInstallParamsW failed (error {})",
             GetLastError()
         ));
     }
@@ -1883,7 +1883,7 @@ unsafe fn set_single_inf_install_params(
     params.driver_path[..copy_len].copy_from_slice(&inf_w[..copy_len]);
     if SetupDiSetDeviceInstallParamsW(h, did_ptr, &params) == 0 {
         return Err(format!(
-            "SetupDiSetDeviceInstallParamsW 실패 (오류 {})",
+            "SetupDiSetDeviceInstallParamsW failed (error {})",
             GetLastError()
         ));
     }
@@ -1902,7 +1902,7 @@ where
     let h = unsafe { SetupDiCreateDeviceInfoList(ptr::null(), ptr::null_mut()) };
     if h.is_null() || h == INVALID_HANDLE_VALUE {
         return Err(format!(
-            "SetupDiCreateDeviceInfoList 실패 (오류 {})",
+            "SetupDiCreateDeviceInfoList failed (error {})",
             unsafe { GetLastError() }
         ));
     }
@@ -1912,7 +1912,7 @@ where
         set_single_inf_install_params(h, None, inf_w)?;
         if SetupDiBuildDriverInfoList(h, ptr::null_mut(), SPDIT_CLASSDRIVER) == 0 {
             return Err(format!(
-                "{} 드라이버 목록 생성 실패 (오류 {})",
+                "Failed to build driver list for {} (error {})",
                 inf_str,
                 GetLastError()
             ));
@@ -1929,7 +1929,7 @@ where
         ) == 0
         {
             return Err(format!(
-                "SetupDiOpenDeviceInfoW({}) 실패 (오류 {})",
+                "SetupDiOpenDeviceInfoW({}) failed (error {})",
                 instance_id,
                 GetLastError()
             ));
@@ -1952,7 +1952,7 @@ where
     let h = unsafe { SetupDiCreateDeviceInfoList(ptr::null(), ptr::null_mut()) };
     if h.is_null() || h == INVALID_HANDLE_VALUE {
         return Err(format!(
-            "SetupDiCreateDeviceInfoList 실패 (오류 {})",
+            "SetupDiCreateDeviceInfoList failed (error {})",
             unsafe { GetLastError() }
         ));
     }
@@ -1963,7 +1963,7 @@ where
         let mut did = SpDevInfoData::default();
         if SetupDiOpenDeviceInfoW(h, iid_w.as_ptr(), ptr::null_mut(), 0, &mut did) == 0 {
             return Err(format!(
-                "SetupDiOpenDeviceInfoW({}) 실패 (오류 {})",
+                "SetupDiOpenDeviceInfoW({}) failed (error {})",
                 instance_id,
                 GetLastError()
             ));
@@ -1971,7 +1971,7 @@ where
         set_single_inf_install_params(h, Some(&did), inf_w)?;
         if SetupDiBuildDriverInfoList(h, &mut did, SPDIT_CLASSDRIVER) == 0 {
             return Err(format!(
-                "{} 장치별 드라이버 목록 생성 실패 (오류 {})",
+                "Failed to build per-device driver list for {} (error {})",
                 inf_str,
                 GetLastError()
             ));
@@ -1995,7 +1995,7 @@ where
     match open_dev_with_single_inf_global(instance_id, &inf_str, &inf_w, &matcher) {
         Ok(ok) => Ok(ok),
         Err(global_err) => open_dev_with_single_inf_scoped(instance_id, &inf_str, &inf_w, &matcher)
-            .map_err(|scoped_err| format!("{} / 폴백: {}", global_err, scoped_err)),
+            .map_err(|scoped_err| format!("{} / fallback: {}", global_err, scoped_err)),
     }
 }
 
@@ -2005,7 +2005,7 @@ fn find_compat_hid_driver(
     let h = unsafe { SetupDiCreateDeviceInfoList(ptr::null(), ptr::null_mut()) };
     if h.is_null() || h == INVALID_HANDLE_VALUE {
         return Err(format!(
-            "SetupDiCreateDeviceInfoList 실패 (오류 {})",
+            "SetupDiCreateDeviceInfoList failed (error {})",
             unsafe { GetLastError() }
         ));
     }
@@ -2016,7 +2016,7 @@ fn find_compat_hid_driver(
         let mut did = SpDevInfoData::default();
         if SetupDiOpenDeviceInfoW(h, iid_w.as_ptr(), ptr::null_mut(), 0, &mut did) == 0 {
             return Err(format!(
-                "SetupDiOpenDeviceInfoW({}) 실패 (오류 {})",
+                "SetupDiOpenDeviceInfoW({}) failed (error {})",
                 instance_id,
                 GetLastError()
             ));
@@ -2036,7 +2036,7 @@ fn find_compat_hid_driver(
                     if SetupDiSetSelectedDriverW(h, &mut did, &mut drv) == 0 {
                         let _ = SetupDiDestroyDriverInfoList(h, &did, SPDIT_COMPATDRIVER);
                         return Err(format!(
-                            "SetupDiSetSelectedDriverW 실패 (오류 {})",
+                            "SetupDiSetSelectedDriverW failed (error {})",
                             GetLastError()
                         ));
                     }
@@ -2052,20 +2052,20 @@ fn find_compat_hid_driver(
 /// Microsoft 기본 내장 `winusb.inf`를 대상 `MI_02` 인터페이스에만 단독 바인딩한다.
 pub fn install_mi02_winusb(targets: &[VidPid]) -> Result<String, String> {
     if !win32::is_process_elevated() {
-        return Err("관리자 권한(UAC 승격)이 필요합니다. 관리자 권한으로 다시 실행하세요.".to_string());
+        return Err("Administrator privileges (UAC elevation) are required. Run as administrator.".to_string());
     }
     let di_install = load_di_install_device()?;
     let winusb_inf = win32::windows_inf_path("winusb.inf");
     if !winusb_inf.is_file() {
         return Err(format!(
-            "Windows 내장 winusb.inf를 찾을 수 없습니다: {}",
+            "Built-in Windows winusb.inf not found: {}",
             winusb_inf.display()
         ));
     }
 
     let nodes = find_target_mi02_usb_nodes(targets);
     if nodes.is_empty() {
-        return Err("연결된 대상 USB MI_02 키보드 인터페이스를 찾지 못했습니다.".to_string());
+        return Err("No connected target USB MI_02 keyboard interface found.".to_string());
     }
 
     let mut updated = Vec::new();
@@ -2092,7 +2092,7 @@ pub fn install_mi02_winusb(targets: &[VidPid]) -> Result<String, String> {
         };
         if ok == 0 {
             return Err(format!(
-                "DiInstallDevice(WinUSB) 실패 [{}] (오류 {})",
+                "DiInstallDevice(WinUSB) failed [{}] (error {})",
                 node.instance_id,
                 unsafe { GetLastError() }
             ));
@@ -2106,17 +2106,17 @@ pub fn install_mi02_winusb(targets: &[VidPid]) -> Result<String, String> {
     }
 
     if updated.is_empty() {
-        return Err("대상 USB MI_02 인터페이스를 처리하지 못했습니다.".to_string());
+        return Err("Failed to process target USB MI_02 interface.".to_string());
     }
     Ok(if reboot_needed {
         format!(
-            "MI_02 WinUSB 단독 격리 완료 ({}개, 일부 변경은 재부팅 후 적용): {}",
+            "MI_02 WinUSB exclusive isolation complete ({}, reboot required for some changes): {}",
             updated.len(),
             updated.join(", ")
         )
     } else {
         format!(
-            "MI_02 WinUSB 단독 격리 완료 (재부팅 불필요, {}개): {}",
+            "MI_02 WinUSB exclusive isolation complete (no reboot required, {}): {}",
             updated.len(),
             updated.join(", ")
         )
@@ -2126,20 +2126,20 @@ pub fn install_mi02_winusb(targets: &[VidPid]) -> Result<String, String> {
 /// 대상 `MI_02` 인터페이스를 Microsoft 기본 내장 `input.inf` (`HidUsb`)로 원복한다.
 pub fn restore_mi02_hid(targets: &[VidPid]) -> Result<String, String> {
     if !win32::is_process_elevated() {
-        return Err("관리자 권한(UAC 승격)이 필요합니다. 관리자 권한으로 다시 실행하세요.".to_string());
+        return Err("Administrator privileges (UAC elevation) are required. Run as administrator.".to_string());
     }
     let di_install = load_di_install_device()?;
     let input_inf = win32::windows_inf_path("input.inf");
     if !input_inf.is_file() {
         return Err(format!(
-            "Windows 내장 input.inf를 찾을 수 없습니다: {}",
+            "Built-in Windows input.inf not found: {}",
             input_inf.display()
         ));
     }
 
     let nodes = find_target_mi02_usb_nodes(targets);
     if nodes.is_empty() {
-        return Err("연결된 대상 USB MI_02 인터페이스를 찾지 못했습니다.".to_string());
+        return Err("No connected target USB MI_02 interface found.".to_string());
     }
 
     let mut restored = Vec::new();
@@ -2171,7 +2171,7 @@ pub fn restore_mi02_hid(targets: &[VidPid]) -> Result<String, String> {
         };
         if ok == 0 {
             return Err(format!(
-                "DiInstallDevice(HidUsb 복원) 실패 [{}] (오류 {})",
+                "DiInstallDevice(HidUsb restore) failed [{}] (error {})",
                 node.instance_id,
                 unsafe { GetLastError() }
             ));
@@ -2185,17 +2185,17 @@ pub fn restore_mi02_hid(targets: &[VidPid]) -> Result<String, String> {
     }
 
     if restored.is_empty() {
-        return Err("대상 USB MI_02 인터페이스를 복원하지 못했습니다.".to_string());
+        return Err("Failed to restore target USB MI_02 interface.".to_string());
     }
     Ok(if reboot_needed {
         format!(
-            "MI_02 기본 HID 복원 완료 ({}개, 재부팅 필요): {}",
+            "MI_02 default HID restore complete ({}, reboot required): {}",
             restored.len(),
             restored.join(", ")
         )
     } else {
         format!(
-            "MI_02 기본 HID 복원 완료 (재부팅 불필요, {}개): {}",
+            "MI_02 default HID restore complete (no reboot required, {}): {}",
             restored.len(),
             restored.join(", ")
         )
@@ -2214,7 +2214,7 @@ static RESULT_FILE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::Atomic
 /// 현재 실행 파일의 `--install-mi02-winusb` 또는 `--restore-mi02-hid`를 UAC `runas` 승격 실행한다.
 pub fn run_elevated_mi02_cli(install_winusb: bool) -> ElevatedCliOutcome {
     let Some(exe) = win32::current_exe_path() else {
-        return ElevatedCliOutcome::Failed("실행 파일 경로를 확인할 수 없습니다.".to_string());
+        return ElevatedCliOutcome::Failed("Could not resolve executable path.".to_string());
     };
     let seq = RESULT_FILE_SEQ.fetch_add(1, Ordering::Relaxed);
     let result_file = std::env::temp_dir().join(format!(
@@ -2255,7 +2255,7 @@ pub fn run_elevated_mi02_cli(install_winusb: bool) -> ElevatedCliOutcome {
             return ElevatedCliOutcome::Cancelled;
         }
         return ElevatedCliOutcome::Failed(format!(
-            "관리자 권한 승격 실행 실패 (오류 코드 {})",
+            "Failed to run elevated process (error code {})",
             err
         ));
     }
@@ -2267,7 +2267,7 @@ pub fn run_elevated_mi02_cli(install_winusb: bool) -> ElevatedCliOutcome {
         if wait != WAIT_OBJECT_0 {
             let _ = std::fs::remove_file(&result_file);
             return ElevatedCliOutcome::Failed(
-                "관리자 권한 드라이버 전환 작업 시간 초과(30초)".to_string(),
+                "Elevated driver switch operation timed out (30s)".to_string(),
             );
         }
         unsafe {
@@ -2284,16 +2284,16 @@ pub fn run_elevated_mi02_cli(install_winusb: bool) -> ElevatedCliOutcome {
     if exit_code == 0 {
         ElevatedCliOutcome::Succeeded(if msg_text.is_empty() {
             if install_winusb {
-                "MI_02 WinUSB 단독 격리를 적용했습니다.".to_string()
+                "MI_02 WinUSB exclusive isolation applied.".to_string()
             } else {
-                "MI_02 기본 HID 드라이버로 복원했습니다.".to_string()
+                "MI_02 restored to default HID driver.".to_string()
             }
         } else {
             msg_text
         })
     } else {
         ElevatedCliOutcome::Failed(if msg_text.is_empty() {
-            format!("드라이버 전환 CLI가 종료 코드 {}로 실패했습니다.", exit_code)
+            format!("Driver switch CLI failed with exit code {}.", exit_code)
         } else {
             msg_text
         })

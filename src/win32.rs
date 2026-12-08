@@ -1075,13 +1075,13 @@ pub fn set_autostart_enabled(enable: bool) -> Result<(), String> {
             ptr::null_mut(),
         );
         if rc != 0 {
-            return Err(format!("레지스트리 키 열기 실패 (오류 코드 {})", rc));
+            return Err(format!("Failed to open registry key (error {})", rc));
         }
 
         let res = if enable {
             let exe = current_exe_path().ok_or_else(|| {
                 RegCloseKey(hkey);
-                "실행 파일 경로를 확인할 수 없습니다".to_string()
+                "Could not determine executable path".to_string()
             })?;
             let cmd = format!("\"{}\" --minimized", exe.to_string_lossy());
             let wide = to_wide(&cmd);
@@ -1107,7 +1107,7 @@ pub fn set_autostart_enabled(enable: bool) -> Result<(), String> {
         if res == 0 {
             Ok(())
         } else {
-            Err(format!("자동 실행 레지스트리 설정 실패 (오류 코드 {})", res))
+            Err(format!("Failed to update autostart registry entry (error {})", res))
         }
     }
 }
@@ -1203,7 +1203,7 @@ pub fn atomic_replace_file(src: &std::path::Path, dst: &std::path::Path) -> Resu
     };
     if ok == 0 {
         Err(format!(
-            "설정 파일 원자적 교체 실패 (오류 코드 {})",
+            "Atomic config file replace failed (error {})",
             unsafe { GetLastError() }
         ))
     } else {
@@ -1377,21 +1377,21 @@ pub fn fit_app_window(
         ("inner_height", inner_h),
     ] {
         if !val.is_finite() || val <= 100.0 || val > 16000.0 {
-            return Err(format!("잘못된 창 크기 값 {}: {}", name, val));
+            return Err(format!("Invalid window dimension {}: {}", name, val));
         }
     }
 
     let Some(hwnd) = find_app_window() else {
-        return Err("G10S Remapper 앱 창을 찾을 수 없습니다".to_string());
+        return Err("G10S Remapper app window not found".to_string());
     };
     apply_app_window_icon(hwnd, false);
 
     unsafe {
         if IsWindowVisible(hwnd) == 0 {
-            return Err("G10S Remapper 앱 창이 표시 상태가 아닙니다".to_string());
+            return Err("G10S Remapper app window is not visible".to_string());
         }
         if IsIconic(hwnd) != 0 {
-            return Err("최소화된 창은 크기를 자동 조정하지 않습니다".to_string());
+            return Err("Minimized window will not be auto-resized".to_string());
         }
         if IsZoomed(hwnd) != 0 {
             ShowWindow(hwnd, SW_RESTORE);
@@ -1400,7 +1400,7 @@ pub fn fit_app_window(
         let mut wr = Rect::default();
         let mut cr = Rect::default();
         if GetWindowRect(hwnd, &mut wr) == 0 || GetClientRect(hwnd, &mut cr) == 0 {
-            return Err("창 영역(GetWindowRect/GetClientRect) 조회 실패".to_string());
+            return Err("Failed to query window bounds (GetWindowRect/GetClientRect)".to_string());
         }
 
         let cur_outer_w = (wr.right - wr.left).max(1);
@@ -1460,7 +1460,7 @@ pub fn fit_app_window(
             SWP_NOZORDER | SWP_NOACTIVATE,
         ) == 0
         {
-            return Err(format!("SetWindowPos 실패 (오류 코드 {})", GetLastError()));
+            return Err(format!("SetWindowPos failed (error {})", GetLastError()));
         }
 
         let mut after_wr = Rect::default();
@@ -1524,7 +1524,7 @@ pub fn launch_app_window(url: &str) {
 
 pub fn shell_open(target: &str, args: &str) -> Result<(), String> {
     if target.trim().is_empty() {
-        return Err("실행 경로가 비어 있습니다".to_string());
+        return Err("Launch target path is empty".to_string());
     }
     let op_w = to_wide("open");
     let target_w = to_wide(target);
@@ -1544,7 +1544,7 @@ pub fn shell_open(target: &str, args: &str) -> Result<(), String> {
         )
     };
     if (hinst as isize) <= 32 {
-        Err(format!("실행 실패 (ShellExecute 코드 {})", hinst as isize))
+        Err(format!("Launch failed (ShellExecute code {})", hinst as isize))
     } else {
         Ok(())
     }

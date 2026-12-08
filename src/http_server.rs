@@ -78,10 +78,10 @@ impl HttpServerHandle {
 
 pub fn start_http_server(state: Arc<AppState>) -> Result<HttpServerHandle, String> {
     let listener = TcpListener::bind("127.0.0.1:0")
-        .map_err(|e| format!("내장 HTTP 서버 바인딩 실패: {}", e))?;
+        .map_err(|e| format!("Failed to bind built-in HTTP server: {}", e))?;
     let port = listener
         .local_addr()
-        .map_err(|e| format!("포트 확인 실패: {}", e))?
+        .map_err(|e| format!("Failed to resolve bound port: {}", e))?
         .port();
     state.port.store(port as u32, Ordering::Release);
 
@@ -126,7 +126,7 @@ pub fn start_http_server(state: Arc<AppState>) -> Result<HttpServerHandle, Strin
                 }
             }
         })
-        .map_err(|e| format!("HTTP 서버 스레드 시작 실패: {}", e))?;
+        .map_err(|e| format!("Failed to start HTTP server thread: {}", e))?;
 
     Ok(HttpServerHandle {
         port,
@@ -250,7 +250,7 @@ fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, HttpResponse
     loop {
         match stream.read(&mut chunk) {
             Ok(0) => {
-                return Err(HttpResponse::json_err(400, "빈 요청입니다"));
+                return Err(HttpResponse::json_err(400, "Empty HTTP request"));
             }
             Ok(n) => {
                 buf.extend_from_slice(&chunk[..n]);
@@ -259,29 +259,29 @@ fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, HttpResponse
                     break;
                 }
                 if buf.len() > MAX_HEADER_BYTES {
-                    return Err(HttpResponse::json_err(413, "HTTP 헤더가 너무 큽니다"));
+                    return Err(HttpResponse::json_err(413, "HTTP headers too large"));
                 }
             }
             Err(_) => {
-                return Err(HttpResponse::json_err(400, "요청 읽기 실패 또는 시간 초과"));
+                return Err(HttpResponse::json_err(400, "Request read failed or timed out"));
             }
         }
     }
 
     let header_str = std::str::from_utf8(&buf[..header_end - 4])
-        .map_err(|_| HttpResponse::json_err(400, "유효하지 않은 헤더 인코딩"))?;
+        .map_err(|_| HttpResponse::json_err(400, "Invalid header encoding"))?;
     let mut lines = header_str.split("\r\n");
     let req_line = lines
         .next()
-        .ok_or_else(|| HttpResponse::json_err(400, "요청 라인 누락"))?;
+        .ok_or_else(|| HttpResponse::json_err(400, "Missing request line"))?;
     let mut parts = req_line.split_whitespace();
     let method = parts
         .next()
-        .ok_or_else(|| HttpResponse::json_err(400, "HTTP 메서드 누락"))?
+        .ok_or_else(|| HttpResponse::json_err(400, "Missing HTTP method"))?
         .to_ascii_uppercase();
     let target = parts
         .next()
-        .ok_or_else(|| HttpResponse::json_err(400, "요청 경로 누락"))?;
+        .ok_or_else(|| HttpResponse::json_err(400, "Missing request path"))?;
 
     let (path, query) = match target.split_once('?') {
         Some((p, q)) => (p.to_string(), q.to_string()),
@@ -296,10 +296,10 @@ fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, HttpResponse
             let v = val.trim().to_string();
             if k == "content-length" {
                 content_len = v.parse::<usize>().map_err(|_| {
-                    HttpResponse::json_err(400, "잘못된 Content-Length 헤더")
+                    HttpResponse::json_err(400, "Invalid Content-Length header")
                 })?;
                 if content_len > MAX_BODY_BYTES {
-                    return Err(HttpResponse::json_err(413, "요청 본문이 너무 큽니다"));
+                    return Err(HttpResponse::json_err(413, "Request body too large"));
                 }
             }
             headers.push((k, v));
@@ -315,7 +315,7 @@ fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, HttpResponse
         let mut rem = vec![0u8; (content_len - body.len()).min(8192)];
         match stream.read(&mut rem) {
             Ok(0) | Err(_) => {
-                return Err(HttpResponse::json_err(400, "요청 본문이 불완전합니다"));
+                return Err(HttpResponse::json_err(400, "Incomplete request body"));
             }
             Ok(n) => body.extend_from_slice(&rem[..n]),
         }
@@ -403,7 +403,7 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
     let port = state.port.load(Ordering::Acquire) as u16;
     if let Some(host) = header_value(req, "host") {
         if !is_allowed_loopback_host(host, port) {
-            return HttpResponse::json_err(403, "허용되지 않은 Host 헤더입니다");
+            return HttpResponse::json_err(403, "Host header not allowed");
         }
     }
 
@@ -411,7 +411,7 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
         .or_else(|| query_param(&req.query, "t"))
         .unwrap_or("");
     if !constant_time_eq(provided_token.as_bytes(), state.auth_token.as_bytes()) {
-        return HttpResponse::json_err(401, "유효한 세션 토큰이 필요합니다");
+        return HttpResponse::json_err(401, "Valid session token is required");
     }
 
     match (req.method.as_str(), req.path.as_str()) {
@@ -497,13 +497,13 @@ fn route_request(req: &HttpRequest, state: &AppState) -> HttpResponse {
             state.clear_events();
             HttpResponse::json(200, &JsonValue::object(vec![("ok", JsonValue::Bool(true))]))
         }
-        _ => HttpResponse::json_err(404, "존재하지 않는 API 경로입니다"),
+        _ => HttpResponse::json_err(404, "API endpoint not found"),
     }
 }
 
 fn handle_get_locale(query: &str) -> HttpResponse {
     let Some(raw) = query_param(query, "lang") else {
-        return HttpResponse::json_err(400, "'lang' 쿼리 파라미터가 필요합니다");
+        return HttpResponse::json_err(400, "'lang' query parameter is required");
     };
     let decoded = decode_query_value(raw);
     let code = match i18n::normalize_language(&decoded) {
@@ -600,7 +600,7 @@ fn handle_test_action(body: &[u8], state: &AppState) -> HttpResponse {
             None => {
                 return HttpResponse::json_err(
                     400,
-                    "잘못된 trigger 값입니다 ('single', 'double', 'long' 중 하나 필요)",
+                    "Invalid trigger value (expected 'single', 'double', or 'long')",
                 )
             }
         },
@@ -739,7 +739,7 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
                         .config_path
                         .as_ref()
                         .map(|p| p.display().to_string())
-                        .unwrap_or_else(|| "(메모리 모드)".to_string()),
+                        .unwrap_or_else(|| "(In-memory mode)".to_string()),
                 ),
             ),
             ("config", cfg.to_json()),
@@ -750,7 +750,7 @@ fn handle_get_status(state: &AppState) -> HttpResponse {
 }
 
 fn parse_body_str(body: &[u8]) -> Result<&str, HttpResponse> {
-    std::str::from_utf8(body).map_err(|_| HttpResponse::json_err(400, "UTF-8 본문이 아닙니다"))
+    std::str::from_utf8(body).map_err(|_| HttpResponse::json_err(400, "Body must be valid UTF-8"))
 }
 
 fn handle_post_config(body: &[u8], state: &AppState) -> HttpResponse {
@@ -758,7 +758,22 @@ fn handle_post_config(body: &[u8], state: &AppState) -> HttpResponse {
         Ok(s) => s,
         Err(r) => return r,
     };
-    let cfg = match Config::from_json_str(text) {
+    let val = match parse_json(text) {
+        Ok(v) => v,
+        Err(e) => return HttpResponse::json_err(400, &e),
+    };
+    match val.get("language") {
+        None | Some(JsonValue::Null) => {}
+        Some(lv) => {
+            let Some(s) = lv.as_str() else {
+                return HttpResponse::json_err(400, "'language' field must be a language code string");
+            };
+            if let Err(e) = i18n::normalize_language(s) {
+                return HttpResponse::json_err(400, &e);
+            }
+        }
+    }
+    let cfg = match Config::from_json(&val) {
         Ok(c) => c,
         Err(e) => return HttpResponse::json_err(400, &e),
     };
@@ -810,7 +825,7 @@ fn handle_profile_switch(body: &[u8], state: &AppState) -> HttpResponse {
         Err(e) => return HttpResponse::json_err(400, &e),
     };
     let Some(name) = val.get("name").and_then(|x| x.as_str()) else {
-        return HttpResponse::json_err(400, "'name' 필드가 필요합니다");
+        return HttpResponse::json_err(400, "'name' field is required");
     };
     let mut cfg = state.config.read().unwrap().clone();
     if let Err(e) = cfg.switch_profile(name) {
@@ -838,10 +853,10 @@ fn handle_profile_clone(body: &[u8], state: &AppState) -> HttpResponse {
         Err(e) => return HttpResponse::json_err(400, &e),
     };
     if val.as_object().is_none() {
-        return HttpResponse::json_err(400, "JSON 객체 본문이 필요합니다");
+        return HttpResponse::json_err(400, "JSON object body is required");
     }
     let Some(name) = val.get("name").and_then(|x| x.as_str()) else {
-        return HttpResponse::json_err(400, "'name' 문자열 필드가 필요합니다");
+        return HttpResponse::json_err(400, "'name' string field is required");
     };
     let source = match val.get("source") {
         None | Some(JsonValue::Null) => None,
@@ -853,13 +868,13 @@ fn handle_profile_clone(body: &[u8], state: &AppState) -> HttpResponse {
             }
         }
         Some(_) => {
-            return HttpResponse::json_err(400, "'source' 필드는 문자열 또는 null이어야 합니다");
+            return HttpResponse::json_err(400, "'source' field must be a string or null");
         }
     };
     let activate = match val.get("activate") {
         None | Some(JsonValue::Null) => true,
         Some(JsonValue::Bool(b)) => *b,
-        Some(_) => return HttpResponse::json_err(400, "'activate' 필드는 불리언이어야 합니다"),
+        Some(_) => return HttpResponse::json_err(400, "'activate' field must be a boolean"),
     };
 
     let mut cfg = state.config.read().unwrap().clone();
@@ -906,7 +921,7 @@ fn handle_pause(body: &[u8], state: &AppState) -> HttpResponse {
         Err(e) => return HttpResponse::json_err(400, &e),
     };
     let Some(paused) = val.get("paused").and_then(|x| x.as_bool()) else {
-        return HttpResponse::json_err(400, "'paused' 불리언 필드가 필요합니다");
+        return HttpResponse::json_err(400, "'paused' boolean field is required");
     };
     state.set_paused(paused);
     HttpResponse::json(
@@ -928,7 +943,7 @@ fn handle_recording(body: &[u8], state: &AppState) -> HttpResponse {
         Err(e) => return HttpResponse::json_err(400, &e),
     };
     let Some(recording) = val.get("recording").and_then(|x| x.as_bool()) else {
-        return HttpResponse::json_err(400, "'recording' 불리언 필드가 필요합니다");
+        return HttpResponse::json_err(400, "'recording' boolean field is required");
     };
     state.set_recording(recording);
     HttpResponse::json(
@@ -950,7 +965,7 @@ fn handle_learn(body: &[u8], state: &AppState) -> HttpResponse {
         Err(e) => return HttpResponse::json_err(400, &e),
     };
     let Some(learn) = val.get("learn").and_then(|x| x.as_bool()) else {
-        return HttpResponse::json_err(400, "'learn' 불리언 필드가 필요합니다");
+        return HttpResponse::json_err(400, "'learn' boolean field is required");
     };
     state.set_learn_mode(learn);
     HttpResponse::json(
@@ -972,7 +987,7 @@ fn handle_autostart(body: &[u8], state: &AppState) -> HttpResponse {
         Err(e) => return HttpResponse::json_err(400, &e),
     };
     let Some(enabled) = val.get("enabled").and_then(|x| x.as_bool()) else {
-        return HttpResponse::json_err(400, "'enabled' 불리언 필드가 필요합니다");
+        return HttpResponse::json_err(400, "'enabled' boolean field is required");
     };
     if let Err(e) = win32::set_autostart_enabled(enabled) {
         return HttpResponse::json_err(500, &e);
@@ -992,13 +1007,13 @@ fn extract_window_dim(val: &JsonValue, field: &str) -> Result<f64, HttpResponse>
     let Some(num) = val.get(field).and_then(|v| v.as_f64()) else {
         return Err(HttpResponse::json_err(
             400,
-            &format!("'{}' 숫자 필드가 필요합니다", field),
+            &format!("'{}' numeric field is required", field),
         ));
     };
     if !num.is_finite() || num <= 100.0 || num > 16000.0 {
         return Err(HttpResponse::json_err(
             400,
-            &format!("'{}' 값이 허용 범위(100 < v <= 16000)를 벗어났습니다", field),
+            &format!("'{}' value is out of allowed range (100 < v <= 16000)", field),
         ));
     }
     Ok(num)
@@ -1271,7 +1286,7 @@ pub fn loopback_http_call(
     body: Option<&str>,
 ) -> Result<(u16, String), String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port))
-        .map_err(|e| format!("루프백 HTTP 연결 실패: {}", e))?;
+        .map_err(|e| format!("Loopback HTTP connect failed: {}", e))?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
 
@@ -1291,28 +1306,28 @@ pub fn loopback_http_call(
 
     stream
         .write_all(req.as_bytes())
-        .map_err(|e| format!("HTTP 요청 전송 실패: {}", e))?;
+        .map_err(|e| format!("HTTP request send failed: {}", e))?;
     if !body_bytes.is_empty() {
         stream
             .write_all(body_bytes)
-            .map_err(|e| format!("HTTP 본문 전송 실패: {}", e))?;
+            .map_err(|e| format!("HTTP body send failed: {}", e))?;
     }
     stream.flush().ok();
 
     let mut raw = Vec::new();
     stream
         .read_to_end(&mut raw)
-        .map_err(|e| format!("HTTP 응답 수신 실패: {}", e))?;
+        .map_err(|e| format!("HTTP response receive failed: {}", e))?;
     let text = String::from_utf8_lossy(&raw).into_owned();
     let (head, resp_body) = text
         .split_once("\r\n\r\n")
-        .ok_or_else(|| "잘못된 HTTP 응답 형식".to_string())?;
+        .ok_or_else(|| "Malformed HTTP response".to_string())?;
     let status_line = head.lines().next().unwrap_or("");
     let code = status_line
         .split_whitespace()
         .nth(1)
         .and_then(|s| s.parse::<u16>().ok())
-        .ok_or_else(|| format!("상태 코드 파싱 실패: '{}'", status_line))?;
+        .ok_or_else(|| format!("Failed to parse status code: '{}'", status_line))?;
 
     Ok((code, resp_body.to_string()))
 }
@@ -1346,7 +1361,7 @@ mod tests {
         let st = parse_json(&body).unwrap();
         assert_eq!(
             st.get("active_profile").and_then(|v| v.as_str()),
-            Some("기본")
+            Some("Default")
         );
 
         // 3. 잘못된 Host 헤더 차단 검증 (route_request 직접 테스트)
@@ -1368,10 +1383,10 @@ mod tests {
         // 4. POST /api/config 매핑 적용 -> 원본 복구
         let mapped_json = r#"{
             "version": 1,
-            "active_profile": "기본",
+            "active_profile": "Default",
             "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
             "profiles": [{
-                "name": "기본",
+                "name": "Default",
                 "mappings": {
                     "consumer_mic": { "type": "shortcut", "modifiers": ["ctrl"], "key": "F13" },
                     "key_del": { "type": "block" }
@@ -1491,12 +1506,12 @@ mod tests {
         let srv = start_http_server(Arc::clone(&state)).unwrap();
         let port = srv.port;
 
-        // 1. 초기 language는 "ko"
+        // 1. 초기 language는 "en"
         let (code, body) =
             loopback_http_call(port, "GET", "/api/status", Some("lang_tok"), None).unwrap();
         assert_eq!(code, 200);
         let st = parse_json(&body).unwrap();
-        assert_eq!(st.get("language").and_then(|v| v.as_str()), Some("ko"));
+        assert_eq!(st.get("language").and_then(|v| v.as_str()), Some("en"));
         let ver_before = state.state_version.load(Ordering::Acquire);
 
         let (cfg_code, cfg_body) =
@@ -1507,17 +1522,17 @@ mod tests {
                 .unwrap()
                 .get("language")
                 .and_then(|v| v.as_str()),
-            Some("ko")
+            Some("en")
         );
 
-        // 2. 매핑 포함 상태로 POST /api/config -> "en" 전환, 매핑 보존 + state_version 증가 확인
-        let en_payload = r#"{
+        // 2. 매핑 포함 상태로 POST /api/config -> "ko" 전환, 매핑 보존 + state_version 증가 확인
+        let ko_payload = r#"{
             "version": 1,
-            "language": "en",
-            "active_profile": "기본",
+            "language": "ko",
+            "active_profile": "Default",
             "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
             "profiles": [{
-                "name": "기본",
+                "name": "Default",
                 "mappings": {
                     "consumer_mic": { "type": "shortcut", "modifiers": ["ctrl", "shift"], "key": "M" }
                 }
@@ -1528,12 +1543,12 @@ mod tests {
             "POST",
             "/api/config",
             Some("lang_tok"),
-            Some(en_payload),
+            Some(ko_payload),
         )
         .unwrap();
         assert_eq!(post_code, 200);
         assert!(state.state_version.load(Ordering::Acquire) > ver_before);
-        assert_eq!(state.config.read().unwrap().language, "en");
+        assert_eq!(state.config.read().unwrap().language, "ko");
         assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
 
         let (st2_code, st2_body) =
@@ -1544,7 +1559,7 @@ mod tests {
                 .unwrap()
                 .get("language")
                 .and_then(|v| v.as_str()),
-            Some("en")
+            Some("ko")
         );
 
         let (ev_code, ev_body) = loopback_http_call(
@@ -1561,16 +1576,16 @@ mod tests {
                 .unwrap()
                 .get("language")
                 .and_then(|v| v.as_str()),
-            Some("en")
+            Some("ko")
         );
 
-        // 3. 잘못된 language 값은 400 거부 & 기존 상태("en") 보존
+        // 3. 잘못된 language 값은 400 거부 & 기존 상태("ko") 보존
         let bad_payload = r#"{
             "version": 1,
             "language": "invalid",
-            "active_profile": "기본",
+            "active_profile": "Default",
             "target_devices": [{"vid_pid": "1915:1025", "label": "G10S"}],
-            "profiles": [{"name": "기본", "mappings": {}}]
+            "profiles": [{"name": "Default", "mappings": {}}]
         }"#;
         let (bad_code, _) = loopback_http_call(
             port,
@@ -1581,7 +1596,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(bad_code, 400);
-        assert_eq!(state.config.read().unwrap().language, "en");
+        assert_eq!(state.config.read().unwrap().language, "ko");
         assert_eq!(state.config.read().unwrap().active_mappings_map().len(), 1);
 
         srv.stop();
@@ -1856,6 +1871,15 @@ mod tests {
                 needle
             );
         }
+
+        // v0.8.1 기본 영어(en) 가드: 정적 HTML 프리하이드레이션 및 JS 폴백에 한국어 잔존 없음
+        assert!(UI_HTML.contains("INITIAL_LANG || \"en\""));
+        assert!(!UI_HTML.contains("|| \"ko\""));
+        let html_before_script = UI_HTML.split("<script>").next().unwrap_or(UI_HTML);
+        assert!(
+            !html_before_script.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c)),
+            "UI_HTML static markup before <script> must not contain Korean Hangul (FOUC prevention)"
+        );
     }
 
     #[test]
@@ -2012,7 +2036,7 @@ mod tests {
             "POST",
             "/api/profile/clone",
             None,
-            Some(r#"{"name":"새프로필","source":"기본","activate":true}"#),
+            Some(r#"{"name":"NewProfile","source":"Default","activate":true}"#),
         )
         .unwrap();
         assert_eq!(unauth_code, 401);
@@ -2022,7 +2046,7 @@ mod tests {
             "POST",
             "/api/profile/clone",
             Some("wrong_tok"),
-            Some(r#"{"name":"새프로필","source":"기본","activate":true}"#),
+            Some(r#"{"name":"NewProfile","source":"Default","activate":true}"#),
         )
         .unwrap();
         assert_eq!(wrong_code, 401);
@@ -2032,13 +2056,13 @@ mod tests {
         for bad_body in [
             "{",
             "[]",
-            r#"{"source":"기본"}"#,
-            r#"{"name":123,"source":"기본"}"#,
-            r#"{"name":"   ","source":"기본"}"#,
-            r#"{"name":"기본","source":null}"#,
-            r#"{"name":"새프로필","source":"없는원본"}"#,
-            r#"{"name":"새프로필","source":123}"#,
-            r#"{"name":"새프로필","source":"기본","activate":"yes"}"#,
+            r#"{"source":"Default"}"#,
+            r#"{"name":123,"source":"Default"}"#,
+            r#"{"name":"   ","source":"Default"}"#,
+            r#"{"name":"Default","source":null}"#,
+            r#"{"name":"NewProfile","source":"MissingSource"}"#,
+            r#"{"name":"NewProfile","source":123}"#,
+            r#"{"name":"NewProfile","source":"Default","activate":"yes"}"#,
         ] {
             let (code, _) = loopback_http_call(
                 port,
@@ -2051,7 +2075,7 @@ mod tests {
             assert_eq!(code, 400, "expected 400 for payload: {}", bad_body);
         }
         assert_eq!(state.config.read().unwrap().profiles.len(), 1);
-        assert_eq!(state.config.read().unwrap().active_profile, "기본");
+        assert_eq!(state.config.read().unwrap().active_profile, "Default");
         assert_eq!(state.state_version.load(Ordering::Acquire), ver_before);
 
         // 3. source 생략 + activate=false -> 빈 프로필 생성, 활성 프로필 & hook_mask 유지
@@ -2060,16 +2084,16 @@ mod tests {
             "POST",
             "/api/profile/clone",
             Some("clone_secret_tok"),
-            Some(r#"{"name":"빈비활성","activate":false}"#),
+            Some(r#"{"name":"EmptyInactive","activate":false}"#),
         )
         .unwrap();
         assert_eq!(empty_inact_code, 200);
         let parsed_empty_inact = parse_json(&empty_inact_body).unwrap();
         assert_eq!(
             parsed_empty_inact.get("active_profile").and_then(|v| v.as_str()),
-            Some("기본")
+            Some("Default")
         );
-        assert_eq!(state.config.read().unwrap().active_profile, "기본");
+        assert_eq!(state.config.read().unwrap().active_profile, "Default");
         assert!(state.hook_mask.contains_vk(0x5D));
 
         // 4. source="" + activate=true -> 빈 프로필 전환, hook_mask 해제, state_version 증가
@@ -2079,47 +2103,47 @@ mod tests {
             "POST",
             "/api/profile/clone",
             Some("clone_secret_tok"),
-            Some(r#"{"name":"빈활성","source":"","activate":true}"#),
+            Some(r#"{"name":"EmptyActive","source":"","activate":true}"#),
         )
         .unwrap();
         assert_eq!(empty_act_code, 200);
         let parsed_empty_act = parse_json(&empty_act_body).unwrap();
         assert_eq!(
             parsed_empty_act.get("active_profile").and_then(|v| v.as_str()),
-            Some("빈활성")
+            Some("EmptyActive")
         );
         assert!(!state.hook_mask.contains_vk(0x5D));
         assert!(state.state_version.load(Ordering::Acquire) > ver_before_empty);
 
-        // 5. 원본 "기본" 깊은 복사 + activate=true -> 3종 트리거 복제, hook_mask 재활성, 디스크 저장 일치
+        // 5. 원본 "Default" 깊은 복사 + activate=true -> 3종 트리거 복제, hook_mask 재활성, 디스크 저장 일치
         let (clone_code, clone_body) = loopback_http_call(
             port,
             "POST",
             "/api/profile/clone",
             Some("clone_secret_tok"),
-            Some(r#"{"name":"복제테스트","source":"기본","activate":true}"#),
+            Some(r#"{"name":"ClonedTest","source":"Default","activate":true}"#),
         )
         .unwrap();
         assert_eq!(clone_code, 200);
         let parsed_clone = parse_json(&clone_body).unwrap();
         assert_eq!(
             parsed_clone.get("name").and_then(|v| v.as_str()),
-            Some("복제테스트")
+            Some("ClonedTest")
         );
         assert_eq!(
             parsed_clone.get("source").and_then(|v| v.as_str()),
-            Some("기본")
+            Some("Default")
         );
         assert_eq!(
             parsed_clone.get("active_profile").and_then(|v| v.as_str()),
-            Some("복제테스트")
+            Some("ClonedTest")
         );
         assert!(state.hook_mask.contains_vk(0x5D));
 
         {
             let cfg_guard = state.config.read().unwrap();
-            let orig = cfg_guard.profiles.iter().find(|p| p.name == "기본").unwrap();
-            let copy = cfg_guard.profiles.iter().find(|p| p.name == "복제테스트").unwrap();
+            let orig = cfg_guard.profiles.iter().find(|p| p.name == "Default").unwrap();
+            let copy = cfg_guard.profiles.iter().find(|p| p.name == "ClonedTest").unwrap();
             assert_eq!(copy.mappings, orig.mappings);
             assert_eq!(copy.double_press_mappings, orig.double_press_mappings);
             assert_eq!(copy.long_press_mappings, orig.long_press_mappings);
@@ -2130,7 +2154,7 @@ mod tests {
         assert!(disk_warn.is_none());
         assert_eq!(disk_cfg, *state.config.read().unwrap());
 
-        // 6. 복제본 수정 후 원본 "기본" 불변 확인
+        // 6. 복제본 수정 후 원본 "Default" 불변 확인
         let mut modified_cfg = state.config.read().unwrap().clone();
         modified_cfg
             .active_profile_mut()
@@ -2152,7 +2176,7 @@ mod tests {
         assert!(!state.active_triggers.read().unwrap().contains_key(&ButtonId::ConsumerOk));
 
         let final_cfg = state.config.read().unwrap();
-        let orig_after = final_cfg.profiles.iter().find(|p| p.name == "기본").unwrap();
+        let orig_after = final_cfg.profiles.iter().find(|p| p.name == "Default").unwrap();
         assert_eq!(
             orig_after.get_trigger_action(ButtonId::KeyMenu, TriggerKind::Single),
             &Action::Shortcut {
@@ -2481,7 +2505,7 @@ mod tests {
         assert_eq!(
             codes,
             vec![
-                "ko", "en", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru"
+                "en", "ko", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru"
             ]
         );
 
@@ -2500,7 +2524,28 @@ mod tests {
         let srv = start_http_server(Arc::clone(&state)).unwrap();
         let port = srv.port;
 
-        for code in ["ko", "en", "ja", "zh-CN", "ru"] {
+        // Fresh default launch must render English SSR with zero Hangul before <script>
+        let fresh_req = HttpRequest {
+            method: "GET".to_string(),
+            path: "/".to_string(),
+            query: "t=ssr_tok".to_string(),
+            headers: vec![("host".to_string(), format!("127.0.0.1:{}", port))],
+            body: Vec::new(),
+        };
+        let fresh_resp = route_request(&fresh_req, &state);
+        assert_eq!(fresh_resp.status_code, 200);
+        let fresh_html = String::from_utf8(fresh_resp.body).unwrap();
+        assert!(fresh_html.contains("<html lang=\"en\">"));
+        assert!(fresh_html.contains("<title>G10S Remapper — Remote Button Remapper</title>"));
+        assert!(fresh_html.contains("const INITIAL_LANG = \"en\";"));
+        assert!(fresh_html.contains("const INITIAL_ADVANCED = false;"));
+        let fresh_before_script = fresh_html.split("<script>").next().unwrap_or(&fresh_html);
+        assert!(
+            !fresh_before_script.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c)),
+            "fresh default SSR HTML before <script> leaked Korean Hangul"
+        );
+
+        for code in ["en", "ko", "ja", "zh-CN", "ru"] {
             {
                 let mut cfg = state.config.write().unwrap();
                 cfg.language = code.to_string();

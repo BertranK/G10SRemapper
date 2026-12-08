@@ -39,6 +39,7 @@ impl TriggerKind {
         }
     }
 
+    #[allow(dead_code)]
     pub fn monitor_tag_ko(self) -> &'static str {
         match self {
             TriggerKind::Single => "[1회]",
@@ -47,7 +48,6 @@ impl TriggerKind {
         }
     }
 
-    #[allow(dead_code)]
     pub fn monitor_tag_en(self) -> &'static str {
         match self {
             TriggerKind::Single => "[Single]",
@@ -557,7 +557,7 @@ pub fn spawn_trigger_timer_thread(state: Arc<AppState>) -> Result<TriggerTimerHa
                 }
             }
         })
-        .map_err(|e| format!("다중 트리거 타이머 스레드 생성 실패: {}", e))?;
+        .map_err(|e| format!("Failed to spawn multi-trigger timer thread: {}", e))?;
 
     Ok(TriggerTimerHandle {
         state,

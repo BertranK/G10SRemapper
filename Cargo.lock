@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "g10s_remapper"
-version = "0.8.0"
+version = "0.8.1"

@@ -12,6 +12,8 @@ use crate::trigger_engine::{ButtonTriggers, TimingConfig, TriggerKind};
 
 pub const CURRENT_CONFIG_VERSION: u32 = 1;
 pub const DEFAULT_LANGUAGE: &str = crate::i18n::DEFAULT_LANGUAGE;
+pub const DEFAULT_PROFILE_NAME: &str = "Default";
+pub const DEFAULT_DEVICE_LABEL: &str = "G10S Pro BT (2.4G Adapter)";
 pub const DEFAULT_DOUBLE_PRESS_MS: u32 = 280;
 pub const MIN_DOUBLE_PRESS_MS: u32 = 150;
 pub const MAX_DOUBLE_PRESS_MS: u32 = 600;
@@ -19,6 +21,7 @@ pub const DEFAULT_LONG_PRESS_MS: u32 = 450;
 pub const MIN_LONG_PRESS_MS: u32 = 250;
 pub const MAX_LONG_PRESS_MS: u32 = 1500;
 
+#[allow(dead_code)]
 pub fn normalize_language(raw: &str) -> Result<String, String> {
     crate::i18n::normalize_language(raw)
 }
@@ -42,7 +45,7 @@ pub fn localized_device_label(label: &str, is_english: bool) -> String {
 }
 
 pub fn localized_profile_name_for_lang<'a>(name: &'a str, lang: &str) -> &'a str {
-    if name == "기본" {
+    if name == DEFAULT_PROFILE_NAME || name == "기본" {
         crate::i18n::tr(lang, "defaultProfileName")
     } else {
         name
@@ -72,12 +75,12 @@ impl TargetDeviceEntry {
         let vp_str = v
             .get("vid_pid")
             .and_then(|x| x.as_str())
-            .ok_or_else(|| "target_devices 항목에 'vid_pid'가 없습니다".to_string())?;
+            .ok_or_else(|| "target_devices entry missing 'vid_pid'".to_string())?;
         let vid_pid = VidPid::parse_hex_pair(vp_str)?;
         let label = v
             .get("label")
             .and_then(|x| x.as_str())
-            .unwrap_or("사용자 지정 장치")
+            .unwrap_or("Custom Device")
             .trim()
             .to_string();
         let label = if label.is_empty() {
@@ -114,10 +117,10 @@ fn parse_action_map(v: &JsonValue, field: &str) -> Result<BTreeMap<String, Actio
         Some(val) => {
             let m_obj = val
                 .as_object()
-                .ok_or_else(|| format!("'{}' 필드는 JSON 객체여야 합니다", field))?;
+                .ok_or_else(|| format!("'{}' field must be a JSON object", field))?;
             for (k, av) in m_obj {
                 if ButtonId::from_key(k).is_none() {
-                    return Err(format!("알 수 없는 버튼 키: '{}'", k));
+                    return Err(format!("Unknown button key: '{}'", k));
                 }
                 let act = Action::from_json(av)?;
                 if !act.is_passthrough() {
@@ -133,7 +136,7 @@ fn validate_action_map(map: &mut BTreeMap<String, Action>) -> Result<(), String>
     let keys: Vec<String> = map.keys().cloned().collect();
     for k in keys {
         if ButtonId::from_key(&k).is_none() {
-            return Err(format!("알 수 없는 버튼 키: '{}'", k));
+            return Err(format!("Unknown button key: '{}'", k));
         }
     }
     map.retain(|_, act| !act.is_passthrough());
@@ -222,11 +225,11 @@ impl Profile {
         let name = v
             .get("name")
             .and_then(|x| x.as_str())
-            .ok_or_else(|| "프로필에 'name'이 없습니다".to_string())?
+            .ok_or_else(|| "Profile is missing 'name'".to_string())?
             .trim()
             .to_string();
         if name.is_empty() {
-            return Err("프로필 이름은 비어 있을 수 없습니다".to_string());
+            return Err("Profile name cannot be empty".to_string());
         }
         let mappings = parse_action_map(v, "mappings")?;
         let double_press_mappings = parse_action_map(v, "double_press_mappings")?;
@@ -259,14 +262,14 @@ impl Default for Config {
             version: CURRENT_CONFIG_VERSION,
             language: DEFAULT_LANGUAGE.to_string(),
             advanced_mode: false,
-            active_profile: "기본".to_string(),
+            active_profile: DEFAULT_PROFILE_NAME.to_string(),
             double_press_ms: DEFAULT_DOUBLE_PRESS_MS,
             long_press_ms: DEFAULT_LONG_PRESS_MS,
             target_devices: vec![TargetDeviceEntry {
                 vid_pid: VidPid::DEFAULT_G10S,
-                label: "G10S Pro BT (2.4G 어댑터)".to_string(),
+                label: DEFAULT_DEVICE_LABEL.to_string(),
             }],
-            profiles: vec![Profile::empty_default("기본")],
+            profiles: vec![Profile::empty_default(DEFAULT_PROFILE_NAME)],
         }
     }
 }
@@ -277,9 +280,9 @@ fn parse_timing_ms(v: &JsonValue, field: &str, default_val: u32) -> Result<u32, 
         Some(val) => {
             let n = val
                 .as_u64()
-                .ok_or_else(|| format!("'{}' 필드는 0 이상의 정수여야 합니다", field))?;
+                .ok_or_else(|| format!("'{}' field must be a non-negative integer", field))?;
             u32::try_from(n)
-                .map_err(|_| format!("'{}' 값이 허용 범위를 초과했습니다: {}", field, n))
+                .map_err(|_| format!("'{}' value exceeds allowed range: {}", field, n))
         }
     }
 }
@@ -294,23 +297,23 @@ impl Config {
         if self.version == 0 {
             self.version = CURRENT_CONFIG_VERSION;
         }
-        self.language = normalize_language(&self.language)?;
+        self.language = crate::i18n::normalize_language_or_default(&self.language);
         if !(MIN_DOUBLE_PRESS_MS..=MAX_DOUBLE_PRESS_MS).contains(&self.double_press_ms) {
             return Err(format!(
-                "double_press_ms({})는 {}~{}ms 범위여야 합니다",
+                "double_press_ms ({}) must be between {} and {} ms",
                 self.double_press_ms, MIN_DOUBLE_PRESS_MS, MAX_DOUBLE_PRESS_MS
             ));
         }
         if !(MIN_LONG_PRESS_MS..=MAX_LONG_PRESS_MS).contains(&self.long_press_ms) {
             return Err(format!(
-                "long_press_ms({})는 {}~{}ms 범위여야 합니다",
+                "long_press_ms ({}) must be between {} and {} ms",
                 self.long_press_ms, MIN_LONG_PRESS_MS, MAX_LONG_PRESS_MS
             ));
         }
         if self.target_devices.is_empty() {
             self.target_devices.push(TargetDeviceEntry {
                 vid_pid: VidPid::DEFAULT_G10S,
-                label: "G10S Pro BT (2.4G 어댑터)".to_string(),
+                label: DEFAULT_DEVICE_LABEL.to_string(),
             });
         } else {
             // 중복 VID/PID 제거
@@ -327,7 +330,8 @@ impl Config {
         }
 
         if self.profiles.is_empty() {
-            self.profiles.push(Profile::empty_default("기본"));
+            self.profiles
+                .push(Profile::empty_default(DEFAULT_PROFILE_NAME));
         }
 
         // 프로필 이름 중복 검사 및 매핑 유효성 검사
@@ -335,11 +339,11 @@ impl Config {
         for p in &mut self.profiles {
             let trimmed = p.name.trim().to_string();
             if trimmed.is_empty() {
-                return Err("프로필 이름은 비어 있을 수 없습니다".to_string());
+                return Err("Profile name cannot be empty".to_string());
             }
             p.name = trimmed;
             if !seen_names.insert(p.name.clone()) {
-                return Err(format!("중복된 프로필 이름: '{}'", p.name));
+                return Err(format!("Duplicate profile name: '{}'", p.name));
             }
             validate_action_map(&mut p.mappings)?;
             validate_action_map(&mut p.double_press_mappings)?;
@@ -423,7 +427,7 @@ impl Config {
             self.active_profile = name.to_string();
             Ok(())
         } else {
-            Err(format!("존재하지 않는 프로필: '{}'", name))
+            Err(format!("Profile does not exist: '{}'", name))
         }
     }
 
@@ -435,10 +439,10 @@ impl Config {
     ) -> Result<(), String> {
         let target = new_name.trim();
         if target.is_empty() {
-            return Err("프로필 이름을 입력하세요".to_string());
+            return Err("Please enter a profile name".to_string());
         }
         if self.profiles.iter().any(|p| p.name == target) {
-            return Err(format!("이미 존재하는 프로필 이름입니다: '{}'", target));
+            return Err(format!("Profile name already exists: '{}'", target));
         }
         let new_profile = match source_name {
             None => Profile::empty_default(target),
@@ -447,7 +451,7 @@ impl Config {
                     .profiles
                     .iter()
                     .find(|p| p.name == src_name)
-                    .ok_or_else(|| format!("존재하지 않는 원본 프로필: '{}'", src_name))?;
+                    .ok_or_else(|| format!("Source profile does not exist: '{}'", src_name))?;
                 Profile {
                     name: target.to_string(),
                     mappings: src.mappings.clone(),
@@ -467,10 +471,10 @@ impl Config {
     pub fn add_profile(&mut self, name: &str) -> Result<(), String> {
         let t = name.trim();
         if t.is_empty() {
-            return Err("프로필 이름을 입력하세요".to_string());
+            return Err("Please enter a profile name".to_string());
         }
         if self.profiles.iter().any(|p| p.name == t) {
-            return Err(format!("이미 존재하는 프로필 이름입니다: '{}'", t));
+            return Err(format!("Profile name already exists: '{}'", t));
         }
         self.profiles.push(Profile::empty_default(t));
         self.active_profile = t.to_string();
@@ -481,16 +485,16 @@ impl Config {
     pub fn rename_profile(&mut self, old_name: &str, new_name: &str) -> Result<(), String> {
         let t = new_name.trim();
         if t.is_empty() {
-            return Err("새 프로필 이름을 입력하세요".to_string());
+            return Err("Please enter a new profile name".to_string());
         }
         if old_name != t && self.profiles.iter().any(|p| p.name == t) {
-            return Err(format!("이미 존재하는 프로필 이름입니다: '{}'", t));
+            return Err(format!("Profile name already exists: '{}'", t));
         }
         let idx = self
             .profiles
             .iter()
             .position(|p| p.name == old_name)
-            .ok_or_else(|| format!("존재하지 않는 프로필: '{}'", old_name))?;
+            .ok_or_else(|| format!("Profile does not exist: '{}'", old_name))?;
         self.profiles[idx].name = t.to_string();
         if self.active_profile == old_name {
             self.active_profile = t.to_string();
@@ -506,13 +510,13 @@ impl Config {
     #[cfg(test)]
     pub fn delete_profile(&mut self, name: &str) -> Result<(), String> {
         if self.profiles.len() <= 1 {
-            return Err("최소 1개의 프로필은 유지해야 합니다".to_string());
+            return Err("At least one profile must remain".to_string());
         }
         let idx = self
             .profiles
             .iter()
             .position(|p| p.name == name)
-            .ok_or_else(|| format!("존재하지 않는 프로필: '{}'", name))?;
+            .ok_or_else(|| format!("Profile does not exist: '{}'", name))?;
         self.profiles.remove(idx);
         if self.active_profile == name {
             self.active_profile = self.profiles[0].name.clone();
@@ -561,27 +565,22 @@ impl Config {
             .map(|n| n as u32)
             .unwrap_or(0);
 
-        let language = match v.get("language") {
-            None | Some(JsonValue::Null) => DEFAULT_LANGUAGE.to_string(),
-            Some(val) => {
-                let s = val.as_str().ok_or_else(|| {
-                    "language 필드는 지원 언어 코드 문자열이어야 합니다".to_string()
-                })?;
-                normalize_language(s)?
-            }
+        let language = match v.get("language").and_then(|x| x.as_str()) {
+            Some(s) => crate::i18n::normalize_language_or_default(s),
+            None => DEFAULT_LANGUAGE.to_string(),
         };
 
         let advanced_mode = match v.get("advanced_mode") {
             None | Some(JsonValue::Null) => false,
             Some(val) => val.as_bool().ok_or_else(|| {
-                "'advanced_mode' 필드는 불리언(true/false)이어야 합니다".to_string()
+                "'advanced_mode' field must be a boolean (true/false)".to_string()
             })?,
         };
 
         let active_profile = v
             .get("active_profile")
             .and_then(|x| x.as_str())
-            .unwrap_or("기본")
+            .unwrap_or(DEFAULT_PROFILE_NAME)
             .trim()
             .to_string();
 
@@ -622,7 +621,7 @@ impl Config {
             return Ok((Config::default(), None));
         }
         let text = fs::read_to_string(path)
-            .map_err(|e| format!("설정 파일 읽기 실패 ({}): {}", path.display(), e))?;
+            .map_err(|e| format!("Failed to read config file ({}): {}", path.display(), e))?;
         match Config::from_json_str(&text) {
             Ok(cfg) => Ok((cfg, None)),
             Err(e) => {
@@ -632,7 +631,7 @@ impl Config {
                 Ok((
                     Config::default(),
                     Some(format!(
-                        "설정 파일 구문 오류로 기본값으로 복구했습니다 ({}): {}",
+                        "Restored default config due to syntax/schema error (backup saved to {}): {}",
                         backup.display(),
                         e
                     )),
@@ -645,15 +644,15 @@ impl Config {
         use std::io::Write;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
-                .map_err(|e| format!("설정 디렉터리 생성 실패: {}", e))?;
+                .map_err(|e| format!("Failed to create config directory: {}", e))?;
         }
         let tmp = path.with_extension("json.tmp");
         let body = self.to_json_pretty();
         {
             let mut f = fs::File::create(&tmp)
-                .map_err(|e| format!("임시 설정 파일 생성 실패: {}", e))?;
+                .map_err(|e| format!("Failed to create temp config file: {}", e))?;
             f.write_all(body.as_bytes())
-                .map_err(|e| format!("임시 설정 파일 쓰기 실패: {}", e))?;
+                .map_err(|e| format!("Failed to write temp config file: {}", e))?;
             let _ = f.sync_all();
         }
         if let Err(e) = crate::win32::atomic_replace_file(&tmp, path) {
@@ -671,8 +670,12 @@ mod tests {
     #[test]
     fn default_config_keeps_every_button_passthrough() {
         let cfg = Config::default();
-        assert_eq!(cfg.active_profile, "기본");
+        assert_eq!(cfg.language, "en");
+        assert!(cfg.is_english());
+        assert!(!cfg.advanced_mode);
+        assert_eq!(cfg.active_profile, "Default");
         assert_eq!(cfg.target_vid_pids(), vec![VidPid::DEFAULT_G10S]);
+        assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G Adapter)");
         assert!(cfg.active_mappings_map().is_empty());
         for meta in crate::buttons::ALL_BUTTONS {
             assert_eq!(cfg.active_profile_ref().get_action(meta.id), &Action::Passthrough);
@@ -756,16 +759,16 @@ mod tests {
     #[test]
     fn language_json_roundtrip_ko_and_en() {
         let mut cfg = Config::default();
-        assert_eq!(cfg.language, "ko");
-        assert!(!cfg.is_english());
+        assert_eq!(cfg.language, "en");
+        assert!(cfg.is_english());
         assert!(cfg.active_mappings_map().is_empty());
 
-        cfg.language = "en".to_string();
-        assert!(cfg.is_english());
-        let en_json = cfg.to_json_pretty();
-        let en_loaded = Config::from_json_str(&en_json).unwrap();
-        assert_eq!(en_loaded.language, "en");
-        assert!(en_loaded.active_mappings_map().is_empty());
+        cfg.language = "ko".to_string();
+        assert!(!cfg.is_english());
+        let ko_json = cfg.to_json_pretty();
+        let ko_loaded = Config::from_json_str(&ko_json).unwrap();
+        assert_eq!(ko_loaded.language, "ko");
+        assert!(ko_loaded.active_mappings_map().is_empty());
 
         // 매핑이 있는 상태에서 언어 전환 시 매핑이 그대로 보존되어야 함
         let mut mapped = Config::default();
@@ -779,40 +782,63 @@ mod tests {
                 },
             )
             .unwrap();
-        mapped.language = "en".to_string();
-        let mapped_en = Config::from_json_str(&mapped.to_json_pretty()).unwrap();
-        assert_eq!(mapped_en.language, "en");
-        assert_eq!(mapped_en.active_mappings_map().len(), 1);
+        mapped.language = "ko".to_string();
+        let mapped_ko = Config::from_json_str(&mapped.to_json_pretty()).unwrap();
+        assert_eq!(mapped_ko.language, "ko");
+        assert_eq!(mapped_ko.active_mappings_map().len(), 1);
         assert_eq!(
-            mapped_en.active_profile_ref().get_action(ButtonId::ConsumerMic),
+            mapped_ko.active_profile_ref().get_action(ButtonId::ConsumerMic),
             mapped.active_profile_ref().get_action(ButtonId::ConsumerMic)
         );
 
-        let mut back_to_ko = mapped_en;
-        back_to_ko.language = "ko".to_string();
-        let mapped_ko = Config::from_json_str(&back_to_ko.to_json_pretty()).unwrap();
-        assert_eq!(mapped_ko.language, "ko");
-        assert_eq!(mapped_ko.active_mappings_map(), mapped.active_mappings_map());
+        let mut back_to_en = mapped_ko;
+        back_to_en.language = "en".to_string();
+        let mapped_en = Config::from_json_str(&back_to_en.to_json_pretty()).unwrap();
+        assert_eq!(mapped_en.language, "en");
+        assert_eq!(mapped_en.active_mappings_map(), mapped.active_mappings_map());
     }
 
     #[test]
-    fn language_omitted_defaults_to_ko() {
-        let legacy_no_lang = r#"{
-            "version": 1,
-            "active_profile": "기본",
-            "profiles": [{ "name": "기본", "mappings": {} }]
-        }"#;
-        let cfg = Config::from_json_str(legacy_no_lang).unwrap();
-        assert_eq!(cfg.language, "ko");
+    fn language_omitted_empty_or_unknown_defaults_to_en() {
+        for raw_json in [
+            r#"{"version":1,"active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+            r#"{"version":1,"language":null,"active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+            r#"{"version":1,"language":"","active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+            r#"{"version":1,"language":"   ","active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+            r#"{"version":1,"language":"jp","active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+            r#"{"version":1,"language":"unknown_xx","active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+            r#"{"version":1,"language":123,"active_profile":"Default","profiles":[{"name":"Default","mappings":{"consumer_mic":{"type":"block"}}}]}"#,
+        ] {
+            let cfg = Config::from_json_str(raw_json).unwrap();
+            assert_eq!(cfg.language, "en", "expected 'en' default for {}", raw_json);
+            assert_eq!(cfg.active_mappings_map().len(), 1);
+        }
+    }
 
-        let legacy_null_lang = r#"{
+    #[test]
+    fn explicit_ko_and_legacy_korean_config_preserved_untouched() {
+        let legacy_ko = r#"{
             "version": 1,
-            "language": null,
+            "language": "ko",
             "active_profile": "기본",
-            "profiles": [{ "name": "기본", "mappings": {} }]
+            "target_devices": [
+                { "vid_pid": "1915:1025", "label": "G10S Pro BT (2.4G 어댑터)" }
+            ],
+            "profiles": [
+                {
+                    "name": "기본",
+                    "mappings": {
+                        "consumer_mic": { "type": "shortcut", "modifiers": ["ctrl", "shift"], "key": "M" }
+                    }
+                }
+            ]
         }"#;
-        let cfg2 = Config::from_json_str(legacy_null_lang).unwrap();
-        assert_eq!(cfg2.language, "ko");
+        let cfg = Config::from_json_str(legacy_ko).unwrap();
+        assert_eq!(cfg.language, "ko");
+        assert!(!cfg.is_english());
+        assert_eq!(cfg.active_profile, "기본");
+        assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G 어댑터)");
+        assert_eq!(cfg.active_mappings_map().len(), 1);
     }
 
     #[test]
@@ -820,8 +846,8 @@ mod tests {
         let upper_en = r#"{
             "version": 1,
             "language": " EN ",
-            "active_profile": "기본",
-            "profiles": [{ "name": "기본", "mappings": {} }]
+            "active_profile": "Default",
+            "profiles": [{ "name": "Default", "mappings": {} }]
         }"#;
         assert_eq!(Config::from_json_str(upper_en).unwrap().language, "en");
 
@@ -833,12 +859,8 @@ mod tests {
         }"#;
         assert_eq!(Config::from_json_str(upper_ko).unwrap().language, "ko");
 
-        for bad in [
-            r#"{"version":1,"language":"jp","active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
-            r#"{"version":1,"language":"","active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
-            r#"{"version":1,"language":123,"active_profile":"기본","profiles":[{"name":"기본","mappings":{}}]}"#,
-        ] {
-            assert!(Config::from_json_str(bad).is_err(), "expected err for {}", bad);
+        for bad in ["", "   ", "jp", "invalid"] {
+            assert!(normalize_language(bad).is_err(), "expected err for {}", bad);
         }
     }
 
@@ -856,15 +878,19 @@ mod tests {
         assert_eq!(localized_device_label("Custom Device", false), "사용자 지정 장치");
         assert_eq!(localized_device_label("My Remote", true), "My Remote");
 
+        assert_eq!(localized_profile_name("Default", true), "Default");
+        assert_eq!(localized_profile_name("Default", false), "기본");
         assert_eq!(localized_profile_name("기본", true), "Default");
         assert_eq!(localized_profile_name("기본", false), "기본");
         assert_eq!(localized_profile_name("Media", true), "Media");
 
         let mut cfg = Config::default();
-        cfg.language = "en".to_string();
-        assert_eq!(cfg.active_profile, "기본");
+        assert_eq!(cfg.active_profile, "Default");
+        assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G Adapter)");
+        cfg.language = "ko".to_string();
+        assert_eq!(cfg.active_profile, "Default");
         assert!(cfg.active_mappings_map().is_empty());
-        assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G 어댑터)");
+        assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G Adapter)");
     }
 
     #[test]
@@ -930,7 +956,7 @@ mod tests {
         assert_eq!(ok_tr.long, Some(Action::Block));
 
         // 프로필 복제 시 3개 트리거 맵 모두 보존
-        cfg.duplicate_profile("기본", "복제됨").unwrap();
+        cfg.duplicate_profile("Default", "Cloned").unwrap();
         assert_eq!(
             cfg.active_profile_ref()
                 .get_trigger_action(ButtonId::KeyMenu, TriggerKind::Double),
@@ -1080,7 +1106,7 @@ mod tests {
             .unwrap();
 
         cfg.clone_profile(None, "빈비활성", false).unwrap();
-        assert_eq!(cfg.active_profile, "기본");
+        assert_eq!(cfg.active_profile, "Default");
         let inactive = cfg.profiles.iter().find(|p| p.name == "빈비활성").unwrap();
         assert!(inactive.mappings.is_empty());
         assert!(inactive.double_press_mappings.is_empty());
@@ -1105,11 +1131,11 @@ mod tests {
         for (src, new_name, activate) in [
             (None, "", true),
             (None, "   ", false),
-            (Some("기본"), "", true),
-            (None, "기본", true),
-            (Some("기본"), " 기본 ", false),
-            (Some("없는프로필"), "새이름", true),
-            (Some(""), "새이름", true),
+            (Some("Default"), "", true),
+            (None, "Default", true),
+            (Some("Default"), " Default ", false),
+            (Some("MissingProfile"), "NewName", true),
+            (Some(""), "NewName", true),
         ] {
             assert!(
                 cfg.clone_profile(src, new_name, activate).is_err(),
@@ -1144,7 +1170,7 @@ mod tests {
             let cfg = Config::from_json_str(&payload).unwrap();
             assert_eq!(cfg.language, expected);
             assert_eq!(cfg.active_profile, "기본");
-            assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G 어댑터)");
+            assert_eq!(cfg.target_devices[0].label, "G10S Pro BT (2.4G Adapter)");
             assert_eq!(cfg.active_mappings_map().len(), 1);
 
             let roundtrip = Config::from_json_str(&cfg.to_json_pretty()).unwrap();

@@ -90,7 +90,7 @@ fn sync_hooks(state: &AppState, hmod: HMODULE) -> Result<(), String> {
             let h = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(kbd_ll_proc), hmod, 0) };
             if h.is_null() {
                 return Err(format!(
-                    "WH_KEYBOARD_LL 설치 실패 (오류 {})",
+                    "WH_KEYBOARD_LL install failed (error {})",
                     unsafe { win32::GetLastError() }
                 ));
             }
@@ -107,7 +107,7 @@ fn sync_hooks(state: &AppState, hmod: HMODULE) -> Result<(), String> {
             let h = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_ll_proc), hmod, 0) };
             if h.is_null() {
                 return Err(format!(
-                    "WH_MOUSE_LL 설치 실패 (오류 {})",
+                    "WH_MOUSE_LL install failed (error {})",
                     unsafe { win32::GetLastError() }
                 ));
             }
@@ -170,7 +170,7 @@ pub fn spawn_hook_thread(state: Arc<AppState>) -> Result<HookThreadHandle, Strin
                                 channel: "Hook",
                                 raw_code: err_msg,
                                 is_target: false,
-                                applied_action: "훅 설치 실패",
+                                applied_action: "Hook Install Failed",
                             });
                         }
                         continue;
@@ -195,11 +195,11 @@ pub fn spawn_hook_thread(state: Arc<AppState>) -> Result<HookThreadHandle, Strin
             TL_SUPPRESSION.with(|s| s.borrow_mut().clear());
             state.hook_thread_id.store(0, Ordering::Release);
         })
-        .map_err(|e| format!("훅 스레드 생성 실패: {}", e))?;
+        .map_err(|e| format!("Failed to spawn hook thread: {}", e))?;
 
     let tid = ready_rx
         .recv()
-        .map_err(|_| "훅 스레드 초기화 응답 대기 실패".to_string())??;
+        .map_err(|_| "Timed out waiting for hook thread initialization".to_string())??;
     Ok(HookThreadHandle {
         thread_id: tid,
         join: Some(join),
@@ -278,7 +278,7 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
         }
         TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
         let input = TriggerInput {
-            channel: btn.meta().channel.label_ko(),
+            channel: btn.meta().channel.label_en(),
             raw_code: RawCodeLabel::Vk(vk),
             native_replay: NativeReplay::Key(vk),
         };
@@ -305,10 +305,10 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
             MatchOutcome::TimeoutFailOpen => {
                 let _ = state.worker_tx.send(WorkerMsg::LogOnly {
                     button: Some(btn),
-                    channel: btn.meta().channel.label_ko(),
+                    channel: btn.meta().channel.label_en(),
                     raw_code: RawCodeLabel::Vk(vk),
                     is_target: false,
-                    applied_action: "상관 타임아웃 (원본 통과)",
+                    applied_action: "Correlation Timeout (Passthrough)",
                 });
             }
             MatchOutcome::NonTarget => {}
@@ -328,7 +328,7 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
         MatchOutcome::Target => {
             TL_SUPPRESSION.with(|s| s.borrow_mut().record_key_down_suppressed(vk));
             let input = TriggerInput {
-                channel: btn.meta().channel.label_ko(),
+                channel: btn.meta().channel.label_en(),
                 raw_code: RawCodeLabel::Vk(vk),
                 native_replay: NativeReplay::Key(vk),
             };
@@ -344,10 +344,10 @@ unsafe extern "system" fn kbd_ll_proc(code: i32, w_param: WPARAM, l_param: LPARA
         MatchOutcome::TimeoutFailOpen => {
             let _ = state.worker_tx.send(WorkerMsg::LogOnly {
                 button: Some(btn),
-                channel: btn.meta().channel.label_ko(),
+                channel: btn.meta().channel.label_en(),
                 raw_code: RawCodeLabel::Vk(vk),
                 is_target: false,
-                applied_action: "상관 타임아웃 (원본 통과)",
+                applied_action: "Correlation Timeout (Passthrough)",
             });
             CallNextHookEx(kbd_hook, code, w_param, l_param)
         }
@@ -430,7 +430,7 @@ unsafe extern "system" fn mouse_ll_proc(code: i32, w_param: WPARAM, l_param: LPA
             channel: "Mouse",
             raw_code,
             is_target: true,
-            applied_action: "버튼 감지됨",
+            applied_action: "Button Detected",
         });
         return 1;
     }

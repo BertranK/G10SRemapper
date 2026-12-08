@@ -20,7 +20,7 @@ impl VidPid {
             .split_once(':')
             .or_else(|| trimmed.split_once('&'))
             .or_else(|| trimmed.split_once('/'))
-            .ok_or_else(|| format!("VID:PID 형식 오류 (예: 1915:1025): '{}'", s))?;
+            .ok_or_else(|| format!("Invalid VID:PID format (e.g. 1915:1025): '{}'", s))?;
 
         let v_clean = v_str
             .trim()
@@ -40,9 +40,9 @@ impl VidPid {
             .trim_start_matches("pid&");
 
         let vid = parse_lower16_hex(v_clean)
-            .ok_or_else(|| format!("유효하지 않은 VID 16진수: '{}'", v_str))?;
+            .ok_or_else(|| format!("Invalid VID hex: '{}'", v_str))?;
         let pid = parse_lower16_hex(p_clean)
-            .ok_or_else(|| format!("유효하지 않은 PID 16진수: '{}'", p_str))?;
+            .ok_or_else(|| format!("Invalid PID hex: '{}'", p_str))?;
 
         Ok(VidPid { vid, pid })
     }

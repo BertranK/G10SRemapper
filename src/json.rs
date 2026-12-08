@@ -92,7 +92,7 @@ pub fn parse_json(input: &str) -> Result<JsonValue, String> {
     parser.skip_ws();
     if parser.pos != parser.bytes.len() {
         return Err(format!(
-            "JSON 파싱 오류: {} 바이트 위치에 예기치 않은 문자가 있습니다",
+            "JSON parse error: unexpected trailing data at byte offset {}",
             parser.pos
         ));
     }
@@ -240,11 +240,11 @@ impl<'a> Parser<'a> {
 
     fn parse_value(&mut self, depth: usize) -> Result<JsonValue, String> {
         if depth > MAX_JSON_DEPTH {
-            return Err("JSON 중첩 깊이 제한 초과".to_string());
+            return Err("JSON nesting depth limit exceeded".to_string());
         }
         self.skip_ws();
         let Some(b) = self.peek() else {
-            return Err(format!("예기치 않은 입력 끝 (위치 {})", self.pos));
+            return Err(format!("Unexpected end of input (offset {})", self.pos));
         };
         match b {
             b'n' => self.parse_null(),
@@ -254,7 +254,7 @@ impl<'a> Parser<'a> {
             b'{' => self.parse_object(depth + 1),
             b'-' | b'0'..=b'9' => self.parse_number(),
             _ => Err(format!(
-                "예기치 않은 문자 '{}' (위치 {})",
+                "Unexpected character '{}' (offset {})",
                 b as char, self.pos
             )),
         }
@@ -265,7 +265,7 @@ impl<'a> Parser<'a> {
             self.pos += 4;
             Ok(JsonValue::Null)
         } else {
-            Err(format!("잘못된 리터럴 (위치 {})", self.pos))
+            Err(format!("Invalid literal (offset {})", self.pos))
         }
     }
 
@@ -277,24 +277,24 @@ impl<'a> Parser<'a> {
             self.pos += 5;
             Ok(JsonValue::Bool(false))
         } else {
-            Err(format!("잘못된 불리언 (위치 {})", self.pos))
+            Err(format!("Invalid boolean (offset {})", self.pos))
         }
     }
 
     fn parse_string(&mut self) -> Result<String, String> {
         if self.next() != Some(b'"') {
-            return Err(format!("문자열 시작 따옴표 누락 (위치 {})", self.pos));
+            return Err(format!("Expected opening quote for string (offset {})", self.pos));
         }
         let mut raw = Vec::new();
         while let Some(b) = self.next() {
             match b {
                 b'"' => {
                     return String::from_utf8(raw)
-                        .map_err(|_| "유효하지 않은 UTF-8 문자열".to_string());
+                        .map_err(|_| "Invalid UTF-8 string".to_string());
                 }
                 b'\\' => {
                     let Some(esc) = self.next() else {
-                        return Err("이스케이프 시퀀스 미완성".to_string());
+                        return Err("Incomplete escape sequence".to_string());
                     };
                     match esc {
                         b'"' => raw.push(b'"'),
@@ -309,50 +309,50 @@ impl<'a> Parser<'a> {
                             let cp = self.parse_hex4()?;
                             let ch = if (0xD800..=0xDBFF).contains(&cp) {
                                 if !self.bytes[self.pos..].starts_with(b"\\u") {
-                                    return Err("유니코드 상위 서로게이트 단독 사용".to_string());
+                                    return Err("Lone Unicode high surrogate".to_string());
                                 }
                                 self.pos += 2;
                                 let low = self.parse_hex4()?;
                                 if !(0xDC00..=0xDFFF).contains(&low) {
-                                    return Err("잘못된 유니코드 하위 서로게이트".to_string());
+                                    return Err("Invalid Unicode low surrogate".to_string());
                                 }
                                 let combined = 0x10000
                                     + (((cp as u32 - 0xD800) << 10) | (low as u32 - 0xDC00));
                                 char::from_u32(combined)
-                                    .ok_or_else(|| "잘못된 유니코드 코드포인트".to_string())?
+                                    .ok_or_else(|| "Invalid Unicode code point".to_string())?
                             } else {
                                 char::from_u32(cp as u32)
-                                    .ok_or_else(|| "잘못된 유니코드 코드포인트".to_string())?
+                                    .ok_or_else(|| "Invalid Unicode code point".to_string())?
                             };
                             let mut buf = [0u8; 4];
                             raw.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
                         }
                         other => {
-                            return Err(format!("지원하지 않는 이스케이프 '\\{}'", other as char))
+                            return Err(format!("Unsupported escape '\\{}'", other as char))
                         }
                     }
                 }
                 b if b < 0x20 => {
                     return Err(format!(
-                        "문자열 내 제어 문자 (0x{:02X}) 허용되지 않음",
+                        "Unescaped control character (0x{:02X}) not allowed in string",
                         b
                     ));
                 }
                 b => raw.push(b),
             }
         }
-        Err("닫히지 않은 JSON 문자열".to_string())
+        Err("Unterminated JSON string".to_string())
     }
 
     fn parse_hex4(&mut self) -> Result<u16, String> {
         if self.pos + 4 > self.bytes.len() {
-            return Err("16진수 \\u 이스케이프 길이 부족".to_string());
+            return Err("Incomplete \\u hex escape".to_string());
         }
         let s = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])
-            .map_err(|_| "유효하지 않은 \\u 이스케이프".to_string())?;
+            .map_err(|_| "Invalid \\u escape".to_string())?;
         self.pos += 4;
         u16::from_str_radix(s, 16)
-            .map_err(|_| format!("잘못된 \\u 16진수 '{}'", s))
+            .map_err(|_| format!("Invalid \\u hex '{}'", s))
     }
 
     fn parse_number(&mut self) -> Result<JsonValue, String> {
@@ -364,7 +364,7 @@ impl<'a> Parser<'a> {
             Some(b'0') => {
                 self.pos += 1;
                 if matches!(self.peek(), Some(b'0'..=b'9')) {
-                    return Err(format!("선행 0은 허용되지 않습니다 (위치 {})", start));
+                    return Err(format!("Leading zero not allowed (offset {})", start));
                 }
             }
             Some(b'1'..=b'9') => {
@@ -372,12 +372,12 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                 }
             }
-            _ => return Err(format!("잘못된 숫자 (위치 {})", start)),
+            _ => return Err(format!("Invalid number (offset {})", start)),
         }
         if self.peek() == Some(b'.') {
             self.pos += 1;
             if !matches!(self.peek(), Some(b'0'..=b'9')) {
-                return Err(format!("소수점 뒤 숫자 누락 (위치 {})", self.pos));
+                return Err(format!("Missing digits after decimal point (offset {})", self.pos));
             }
             while matches!(self.peek(), Some(b'0'..=b'9')) {
                 self.pos += 1;
@@ -389,19 +389,19 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
             }
             if !matches!(self.peek(), Some(b'0'..=b'9')) {
-                return Err(format!("지수부 숫자 누락 (위치 {})", self.pos));
+                return Err(format!("Missing digits in exponent (offset {})", self.pos));
             }
             while matches!(self.peek(), Some(b'0'..=b'9')) {
                 self.pos += 1;
             }
         }
         let s = std::str::from_utf8(&self.bytes[start..self.pos])
-            .map_err(|_| "잘못된 숫자 인코딩".to_string())?;
+            .map_err(|_| "Invalid number encoding".to_string())?;
         let n = s
             .parse::<f64>()
-            .map_err(|_| format!("숫자 변환 실패: {}", s))?;
+            .map_err(|_| format!("Failed to parse number: {}", s))?;
         if !n.is_finite() {
-            return Err("유한하지 않은 숫자".to_string());
+            return Err("Non-finite number".to_string());
         }
         Ok(JsonValue::Number(n))
     }
@@ -420,7 +420,7 @@ impl<'a> Parser<'a> {
             match self.next() {
                 Some(b',') => continue,
                 Some(b']') => return Ok(JsonValue::Array(items)),
-                _ => return Err(format!("배열에서 ',' 또는 ']' 예상 (위치 {})", self.pos)),
+                _ => return Err(format!("Expected ',' or ']' in array (offset {})", self.pos)),
             }
         }
     }
@@ -436,12 +436,12 @@ impl<'a> Parser<'a> {
         loop {
             self.skip_ws();
             if self.peek() != Some(b'"') {
-                return Err(format!("객체 키 문자열 예상 (위치 {})", self.pos));
+                return Err(format!("Expected object key string (offset {})", self.pos));
             }
             let key = self.parse_string()?;
             self.skip_ws();
             if self.next() != Some(b':') {
-                return Err(format!("객체 ':' 누락 (위치 {})", self.pos));
+                return Err(format!("Missing ':' in object (offset {})", self.pos));
             }
             let val = self.parse_value(depth)?;
             pairs.push((key, val));
@@ -449,7 +449,7 @@ impl<'a> Parser<'a> {
             match self.next() {
                 Some(b',') => continue,
                 Some(b'}') => return Ok(JsonValue::Object(pairs)),
-                _ => return Err(format!("객체에서 ',' 또는 '}}' 예상 (위치 {})", self.pos)),
+                _ => return Err(format!("Expected ',' or '}}' in object (offset {})", self.pos)),
             }
         }
     }

@@ -63,14 +63,14 @@ fn main() -> ExitCode {
 }
 
 fn print_help() {
-    println!("G10SRemapper — G10S Pro BT 2.4G 무드라이버 버튼 리매퍼");
-    println!("사용법:");
-    println!("  G10SRemapper.exe                      트레이 앱 실행 + 설정 GUI 창 열기");
-    println!("  G10SRemapper.exe --minimized          설정 창 없이 트레이 아이콘만 시작");
-    println!("  G10SRemapper.exe --list-devices       연결된 Raw Input 및 G10S 장치/MI_02 상태 출력");
-    println!("  G10SRemapper.exe --self-test          설정/내장 서버/토큰 인증/핫리로드 자가 진단");
-    println!("  G10SRemapper.exe --install-mi02-winusb  MI_02 키보드만 내장 WinUSB로 단독 격리 (관리자 권한)");
-    println!("  G10SRemapper.exe --restore-mi02-hid     MI_02 키보드를 기본 내장 HidUsb로 복원 (관리자 권한)");
+    println!("G10SRemapper — Driverless button remapper for G10S Pro BT 2.4G/BLE remotes");
+    println!("Usage:");
+    println!("  G10SRemapper.exe                      Start tray app + open settings GUI");
+    println!("  G10SRemapper.exe --minimized          Start tray icon only without opening GUI");
+    println!("  G10SRemapper.exe --list-devices       Print Raw Input & G10S / MI_02 device status");
+    println!("  G10SRemapper.exe --self-test          Run config, HTTP server, auth & i18n self-test");
+    println!("  G10SRemapper.exe --install-mi02-winusb  (Admin) Isolate MI_02 keyboard onto inbox WinUSB");
+    println!("  G10SRemapper.exe --restore-mi02-hid     (Admin) Restore MI_02 keyboard to default HidUsb");
 }
 
 fn parse_mi02_result_file_arg(args: &[String]) -> Option<std::path::PathBuf> {
@@ -106,7 +106,7 @@ fn run_mi02_driver_cli(args: &[String], install_winusb: bool) -> ExitCode {
             if let Some(path) = result_file {
                 let _ = std::fs::write(path, &err);
             }
-            eprintln!("[오류] {}", err);
+            eprintln!("[ERROR] {}", err);
             ExitCode::FAILURE
         }
     }
@@ -117,24 +117,24 @@ fn run_list_devices() -> ExitCode {
     let (cfg, warn) = match Config::load_or_default(&cfg_path) {
         Ok(res) => res,
         Err(e) => {
-            eprintln!("[경고] 설정 로드 실패(기본 대상 사용): {}", e);
+            eprintln!("[WARN] Failed to load config (using defaults): {}", e);
             (Config::default(), None)
         }
     };
     if let Some(w) = warn {
-        eprintln!("[경고] {}", w);
+        eprintln!("[WARN] {}", w);
     }
 
     let targets = cfg.target_vid_pids();
     let target_list_str: Vec<String> = targets.iter().map(|v| v.format_usb()).collect();
-    println!("=== G10SRemapper 장치 열거 진단 ===");
-    println!("설정 대상 VID/PID: {}", target_list_str.join(", "));
+    println!("=== G10SRemapper Device Enumeration Diagnostics ===");
+    println!("Target VID/PIDs: {}", target_list_str.join(", "));
 
     let devices = enumerate_raw_input_devices(&targets);
     let target_devs: Vec<_> = devices.iter().filter(|d| d.is_target).collect();
 
     println!(
-        "전체 Raw Input 장치: {}개 | 대상 일치 장치: {}개",
+        "Total Raw Input devices: {} | Matched targets: {}",
         devices.len(),
         target_devs.len()
     );
@@ -166,9 +166,9 @@ fn run_list_devices() -> ExitCode {
     let mi02_nodes = winusb_mi02::find_target_mi02_usb_nodes(&targets);
     let mi02_winusb_paths = winusb_mi02::find_mi02_winusb_device_paths(&targets);
     println!();
-    println!("=== MI_02 키보드 인터페이스 격리 상태 (읽기 전용) ===");
+    println!("=== MI_02 Keyboard Interface Isolation Status (Read-Only) ===");
     if mi02_nodes.is_empty() {
-        println!("감지된 USB MI_02 노드 없음");
+        println!("No target USB MI_02 nodes detected");
     } else {
         for n in &mi02_nodes {
             println!(
@@ -179,30 +179,37 @@ fn run_list_devices() -> ExitCode {
                 n.interface_guids.len()
             );
         }
-        println!("WinUSB 직결 접근 가능 경로: {}개", mi02_winusb_paths.len());
+        println!("Direct WinUSB accessible paths: {}", mi02_winusb_paths.len());
     }
 
     ExitCode::SUCCESS
 }
 
 fn run_self_test() -> ExitCode {
-    println!("=== G10SRemapper 자가 진단 (--self-test) ===");
+    println!("=== G10SRemapper Self-Test (--self-test) ===");
 
-    // 1. 기본 설정 검증 (100% 원본 유지 확인)
+    // 1. Default config check (100% passthrough, language 'en', advanced_mode false)
     let default_cfg = Config::default();
     if !default_cfg.active_mappings_map().is_empty()
         || !default_cfg.active_triggers_map().is_empty()
         || default_cfg.double_press_ms != 280
         || default_cfg.long_press_ms != 450
-        || default_cfg.language != "ko"
+        || default_cfg.language != "en"
+        || default_cfg.active_profile != "Default"
         || default_cfg.advanced_mode
     {
-        eprintln!("[실패] 초기 기본 설정 검증 오류(매핑 0개, 기본 타이밍 280/450ms, 기본 언어 'ko', 고급 옵션 false 필요).");
+        eprintln!("[FAIL] Initial default config check failed (expected 0 mappings, timing 280/450ms, language 'en', profile 'Default', advanced_mode false).");
         return ExitCode::FAILURE;
     }
-    println!("[1/5] 기본 설정 로드 검증 통과 (활성 프로필: '{}', 언어: '{}', 타이밍: {}/{}ms, 초기 매핑 0개)", default_cfg.active_profile, default_cfg.language, default_cfg.double_press_ms, default_cfg.long_press_ms);
+    println!(
+        "[1/5] Default config check passed (active_profile: '{}', language: '{}', timing: {}/{}ms, 0 mappings)",
+        default_cfg.active_profile,
+        default_cfg.language,
+        default_cfg.double_press_ms,
+        default_cfg.long_press_ms
+    );
 
-    // 2. 임시 상태 + Action Worker + HTTP 서버 기동 (디스크 설정 파일 미오염)
+    // 2. Temp state + Action Worker + HTTP server startup (without touching disk config)
     let token = win32::random_hex_token(32);
     let (tx, rx) = mpsc::channel();
     let state = Arc::new(AppState::new(default_cfg, None, token.clone(), tx));
@@ -211,26 +218,26 @@ fn run_self_test() -> ExitCode {
     let srv = match start_http_server(Arc::clone(&state)) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("[실패] 내장 HTTP 서버 기동 오류: {}", e);
+            eprintln!("[FAIL] Built-in HTTP server start failed: {}", e);
             let _ = state.worker_tx.send(WorkerMsg::Shutdown);
             let _ = worker_handle.join();
             return ExitCode::FAILURE;
         }
     };
     let port = srv.port;
-    println!("[2/5] 내장 HTTP 서버 기동 통과 (127.0.0.1:{})", port);
+    println!("[2/5] Built-in HTTP server started (127.0.0.1:{})", port);
 
-    // 3. 미인증 401 거부 + 토큰 인증 200 검증
+    // 3. Unauthenticated 401 rejection + authenticated 200 verification
     let unauth_code = match loopback_http_call(port, "GET", "/api/status", None, None) {
         Ok((c, _)) => c,
         Err(e) => {
-            eprintln!("[실패] 미인증 HTTP 호출 실패: {}", e);
+            eprintln!("[FAIL] Unauthenticated HTTP call failed: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
     };
     if unauth_code != 401 {
-        eprintln!("[실패] 미인증 요청 상태 코드가 401이 아님: {}", unauth_code);
+        eprintln!("[FAIL] Unauthenticated request did not return 401: {}", unauth_code);
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -239,20 +246,20 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "GET", "/api/status", Some(&token), None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 토큰 인증 /api/status 호출 실패: {}", e);
+                eprintln!("[FAIL] Authenticated /api/status call failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
     if status_code != 200 {
-        eprintln!("[실패] /api/status 응답 오류: {}", status_code);
+        eprintln!("[FAIL] /api/status returned non-200 status: {}", status_code);
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
     let parsed = match parse_json(&status_body) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("[실패] /api/status JSON 파싱 실패: {}", e);
+            eprintln!("[FAIL] Failed to parse /api/status JSON: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
@@ -261,10 +268,15 @@ fn run_self_test() -> ExitCode {
         .get("language")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let has_langs = parsed
-        .get("supported_languages")
-        .and_then(|v| v.as_array())
-        .map(|a| a.len() == i18n::SUPPORTED_LANGUAGES.len())
+    let langs_arr = parsed.get("supported_languages").and_then(|v| v.as_array());
+    let has_langs = langs_arr
+        .map(|a| {
+            a.len() == i18n::SUPPORTED_LANGUAGES.len()
+                && a.first()
+                    .and_then(|item| item.get("code"))
+                    .and_then(|c| c.as_str())
+                    == Some("en")
+        })
         .unwrap_or(false);
     let has_mi02_fields = parsed.get("mi02_winusb_active").and_then(|v| v.as_bool()).is_some()
         && parsed
@@ -272,15 +284,15 @@ fn run_self_test() -> ExitCode {
             .and_then(|v| v.as_str())
             .is_some();
     let has_adv_false = parsed.get("advanced_mode").and_then(|v| v.as_bool()) == Some(false);
-    if status_lang != "ko" || !has_langs || !has_mi02_fields || !has_adv_false {
-        eprintln!("[실패] /api/status 초기 language('ko'), advanced_mode(false), supported_languages 또는 mi02 격리 필드 검증 오류");
+    if status_lang != "en" || !has_langs || !has_mi02_fields || !has_adv_false {
+        eprintln!("[FAIL] /api/status validation failed for default language ('en'), advanced_mode (false), supported_languages, or mi02 fields");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
     let (loc_unauth, _) = match loopback_http_call(port, "GET", "/api/locale?lang=en", None, None) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("[실패] 미인증 /api/locale 호출 실패: {}", e);
+            eprintln!("[FAIL] Unauthenticated /api/locale call failed: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
@@ -289,7 +301,7 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "GET", "/api/locale?lang=jp", Some(&token), None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 잘못된 /api/locale 호출 실패: {}", e);
+                eprintln!("[FAIL] Invalid /api/locale call failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
@@ -298,14 +310,14 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "GET", "/api/locale?lang=ja", Some(&token), None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] /api/locale?lang=ja 호출 실패: {}", e);
+                eprintln!("[FAIL] /api/locale?lang=ja call failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
     if loc_unauth != 401 || loc_bad != 400 || loc_ok != 200 || !loc_body.contains("\"ja\"") {
         eprintln!(
-            "[실패] /api/locale 검증 오류 (unauth={}, bad={}, ok={})",
+            "[FAIL] /api/locale validation failed (unauth={}, bad={}, ok={})",
             loc_unauth, loc_bad, loc_ok
         );
         cleanup_self_test(&state, srv, worker_handle);
@@ -315,7 +327,7 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "POST", "/api/mi02/install_winusb", None, Some("{}")) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 미인증 /api/mi02/install_winusb 호출 실패: {}", e);
+                eprintln!("[FAIL] Unauthenticated /api/mi02/install_winusb call failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
@@ -324,14 +336,14 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "POST", "/api/mi02/restore_hid", None, Some("{}")) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 미인증 /api/mi02/restore_hid 호출 실패: {}", e);
+                eprintln!("[FAIL] Unauthenticated /api/mi02/restore_hid call failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
     if mi02_unauth1 != 401 || mi02_unauth2 != 401 {
         eprintln!(
-            "[실패] /api/mi02/* 미인증 차단 오류 ({}, {})",
+            "[FAIL] /api/mi02/* unauthenticated blocking failed ({}, {})",
             mi02_unauth1, mi02_unauth2
         );
         cleanup_self_test(&state, srv, worker_handle);
@@ -346,21 +358,23 @@ fn run_self_test() -> ExitCode {
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     println!(
-        "[3/5] 토큰 인증 & /api/status 검증 통과 (401 차단 확인, 감지된 대상 장치 {} / 전체 {})",
+        "[3/5] Session auth & /api/status passed (401 guard OK, target devices {} / total {})",
         target_cnt, total_cnt
     );
 
-    // 4. HTML 루트 및 /api/devices, /api/events 검증
+    // 4. HTML SSR root + /api/devices + icon assets verification
     let (html_code, html_body) =
         match loopback_http_call(port, "GET", &format!("/?t={}", token), None, None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] GET / 호출 실패: {}", e);
+                eprintln!("[FAIL] GET / failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
     if html_code != 200
+        || !html_body.contains("<html lang=\"en\">")
+        || !html_body.contains("const INITIAL_LANG = \"en\";")
         || !html_body.contains("G10S Remapper — ")
         || html_body.contains("__G10S_TOKEN__")
         || html_body.contains("__G10S_INITIAL_LOCALE__")
@@ -372,7 +386,7 @@ fn run_self_test() -> ExitCode {
         || html_body.contains("__G10S_HTML_LANG__")
         || html_body.contains("__G10S_DOC_TITLE__")
     {
-        eprintln!("[실패] 내장 다중언어 UI HTML 토큰 치환 검증 실패");
+        eprintln!("[FAIL] Embedded SSR HTML token substitution validation failed");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -380,7 +394,7 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "GET", "/assets/g10s-pro-bt.png", None, None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 미인증 이미지 에셋 호출 실패: {}", e);
+                eprintln!("[FAIL] Unauthenticated image asset call failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
@@ -394,14 +408,14 @@ fn run_self_test() -> ExitCode {
     ) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("[실패] 인증 이미지 에셋 호출 실패: {}", e);
+            eprintln!("[FAIL] Authenticated image asset call failed: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
     };
     if img_unauth != 401 || img_ok != 200 {
         eprintln!(
-            "[실패] /assets/g10s-pro-bt.png 인증 검증 오류 (unauth={}, auth={})",
+            "[FAIL] /assets/g10s-pro-bt.png auth validation failed (unauth={}, auth={})",
             img_unauth, img_ok
         );
         cleanup_self_test(&state, srv, worker_handle);
@@ -415,7 +429,7 @@ fn run_self_test() -> ExitCode {
         let (unauth_c, _) = match loopback_http_call(port, "GET", asset_path, None, None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 미인증 {} 호출 실패: {}", asset_path, e);
+                eprintln!("[FAIL] Unauthenticated {} call failed: {}", asset_path, e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
@@ -429,14 +443,14 @@ fn run_self_test() -> ExitCode {
         ) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] 인증 {} 호출 실패: {}", asset_path, e);
+                eprintln!("[FAIL] Authenticated {} call failed: {}", asset_path, e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
         if unauth_c != 401 || auth_c != 200 || auth_b.len() < 16 {
             eprintln!(
-                "[실패] {} 인증/바이트 검증 오류 (unauth={}, auth={}, len={})",
+                "[FAIL] {} auth/byte validation failed (unauth={}, auth={}, len={})",
                 asset_path,
                 unauth_c,
                 auth_c,
@@ -450,7 +464,7 @@ fn run_self_test() -> ExitCode {
         let (icon_cnt, icon_valid) = win32::count_embedded_exe_icons(&exe_path);
         if icon_cnt == 0 || !icon_valid {
             eprintln!(
-                "[실패] {} 내장 EXE 아이콘 리소스(RT_GROUP_ICON) 추출 실패 (cnt={}, valid={})",
+                "[FAIL] Failed to extract embedded EXE icon resource (RT_GROUP_ICON) from {} (cnt={}, valid={})",
                 exe_path.display(),
                 icon_cnt,
                 icon_valid
@@ -462,19 +476,19 @@ fn run_self_test() -> ExitCode {
     let (dev_code, _) = match loopback_http_call(port, "GET", "/api/devices", Some(&token), None) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("[실패] /api/devices 호출 실패: {}", e);
+            eprintln!("[FAIL] /api/devices call failed: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
     };
     if dev_code != 200 {
-        eprintln!("[실패] /api/devices 응답 오류: {}", dev_code);
+        eprintln!("[FAIL] /api/devices returned non-200 status: {}", dev_code);
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
-    println!("[4/5] 내장 UI HTML 및 /api/devices 검증 통과");
+    println!("[4/5] Embedded UI HTML, icon assets & /api/devices passed");
 
-    // 5. 매핑 추가 -> hook_mask 즉시 활성 -> 더블프레스 전용 매핑(single=Passthrough) 활성 -> 언어 전환("en") 매핑 보존 -> 원본 유지 복구 -> hook_mask 즉시 해제 검증
+    // 5. Add mappings -> activate hook_mask -> switch language ('ko') preserving mappings -> revert passthrough -> clear hook_mask
     let mut mapped_cfg = Config::default();
     mapped_cfg
         .active_profile_mut()
@@ -500,7 +514,7 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "POST", "/api/config", Some(&token), Some(&mapped_json)) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] /api/config 매핑 적용 실패: {}", e);
+                eprintln!("[FAIL] /api/config mapping apply failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
@@ -510,37 +524,37 @@ fn run_self_test() -> ExitCode {
         || !state.hook_mask.contains_vk(0x2E)
         || !state.hook_mask.contains_vk(0x5D)
     {
-        eprintln!("[실패] 매핑 적용 후 hook_mask 반영 오류");
+        eprintln!("[FAIL] hook_mask did not activate after applying mappings");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
 
-    mapped_cfg.language = "en".to_string();
-    let en_json = mapped_cfg.to_json_pretty();
-    let (en_code, _) =
-        match loopback_http_call(port, "POST", "/api/config", Some(&token), Some(&en_json)) {
+    mapped_cfg.language = "ko".to_string();
+    let ko_json = mapped_cfg.to_json_pretty();
+    let (ko_code, _) =
+        match loopback_http_call(port, "POST", "/api/config", Some(&token), Some(&ko_json)) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] /api/config 영어 전환 실패: {}", e);
+                eprintln!("[FAIL] /api/config language switch to 'ko' failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
-    let (en_st_code, en_st_body) =
+    let (ko_st_code, ko_st_body) =
         match loopback_http_call(port, "GET", "/api/status", Some(&token), None) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] /api/status 재조회 실패: {}", e);
+                eprintln!("[FAIL] /api/status re-query failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
         };
-    let en_lang_ok = parse_json(&en_st_body)
+    let ko_lang_ok = parse_json(&ko_st_body)
         .ok()
-        .and_then(|v| v.get("language").and_then(|l| l.as_str()).map(|s| s == "en"))
+        .and_then(|v| v.get("language").and_then(|l| l.as_str()).map(|s| s == "ko"))
         .unwrap_or(false);
-    if en_code != 200 || en_st_code != 200 || !en_lang_ok || !state.hook_mask.contains_vk(0x2E) {
-        eprintln!("[실패] 언어 전환('en') 및 매핑 보존 검증 실패");
+    if ko_code != 200 || ko_st_code != 200 || !ko_lang_ok || !state.hook_mask.contains_vk(0x2E) {
+        eprintln!("[FAIL] Language switch ('ko') and mapping preservation check failed");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -550,7 +564,7 @@ fn run_self_test() -> ExitCode {
         match loopback_http_call(port, "POST", "/api/config", Some(&token), Some(&revert_json)) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("[실패] /api/config 원본 복구 실패: {}", e);
+                eprintln!("[FAIL] /api/config revert to passthrough failed: {}", e);
                 cleanup_self_test(&state, srv, worker_handle);
                 return ExitCode::FAILURE;
             }
@@ -560,7 +574,7 @@ fn run_self_test() -> ExitCode {
         || state.hook_mask.contains_vk(0x2E)
         || state.hook_mask.contains_vk(0x5D)
     {
-        eprintln!("[실패] 원본 유지 복구 후 hook_mask 해제 오류");
+        eprintln!("[FAIL] hook_mask did not clear after reverting to passthrough");
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
@@ -574,7 +588,7 @@ fn run_self_test() -> ExitCode {
     ) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("[실패] /api/events 호출 실패: {}", e);
+            eprintln!("[FAIL] /api/events call failed: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
@@ -588,20 +602,20 @@ fn run_self_test() -> ExitCode {
     ) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("[실패] /api/test_action 호출 실패: {}", e);
+            eprintln!("[FAIL] /api/test_action call failed: {}", e);
             cleanup_self_test(&state, srv, worker_handle);
             return ExitCode::FAILURE;
         }
     };
     if ev_code != 200 || test_code != 200 {
-        eprintln!("[실패] /api/events({}) 또는 /api/test_action({}) 응답 오류", ev_code, test_code);
+        eprintln!("[FAIL] /api/events ({}) or /api/test_action ({}) failed", ev_code, test_code);
         cleanup_self_test(&state, srv, worker_handle);
         return ExitCode::FAILURE;
     }
-    println!("[5/5] 실시간 매핑 추가 → 원본 유지 복구 핫리로드 및 Long-poll API 검증 통과");
+    println!("[5/5] Live hot-reload, language switch, passthrough revert & long-poll API passed");
 
     cleanup_self_test(&state, srv, worker_handle);
-    println!("모든 자가 진단 통과.");
+    println!("All self-tests passed.");
     ExitCode::SUCCESS
 }
 

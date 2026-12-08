@@ -136,11 +136,11 @@ pub fn spawn_raw_input_thread(state: Arc<AppState>) -> Result<RawInputThreadHand
 
             TL_RAW_CTX.with(|cell| *cell.borrow_mut() = None);
         })
-        .map_err(|e| format!("Raw Input 스레드 생성 실패: {}", e))?;
+        .map_err(|e| format!("Failed to spawn Raw Input thread: {}", e))?;
 
     let tid = ready_rx
         .recv()
-        .map_err(|_| "Raw Input 스레드 초기화 응답 대기 실패".to_string())??;
+        .map_err(|_| "Timed out waiting for Raw Input thread initialization".to_string())??;
     Ok(RawInputThreadHandle {
         thread_id: tid,
         join: Some(join),
@@ -183,7 +183,7 @@ fn create_message_window() -> Result<HWND, String> {
             ptr::null_mut(),
         );
         if hwnd.is_null() {
-            Err("HWND_MESSAGE Raw Input 윈도우 생성 실패".to_string())
+            Err("Failed to create HWND_MESSAGE Raw Input window".to_string())
         } else {
             Ok(hwnd)
         }
@@ -224,7 +224,7 @@ fn register_raw_devices(hwnd: HWND) -> Result<(), String> {
     };
     if ok == 0 {
         Err(format!(
-            "RegisterRawInputDevices 실패 (오류 {})",
+            "RegisterRawInputDevices failed (error {})",
             unsafe { win32::GetLastError() }
         ))
     } else {
@@ -491,13 +491,13 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                         channel: "Keyboard",
                         raw_code: RawCodeLabel::Vk(vk),
                         is_target: true,
-                        applied_action: "버튼 감지됨",
+                        applied_action: "Button Detected",
                     });
                 } else if paused || !ctx.state.has_any_trigger(btn) {
                     let applied = if paused {
-                        "일시 정지 (원본 통과)"
+                        "Paused (Passthrough)"
                     } else {
-                        "원본 유지"
+                        "Passthrough"
                     };
                     let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
                         button: Some(btn),
@@ -511,9 +511,9 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                 let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                     button: None,
                     channel: "Keyboard",
-                    raw_code: format!("VK 0x{:02X} (미등록 키)", vk),
+                    raw_code: format!("VK 0x{:02X} (Unmapped Key)", vk),
                     is_target: true,
-                    applied_action: "원본 유지",
+                    applied_action: "Passthrough",
                 });
             }
         }
@@ -610,13 +610,13 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                             let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                 button: Some(btn),
                                 channel: if translated_vk.is_none() {
-                                    "Consumer (미번역)"
+                                    "Consumer (Raw HID)"
                                 } else {
                                     "Consumer (VK)"
                                 },
                                 raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                 is_target: true,
-                                applied_action: "버튼 감지됨",
+                                applied_action: "Button Detected",
                             });
                             continue;
                         }
@@ -628,18 +628,18 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                             if paused || recording {
                                 let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
-                                    channel: "Consumer (미번역)",
+                                    channel: "Consumer (Raw HID)",
                                     raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                     is_target: true,
                                     applied_action: if paused {
-                                        "일시 정지 (무시)"
+                                        "Paused (Ignored)"
                                     } else {
-                                        "단축키 녹화 중 (무시)"
+                                        "Recording Shortcut (Ignored)"
                                     },
                                 });
                             } else if triggers.has_any() {
                                 let input = TriggerInput {
-                                    channel: "Consumer (미번역)",
+                                    channel: "Consumer (Raw HID)",
                                     raw_code: RawCodeLabel::Owned(format!(
                                         "0x{:04X} [{}]",
                                         prs, raw_hex
@@ -656,10 +656,10 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                             } else {
                                 let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnlyOwned {
                                     button: Some(btn),
-                                    channel: "Consumer (미번역)",
+                                    channel: "Consumer (Raw HID)",
                                     raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                     is_target: true,
-                                    applied_action: "원본 유지",
+                                    applied_action: "Passthrough",
                                 });
                             }
                         } else {
@@ -671,9 +671,9 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                                     raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                                     is_target: true,
                                     applied_action: if paused {
-                                        "일시 정지 (원본 통과)"
+                                        "Paused (Passthrough)"
                                     } else {
-                                        "원본 유지"
+                                        "Passthrough"
                                     },
                                 });
                             }
@@ -684,7 +684,7 @@ fn handle_wm_input(ctx: &mut RawContext, h_raw_input: HANDLE) {
                             channel: "Consumer",
                             raw_code: format!("0x{:04X} [{}]", prs, raw_hex),
                             is_target: true,
-                            applied_action: "원본 유지",
+                            applied_action: "Passthrough",
                         });
                     }
                 }
@@ -707,7 +707,7 @@ fn handle_target_mouse_down(
             channel: "Mouse",
             raw_code: RawCodeLabel::Static(raw_code),
             is_target: true,
-            applied_action: "버튼 감지됨",
+            applied_action: "Button Detected",
         });
     } else if paused || !ctx.state.has_any_trigger(btn) {
         let _ = ctx.state.worker_tx.send(WorkerMsg::LogOnly {
@@ -716,9 +716,9 @@ fn handle_target_mouse_down(
             raw_code: RawCodeLabel::Static(raw_code),
             is_target: true,
             applied_action: if paused {
-                "일시 정지 (원본 통과)"
+                "Paused (Passthrough)"
             } else {
-                "원본 유지"
+                "Passthrough"
             },
         });
     }
